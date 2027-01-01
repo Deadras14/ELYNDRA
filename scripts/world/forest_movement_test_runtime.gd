@@ -280,17 +280,21 @@ func _populate_nature_assets() -> void:
 		["Pine_2.gltf", Vector2(-16.5, -14.5), -20.0, 1.3],
 		["Pine_3.gltf", Vector2(14.5, -2.5), 85.0, 1.1],
 		["Pine_1.gltf", Vector2(0.5, -22.5), -60.0, 1.35],
-		["Pine_2.gltf", Vector2(-7.2, -23.0), 40.0, 1.25],
-		["TwistedTree_1.gltf", Vector2(-13.8, 2.2), 115.0, 0.95],
+		["Pine_2.gltf", Vector2(-15.8, -21.8), 40.0, 1.25],
+		["TwistedTree_1.gltf", Vector2(-14.6, 2.2), 115.0, 0.95],
 		["TwistedTree_2.gltf", Vector2(11.0, 4.8), -55.0, 0.9],
 		["CommonTree_2.gltf", Vector2(-17.5, 9.5), 40.0, 1.1],
-		["Pine_3.gltf", Vector2(-12.5, 11.5), -25.0, 1.05],
-		["CommonTree_4.gltf", Vector2(-4.5, 10.5), 85.0, 0.95],
+		["Pine_3.gltf", Vector2(-15.5, 11.5), -25.0, 1.05],
+		["CommonTree_4.gltf", Vector2(-3.2, 10.5), 85.0, 0.95],
 		["Pine_1.gltf", Vector2(8.5, 10.8), 15.0, 1.15],
 	]
 	for i in range(trees.size()):
 		var t: Array = trees[i]
-		_place_model(NATURE_DIR + t[0], "Tree_%d" % i, t[1], t[2], t[3], true, 0.48)
+		var tpos: Vector2 = t[1]
+		# Never spawn a tree inside the stream or water margin
+		if _is_in_stream(tpos.x, tpos.y, 1.8):
+			continue
+		_place_model(NATURE_DIR + t[0], "Tree_%d" % i, tpos, t[2], t[3], true, 0.48)
 
 	# Boulders lining the stream bank and clearing edge
 	var rocks := [
@@ -332,6 +336,7 @@ func _populate_nature_assets() -> void:
 		"Bush_Common_Flowers.gltf",
 		"Fern_1.gltf",
 		"Flower_3_Group.gltf",
+		"Flower_4_Group.gltf",
 		"Mushroom_Common.gltf",
 	]
 	var placed := 0
@@ -343,7 +348,7 @@ func _populate_nature_assets() -> void:
 		if _is_on_path(x, z, 0.6) or _is_in_stream(x, z, -0.3):
 			continue
 		var asset: String = undergrowth_pool[rng.randi() % undergrowth_pool.size()]
-		var scl := rng.randf_range(0.65, 1.05)
+		var scl := rng.randf_range(0.45, 0.65) if asset.begins_with("Flower_") else rng.randf_range(0.65, 1.05)
 		_place_model(NATURE_DIR + asset, "Undergrowth_%d" % placed, Vector2(x, z), rng.randf_range(0.0, 360.0), scl, false)
 		placed += 1
 

@@ -6,8 +6,8 @@ signal hero_changed(hero_name: String)
 signal interaction_target_changed(prompt: String)
 signal interacted(target: Node, message: String)
 
-const HERO_MALE_PATH := "res://blender/characters/male/HERO_MALE.glb"
-const HERO_FEMALE_PATH := "res://blender/characters/female/HERO_FEMALE.glb"
+const HERO_MALE_PATH := "res://assets/characters/male/HERO_MALE_ANIMATED.glb"
+const HERO_FEMALE_PATH := "res://assets/characters/female/HERO_FEMALE_ANIMATED.glb"
 const ToonShaderApplier = preload("res://scripts/apply_toon_shader.gd")
 
 @export var walk_speed := 2.4
@@ -30,9 +30,8 @@ var _camera: Camera3D
 var _interact_area: Area3D
 
 var _hero_model: Node3D
-var _anim_player: AnimationPlayer
-var _anim_tree: AnimationTree
-var _anim_playback: AnimationNodeStateMachinePlayback
+var _anim_controller: PlayerAnimationController
+var _anim_events: PlayerAnimationEvents
 
 var _showing_male := true
 var _current_state := "idle"
@@ -63,6 +62,17 @@ func _ready() -> void:
 	_visual_root = Node3D.new()
 	_visual_root.name = "VisualRoot"
 	add_child(_visual_root)
+
+	_anim_events = PlayerAnimationEvents.new()
+	_anim_events.name = "AnimationEvents"
+	add_child(_anim_events)
+
+	_anim_controller = PlayerAnimationController.new()
+	_anim_controller.name = "AnimationController"
+	_anim_controller.walk_speed_point = walk_speed
+	_anim_controller.run_speed_point = run_speed
+	_anim_controller.sprint_speed_point = sprint_speed
+	add_child(_anim_controller)
 
 	set_character(_showing_male)
 
@@ -121,20 +131,12 @@ func _setup_interaction_detector() -> void:
 
 func set_character(is_male: bool) -> void:
 	_showing_male = is_male
-	if _anim_tree != null:
-		_anim_tree.active = false
-		_visual_root.remove_child(_anim_tree)
-		_anim_tree.queue_free()
-		_anim_tree = null
-	if _anim_player != null:
-		_visual_root.remove_child(_anim_player)
-		_anim_player.queue_free()
-		_anim_player = null
+	if _anim_controller != null:
+		_anim_controller.teardown()
 	if _hero_model != null:
 		_visual_root.remove_child(_hero_model)
 		_hero_model.queue_free()
 		_hero_model = null
-	_anim_playback = null
 
 	var path := HERO_MALE_PATH if is_male else HERO_FEMALE_PATH
 	var hero_name := "HERO_MALE" if is_male else "HERO_FEMALE"
@@ -148,23 +150,8 @@ func set_character(is_male: bool) -> void:
 	_visual_root.add_child(_hero_model)
 	ToonShaderApplier.apply_to_node(_hero_model)
 
-	var skel := _find_skeleton(_hero_model)
-	if skel != null:
-		_anim_player = AnimationPlayer.new()
-		_anim_player.name = "AnimationPlayer"
-		_visual_root.add_child(_anim_player)
-
-		var rel_path := str(_anim_player.get_parent().get_path_to(skel))
-		var lib := HeroAnimationBuilder.build_library_for_skeleton(skel, rel_path)
-		_anim_player.add_animation_library("", lib)
-
-		_anim_tree = HeroAnimationBuilder.create_state_machine_tree(_anim_player)
-		_visual_root.add_child(_anim_tree)
-		_anim_playback = _anim_tree.get("parameters/playback") as AnimationNodeStateMachinePlayback
-		if _anim_playback != null:
-			_anim_playback.start(&"idle")
-	else:
-		push_warning("PlayerController: no Skeleton3D found on %s" % hero_name)
+	if _anim_controller != null:
+		_anim_controller.setup(_hero_model, _anim_events)
 
 	hero_changed.emit(hero_name)
 
@@ -179,6 +166,14 @@ func get_active_hero_name() -> String:
 
 func get_current_state() -> String:
 	return _current_state
+
+
+func get_animation_events() -> PlayerAnimationEvents:
+	return _anim_events
+
+
+func get_animation_controller() -> PlayerAnimationController:
+	return _anim_controller
 
 
 func set_touch_move(move_vec: Vector2) -> void:
@@ -245,11 +240,9 @@ func _physics_process(delta: float) -> void:
 	if _land_timer > 0.0:
 		_land_timer = max(_land_timer - delta, 0.0)
 
-	# Gravity
 	if not on_floor:
 		velocity.y -= _gravity * gravity_scale * delta
 
-	# Jump
 	if _jump_buffer_timer > 0.0 and _coyote_timer > 0.0:
 		velocity.y = jump_velocity
 		_jump_buffer_timer = 0.0
@@ -257,7 +250,6 @@ func _physics_process(delta: float) -> void:
 		_land_timer = 0.0
 		on_floor = false
 
-	# Gather keyboard + touch movement vector
 	var input_vec := _get_combined_move_input()
 	var move_dir := _camera_relative_direction(input_vec)
 	var is_sprinting := _touch_sprint or Input.is_key_pressed(KEY_SHIFT)
@@ -277,13 +269,17 @@ func _physics_process(delta: float) -> void:
 	velocity.x = move_toward(velocity.x, target_vel.x, accel * delta)
 	velocity.z = move_toward(velocity.z, target_vel.z, accel * delta)
 
-	# Rotate hero model toward movement direction
 	if move_dir.length() > 0.05 and _visual_root != null:
 		var target_yaw := atan2(move_dir.x, move_dir.z)
 		_visual_root.rotation.y = lerp_angle(_visual_root.rotation.y, target_yaw, turn_speed * delta)
 
 	move_and_slide()
-	_was_on_floor = is_on_floor()
+	var grounded_now := is_on_floor()
+	_was_on_floor = grounded_now
+
+	var horiz_speed := Vector2(velocity.x, velocity.z).length()
+	if _anim_controller != null:
+		_anim_controller.update_locomotion(delta, horiz_speed, velocity.y, grounded_now)
 
 	_update_locomotion_state(input_vec, is_sprinting, is_walking)
 	_refresh_interactable()
@@ -331,8 +327,6 @@ func _update_locomotion_state(input_vec: Vector2, is_sprinting: bool, is_walking
 
 	if next_state != _current_state:
 		_current_state = next_state
-		if _anim_playback != null:
-			_anim_playback.travel(StringName(next_state))
 		state_changed.emit(next_state)
 
 
@@ -360,17 +354,9 @@ func _refresh_interactable() -> void:
 func _perform_interact() -> void:
 	if _current_interactable == null:
 		return
+	if _anim_events != null:
+		_anim_events.trigger_interact_contact()
 	var msg := ""
 	if _current_interactable.has_method("interact"):
 		msg = str(_current_interactable.interact(self))
 	interacted.emit(_current_interactable, msg)
-
-
-func _find_skeleton(node: Node) -> Skeleton3D:
-	if node is Skeleton3D:
-		return node as Skeleton3D
-	for child in node.get_children():
-		var found := _find_skeleton(child)
-		if found != null:
-			return found
-	return null

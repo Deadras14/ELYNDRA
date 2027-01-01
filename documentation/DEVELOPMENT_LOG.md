@@ -69,3 +69,10 @@
   - All 6 scenes (`hero_male_preview`, `hero_female_preview`, `character_roster_preview`, `forgotten_forest_entrance_preview`, `player`, `forest_movement_test`) exited 0 with zero parse/script errors.
   - Automated controller test (`tests/test_phase2_controller.gd`): **PASS** — `HERO_MALE` (215 bones) -> run (`4.77 m/s`) -> sprint (`8.20 m/s`) -> jump (`vy=5.91`, airborne) -> swap to `HERO_FEMALE` (311 bones), `SpringArm3D` + `Camera3D` + `MobileControls` + 3 interactables verified, zero `AnimationMixer` warnings after fixing clean `remove_child()` on swap.
 - **External asset downloads used:** 0
+
+
+## 2027-01-01 — Phase 3A & 3B Complete (Animation Pipeline & Lab)
+- **Phase 3A:** Created `blender/scripts/characters/validate_rig_actions.py` (wrote `documentation/CHARACTER_RIG_SPEC.md`) confirming identical 53 core `J_Bip_*` bones and hierarchy across `HERO_MALE.blend` (215 bones) and `HERO_FEMALE.blend` (311 bones). Authored 6 in-place locomotion clips (`Idle`, `Walk`, `Run`, `Sprint`, `Jump`, `Fall`) via `blender/scripts/characters/create_locomotion_actions.py` and exported new files `HERO_MALE_ANIMATED.glb` (11.12 MB) and `HERO_FEMALE_ANIMATED.glb` (13.64 MB) without modifying source `.blend`/`.glb` files.
+- **Phase 3B:** Added `scripts/player/player_animation_controller.gd` (`AnimationTree` + `BlendSpace1D` with named blend points and hysteresis), `scripts/player/player_animation_events.gd` (decoupled `footstep_left`, `footstep_right`, `landed`, `interact_contact` signals), wired both into `scripts/player/player_controller.gd` using the animated GLBs, and built `scenes/player/animation_lab.tscn` + `scripts/player/animation_lab.gd`.
+- **Verification:** `--import`, `animation_lab.tscn`, `forest_movement_test.tscn`, and `tests/test_phase2_controller.gd` all passed with exit code `0` and zero warnings.
+- **Report:** Wrote `documentation/PHASE3_ANIMATION_REPORT.md`. Directional strafes, dodge, climb, and swim prototypes deferred to Phase 3C.

@@ -28,5 +28,18 @@
   - Automated headless test (`tests/test_phase2_controller.gd`): **PASS** (exit code 0, zero animation warnings)
 - **Note:** `ELYNDRA_PHASE2_THIRD_PERSON_CONTROLLER_PROMPT.md` was not present in the project root, so Phase 2 was implemented directly from the user's 14 requirements. Procedural `J_Bip_*` animations are used locally (0 external downloads) and can be swapped with baked Blender/Mixamo clips later without changing `PlayerController`.
 
-## Phase 3: Polish, Combat & Release
+## Phase 3A & 3B: Animated Characters, AnimationTree & Animation Lab
+- **Status:** ✅ COMPLETE
+- **Deliverables:**
+  - `documentation/CHARACTER_RIG_SPEC.md` (verified identical 53 `J_Bip_*` bones & hierarchy)
+  - `blender/scripts/characters/validate_rig_actions.py` & `create_locomotion_actions.py`
+  - `assets/characters/male/HERO_MALE_ANIMATED.glb` (11.12 MB, 6 clips) & `assets/characters/female/HERO_FEMALE_ANIMATED.glb` (13.64 MB, 6 clips)
+  - `scripts/player/player_animation_controller.gd` (`AnimationTree` + `BlendSpace1D` + hysteresis)
+  - `scripts/player/player_animation_events.gd` (decoupled event hooks)
+  - `scenes/player/animation_lab.tscn` & `scripts/player/animation_lab.gd`
+  - `documentation/PHASE3_ANIMATION_REPORT.md`
+  - Verified zero warnings/errors in `--import`, `animation_lab.tscn`, `forest_movement_test.tscn`, and `tests/test_phase2_controller.gd`
+
+## Phase 3C: Advanced Locomotion Prototypes
 - **Status:** PLANNED — Not started
+- **Scope:** Directional strafes, dodge, climb, and swim prototypes

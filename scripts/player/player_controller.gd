@@ -147,13 +147,34 @@ func set_character(is_male: bool) -> void:
 
 	_hero_model = scene.instantiate() as Node3D
 	_hero_model.name = hero_name
+	_hero_model.position = Vector3.ZERO
 	_visual_root.add_child(_hero_model)
 	ToonShaderApplier.apply_to_node(_hero_model)
+	_ground_hero_model(_hero_model)
 
 	if _anim_controller != null:
 		_anim_controller.setup(_hero_model, _anim_events)
 
 	hero_changed.emit(hero_name)
+
+
+func _ground_hero_model(model: Node3D) -> void:
+	# Ensure the hero's feet stand cleanly on y = 0 inside CharacterBody3D
+	var min_y := _compute_min_mesh_y(model)
+	if is_finite(min_y) and absf(min_y) > 0.001:
+		model.position.y -= min_y
+
+
+func _compute_min_mesh_y(node: Node) -> float:
+	var best := INF
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh != null:
+			var aabb := mi.mesh.get_aabb()
+			best = minf(best, aabb.position.y)
+	for child in node.get_children():
+		best = minf(best, _compute_min_mesh_y(child))
+	return best
 
 
 func toggle_character() -> void:

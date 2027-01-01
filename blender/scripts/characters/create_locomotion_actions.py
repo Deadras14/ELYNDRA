@@ -2,10 +2,14 @@
 """
 create_locomotion_actions.py
 Authors 6 core in-place locomotion actions (Idle, Walk, Run, Sprint, Jump, Fall)
-using the verified VRoid J_Bip_* bone names and local rotation axes from
-documentation/CHARACTER_RIG_SPEC.md.
+using ARMATURE-SPACE rotations converted accurately to each bone's local pose
+quaternion, guaranteeing:
+  - Arms hang naturally 72-75 degrees down from T-pose at the hips
+  - Arms swing forward/backward in the sagittal plane (no axial roll twist)
+  - Elbows bend naturally forward (~15 deg idle/walk, ~75-90 deg run/sprint)
+  - Legs swing subtly & knees always bend BACKWARD (never forward)
 
-Saves NEW files only (never modifies source .blend or .glb files):
+Saves NEW files only (never modifies source HERO_MALE/FEMALE .blend or .glb):
   - blender/characters/male/HERO_MALE_ANIMATIONS.blend
   - assets/characters/male/HERO_MALE_ANIMATED.glb
   - blender/characters/female/HERO_FEMALE_ANIMATIONS.blend
@@ -15,7 +19,7 @@ Saves NEW files only (never modifies source .blend or .glb files):
 import math
 import os
 import bpy
-from mathutils import Euler, Vector
+from mathutils import Euler, Matrix, Quaternion, Vector
 
 PROJECT_ROOT = "/Users/emerson/development/ELYNDRA"
 FPS = 30
@@ -35,32 +39,58 @@ CHARACTERS = [
     },
 ]
 
-# Lowered arm base angle from T-pose (local Z on UpperArm)
-ARM_DOWN = 1.18
+
+def deg(v):
+    return math.radians(v)
 
 
 def reset_pose(arm):
     for pb in arm.pose.bones:
-        pb.rotation_mode = "XYZ"
+        pb.rotation_mode = "QUATERNION"
         pb.location = (0.0, 0.0, 0.0)
-        pb.rotation_euler = (0.0, 0.0, 0.0)
+        pb.rotation_quaternion = Quaternion((1.0, 0.0, 0.0, 0.0))
         pb.scale = (1.0, 1.0, 1.0)
 
 
-def key_bone_rot(arm, bone_name, frame, rx=0.0, ry=0.0, rz=0.0):
+def key_armature_rot(arm, bone_name, frame, world_rx=0.0, world_ry=0.0, world_rz=0.0):
+    """
+    Applies a rotation defined in ARMATURE space:
+      Character faces -Y, +X is character's LEFT, +Z is UP.
+      - world_rx > 0 tilts +Z toward +Y (back); world_rx < 0 tilts +Z toward -Y (forward).
+        For a DOWN-pointing bone (-Z):
+          world_rx > 0 swings toward -Y (FORWARD)!
+          world_rx < 0 swings toward +Y (BACKWARD)!
+      - world_ry rotates in the frontal (X-Z) plane:
+          For LEFT arm (+X): world_ry > 0 rotates +X toward -Z (DOWN to side)!
+          For RIGHT arm (-X): world_ry < 0 rotates -X toward -Z (DOWN to side)!
+      - world_rz yaws around vertical Z axis.
+    Converts cleanly to the bone's local pose quaternion regardless of rest axes.
+    """
     pb = arm.pose.bones.get(bone_name)
-    if pb is None:
+    bone = arm.data.bones.get(bone_name)
+    if pb is None or bone is None:
         return
-    pb.rotation_mode = "XYZ"
-    pb.rotation_euler = Euler((rx, ry, rz), "XYZ")
-    pb.keyframe_insert(data_path="rotation_euler", frame=frame)
+    # Apply swing (X) & yaw (Z) AFTER lowering arm (Y) -> R = Rz * Rx * Ry
+    q_x = Quaternion(Vector((1.0, 0.0, 0.0)), world_rx)
+    q_y = Quaternion(Vector((0.0, 1.0, 0.0)), world_ry)
+    q_z = Quaternion(Vector((0.0, 0.0, 1.0)), world_rz)
+    q_arm = (q_z @ q_x @ q_y).normalized()
+
+    rest_3x3 = bone.matrix_local.to_3x3().normalized()
+    # Local delta = R_rest^T * R_arm * R_rest
+    local_mat = rest_3x3.inverted() @ q_arm.to_matrix() @ rest_3x3
+    pb.rotation_mode = "QUATERNION"
+    pb.rotation_quaternion = local_mat.to_quaternion().normalized()
+    pb.keyframe_insert(data_path="rotation_quaternion", frame=frame)
 
 
-def key_bone_loc(arm, bone_name, frame, lx=0.0, ly=0.0, lz=0.0):
+def key_bone_loc_armature(arm, bone_name, frame, dx=0.0, dy=0.0, dz=0.0):
     pb = arm.pose.bones.get(bone_name)
-    if pb is None:
+    bone = arm.data.bones.get(bone_name)
+    if pb is None or bone is None:
         return
-    pb.location = Vector((lx, ly, lz))
+    rest_3x3 = bone.matrix_local.to_3x3().normalized()
+    pb.location = rest_3x3.inverted() @ Vector((dx, dy, dz))
     pb.keyframe_insert(data_path="location", frame=frame)
 
 
@@ -89,84 +119,128 @@ def push_to_nla(arm, act, start_frame=1):
 def build_idle(arm):
     act = start_action(arm, "Idle")
     frames = [1, 31, 61]
-    for f, bob, spine_x, arm_off in zip(frames, [0.0, -0.012, 0.0], [0.0, -0.035, 0.0], [0.0, -0.05, 0.0]):
-        key_bone_loc(arm, "J_Bip_C_Hips", f, 0.0, bob, 0.0)
-        key_bone_rot(arm, "J_Bip_C_Spine", f, spine_x, 0.0, 0.0)
-        key_bone_rot(arm, "J_Bip_C_Chest", f, -spine_x * 0.8, 0.0, 0.0)
-        key_bone_rot(arm, "J_Bip_C_Head", f, spine_x * 0.4, 0.0, 0.0)
-        key_bone_rot(arm, "J_Bip_L_UpperArm", f, 0.04, 0.0, -(ARM_DOWN + arm_off))
-        key_bone_rot(arm, "J_Bip_R_UpperArm", f, -0.04, 0.0, (ARM_DOWN + arm_off))
-        key_bone_rot(arm, "J_Bip_L_LowerArm", f, 0.14, 0.0, 0.0)
-        key_bone_rot(arm, "J_Bip_R_LowerArm", f, -0.14, 0.0, 0.0)
-        key_bone_rot(arm, "J_Bip_L_UpperLeg", f, 0.02, 0.0, 0.0)
-        key_bone_rot(arm, "J_Bip_R_UpperLeg", f, 0.02, 0.0, 0.0)
+    for f, dz, breath_x, arm_drop in zip(
+        frames,
+        [0.0, -0.008, 0.0],
+        [deg(0.0), deg(2.2), deg(0.0)],
+        [deg(73.0), deg(71.5), deg(73.0)],
+    ):
+        key_bone_loc_armature(arm, "J_Bip_C_Hips", f, 0.0, 0.0, dz)
+        key_armature_rot(arm, "J_Bip_C_Spine", f, world_rx=-breath_x)
+        key_armature_rot(arm, "J_Bip_C_Chest", f, world_rx=breath_x * 0.7)
+        key_armature_rot(arm, "J_Bip_C_Head", f, world_rx=-breath_x * 0.3)
+
+        # Arms hanging naturally 73 deg down from T-pose, elbows bent ~15 deg forward
+        key_armature_rot(arm, "J_Bip_L_UpperArm", f, world_rx=deg(4.0), world_ry=arm_drop)
+        key_armature_rot(arm, "J_Bip_R_UpperArm", f, world_rx=deg(4.0), world_ry=-arm_drop)
+        key_armature_rot(arm, "J_Bip_L_LowerArm", f, world_rx=deg(15.0))
+        key_armature_rot(arm, "J_Bip_R_LowerArm", f, world_rx=deg(15.0))
+
+        key_armature_rot(arm, "J_Bip_L_UpperLeg", f)
+        key_armature_rot(arm, "J_Bip_L_LowerLeg", f)
+        key_armature_rot(arm, "J_Bip_R_UpperLeg", f)
+        key_armature_rot(arm, "J_Bip_R_LowerLeg", f)
     push_to_nla(arm, act)
 
 
-def build_locomotion(arm, name, end_frame, leg_swing, knee_bend, arm_swing, bob, lean, elbow_bend):
+def build_locomotion(
+    arm,
+    name,
+    end_frame,
+    leg_fwd_deg,
+    leg_back_deg,
+    knee_contact_deg,
+    knee_swing_deg,
+    arm_drop_deg,
+    arm_swing_deg,
+    elbow_deg,
+    bob_m,
+    lean_deg,
+    twist_deg,
+):
     act = start_action(arm, name)
     mid = 1 + (end_frame - 1) // 2
     q1 = 1 + (end_frame - 1) // 4
     q3 = 1 + 3 * (end_frame - 1) // 4
 
+    # Note: for DOWN-pointing bones (-Z), world_rx > 0 swings FORWARD (-Y),
+    # world_rx < 0 swings BACKWARD (+Y). Knees ONLY use negative world_rx!
     poses = [
-        (1, 0.0, leg_swing, -0.08, -leg_swing * 0.9, -0.25, -arm_swing, arm_swing, 0.06),
-        (q1, bob, 0.05, -0.15, 0.05, -knee_bend, 0.0, 0.0, 0.0),
-        (mid, 0.0, -leg_swing * 0.9, -0.25, leg_swing, -0.08, arm_swing, -arm_swing, -0.06),
-        (q3, bob, 0.05, -knee_bend, 0.05, -0.15, 0.0, 0.0, 0.0),
-        (end_frame, 0.0, leg_swing, -0.08, -leg_swing * 0.9, -0.25, -arm_swing, arm_swing, 0.06),
+        # (frame, dz, L_hip, L_knee, R_hip, R_knee, L_arm, R_arm, twist)
+        (1, 0.0, leg_fwd_deg, -knee_contact_deg, -leg_back_deg, -knee_contact_deg * 1.4, -arm_swing_deg, arm_swing_deg, -twist_deg),
+        (q1, bob_m, 4.0, -knee_contact_deg * 0.8, 0.0, -knee_swing_deg, 0.0, 0.0, 0.0),
+        (mid, 0.0, -leg_back_deg, -knee_contact_deg * 1.4, leg_fwd_deg, -knee_contact_deg, arm_swing_deg, -arm_swing_deg, twist_deg),
+        (q3, bob_m, 0.0, -knee_swing_deg, 4.0, -knee_contact_deg * 0.8, 0.0, 0.0, 0.0),
+        (end_frame, 0.0, leg_fwd_deg, -knee_contact_deg, -leg_back_deg, -knee_contact_deg * 1.4, -arm_swing_deg, arm_swing_deg, -twist_deg),
     ]
 
-    for f, hip_y, l_leg, l_knee, r_leg, r_knee, l_arm, r_arm, twist in poses:
-        key_bone_loc(arm, "J_Bip_C_Hips", f, 0.0, hip_y, 0.0)
-        key_bone_rot(arm, "J_Bip_C_Spine", f, -lean, twist, 0.0)
-        key_bone_rot(arm, "J_Bip_C_Chest", f, -lean * 0.5, -twist * 0.5, 0.0)
-        key_bone_rot(arm, "J_Bip_C_Head", f, lean * 0.8, 0.0, 0.0)
-        key_bone_rot(arm, "J_Bip_L_UpperLeg", f, l_leg, 0.0, 0.0)
-        key_bone_rot(arm, "J_Bip_L_LowerLeg", f, l_knee, 0.0, 0.0)
-        key_bone_rot(arm, "J_Bip_R_UpperLeg", f, r_leg, 0.0, 0.0)
-        key_bone_rot(arm, "J_Bip_R_LowerLeg", f, r_knee, 0.0, 0.0)
-        key_bone_rot(arm, "J_Bip_L_UpperArm", f, l_arm, 0.0, -ARM_DOWN)
-        key_bone_rot(arm, "J_Bip_R_UpperArm", f, r_arm, 0.0, ARM_DOWN)
-        key_bone_rot(arm, "J_Bip_L_LowerArm", f, elbow_bend, 0.0, 0.0)
-        key_bone_rot(arm, "J_Bip_R_LowerArm", f, -elbow_bend, 0.0, 0.0)
+    for f, dz, lh, lk, rh, rk, la, ra, tw in poses:
+        key_bone_loc_armature(arm, "J_Bip_C_Hips", f, 0.0, 0.0, dz)
+        key_armature_rot(arm, "J_Bip_C_Spine", f, world_rx=-deg(lean_deg), world_rz=deg(tw))
+        key_armature_rot(arm, "J_Bip_C_Chest", f, world_rx=-deg(lean_deg * 0.35), world_rz=-deg(tw * 0.4))
+        key_armature_rot(arm, "J_Bip_C_Head", f, world_rx=deg(lean_deg * 0.9))
+
+        key_armature_rot(arm, "J_Bip_L_UpperLeg", f, world_rx=deg(lh))
+        key_armature_rot(arm, "J_Bip_L_LowerLeg", f, world_rx=deg(lk))
+        key_armature_rot(arm, "J_Bip_R_UpperLeg", f, world_rx=deg(rh))
+        key_armature_rot(arm, "J_Bip_R_LowerLeg", f, world_rx=deg(rk))
+
+        key_armature_rot(arm, "J_Bip_L_UpperArm", f, world_rx=deg(la), world_ry=deg(arm_drop_deg))
+        key_armature_rot(arm, "J_Bip_R_UpperArm", f, world_rx=deg(ra), world_ry=-deg(arm_drop_deg))
+        key_armature_rot(arm, "J_Bip_L_LowerArm", f, world_rx=deg(elbow_deg))
+        key_armature_rot(arm, "J_Bip_R_LowerArm", f, world_rx=deg(elbow_deg))
     push_to_nla(arm, act)
 
 
 def build_jump(arm):
     act = start_action(arm, "Jump")
-    for f, hip_y, l_leg, l_knee, r_leg, r_knee, arm_raise in [
-        (1, -0.06, 0.25, -0.55, 0.25, -0.55, -0.15),
-        (7, 0.08, 0.55, -0.75, -0.25, -0.45, 0.45),
-        (16, 0.04, 0.40, -0.65, -0.15, -0.35, 0.30),
+    for f, dz, lh, lk, rh, rk, arm_drop, arm_fwd, elbow in [
+        (1, -0.05, 18.0, -35.0, 18.0, -35.0, 68.0, -15.0, 35.0),
+        (7, 0.06, 36.0, -65.0, -15.0, -30.0, 48.0, 35.0, 50.0),
+        (16, 0.03, 28.0, -52.0, -10.0, -25.0, 54.0, 22.0, 40.0),
     ]:
-        key_bone_loc(arm, "J_Bip_C_Hips", f, 0.0, hip_y, 0.0)
-        key_bone_rot(arm, "J_Bip_C_Spine", f, -0.10, 0.0, 0.0)
-        key_bone_rot(arm, "J_Bip_L_UpperLeg", f, l_leg, 0.0, 0.0)
-        key_bone_rot(arm, "J_Bip_L_LowerLeg", f, l_knee, 0.0, 0.0)
-        key_bone_rot(arm, "J_Bip_R_UpperLeg", f, r_leg, 0.0, 0.0)
-        key_bone_rot(arm, "J_Bip_R_LowerLeg", f, r_knee, 0.0, 0.0)
-        key_bone_rot(arm, "J_Bip_L_UpperArm", f, 0.25, 0.0, -(ARM_DOWN - arm_raise))
-        key_bone_rot(arm, "J_Bip_R_UpperArm", f, -0.25, 0.0, (ARM_DOWN - arm_raise))
-        key_bone_rot(arm, "J_Bip_L_LowerArm", f, 0.45, 0.0, 0.0)
-        key_bone_rot(arm, "J_Bip_R_LowerArm", f, -0.45, 0.0, 0.0)
+        key_bone_loc_armature(arm, "J_Bip_C_Hips", f, 0.0, 0.0, dz)
+        key_armature_rot(arm, "J_Bip_C_Spine", f, world_rx=-deg(8.0))
+        key_armature_rot(arm, "J_Bip_L_UpperLeg", f, world_rx=deg(lh))
+        key_armature_rot(arm, "J_Bip_L_LowerLeg", f, world_rx=deg(lk))
+        key_armature_rot(arm, "J_Bip_R_UpperLeg", f, world_rx=deg(rh))
+        key_armature_rot(arm, "J_Bip_R_LowerLeg", f, world_rx=deg(rk))
+        key_armature_rot(arm, "J_Bip_L_UpperArm", f, world_rx=deg(arm_fwd), world_ry=deg(arm_drop))
+        key_armature_rot(arm, "J_Bip_R_UpperArm", f, world_rx=deg(arm_fwd), world_ry=-deg(arm_drop))
+        key_armature_rot(arm, "J_Bip_L_LowerArm", f, world_rx=deg(elbow))
+        key_armature_rot(arm, "J_Bip_R_LowerArm", f, world_rx=deg(elbow))
     push_to_nla(arm, act)
 
 
 def build_fall(arm):
     act = start_action(arm, "Fall")
-    for f, sway in [(1, -0.05), (13, 0.05), (25, -0.05)]:
-        key_bone_loc(arm, "J_Bip_C_Hips", f, 0.0, 0.0, 0.0)
-        key_bone_rot(arm, "J_Bip_C_Spine", f, -0.06, 0.0, 0.0)
-        key_bone_rot(arm, "J_Bip_L_UpperLeg", f, 0.28 + sway, 0.0, 0.0)
-        key_bone_rot(arm, "J_Bip_L_LowerLeg", f, -0.42, 0.0, 0.0)
-        key_bone_rot(arm, "J_Bip_R_UpperLeg", f, -0.18 - sway, 0.0, 0.0)
-        key_bone_rot(arm, "J_Bip_R_LowerLeg", f, -0.28, 0.0, 0.0)
-        key_bone_rot(arm, "J_Bip_L_UpperArm", f, 0.0, 0.0, -(ARM_DOWN - 0.65 - sway))
-        key_bone_rot(arm, "J_Bip_R_UpperArm", f, 0.0, 0.0, (ARM_DOWN - 0.65 - sway))
-        key_bone_rot(arm, "J_Bip_L_LowerArm", f, 0.25, 0.0, 0.0)
-        key_bone_rot(arm, "J_Bip_R_LowerArm", f, -0.25, 0.0, 0.0)
+    for f, sway in [(1, -3.0), (13, 3.0), (25, -3.0)]:
+        key_bone_loc_armature(arm, "J_Bip_C_Hips", f, 0.0, 0.0, 0.0)
+        key_armature_rot(arm, "J_Bip_C_Spine", f, world_rx=-deg(5.0))
+        key_armature_rot(arm, "J_Bip_L_UpperLeg", f, world_rx=deg(20.0 + sway))
+        key_armature_rot(arm, "J_Bip_L_LowerLeg", f, world_rx=-deg(38.0))
+        key_armature_rot(arm, "J_Bip_R_UpperLeg", f, world_rx=deg(-10.0 - sway))
+        key_armature_rot(arm, "J_Bip_R_LowerLeg", f, world_rx=-deg(22.0))
+        key_armature_rot(arm, "J_Bip_L_UpperArm", f, world_rx=deg(8.0), world_ry=deg(52.0 - sway))
+        key_armature_rot(arm, "J_Bip_R_UpperArm", f, world_rx=deg(8.0), world_ry=-deg(52.0 - sway))
+        key_armature_rot(arm, "J_Bip_L_LowerArm", f, world_rx=deg(25.0))
+        key_armature_rot(arm, "J_Bip_R_LowerArm", f, world_rx=deg(25.0))
     push_to_nla(arm, act)
+
+
+def verify_pose_readout(arm, action_name, frame):
+    act = bpy.data.actions.get(action_name)
+    if act is None:
+        return
+    arm.animation_data.action = act
+    bpy.context.scene.frame_set(frame)
+    bpy.context.view_layer.update()
+    lh = arm.pose.bones["J_Bip_L_Hand"].head
+    rh = arm.pose.bones["J_Bip_R_Hand"].head
+    lf = arm.pose.bones["J_Bip_L_Foot"].head
+    rf = arm.pose.bones["J_Bip_R_Foot"].head
+    print(f"  [{action_name} f{frame}] L_Hand=({lh.x:.2f},{lh.y:.2f},{lh.z:.2f}) R_Hand=({rh.x:.2f},{rh.y:.2f},{rh.z:.2f}) | L_Foot=({lf.x:.2f},{lf.y:.2f},{lf.z:.2f}) R_Foot=({rf.x:.2f},{rf.y:.2f},{rf.z:.2f})")
+    arm.animation_data.action = None
 
 
 def process_character(cfg):
@@ -180,17 +254,40 @@ def process_character(cfg):
 
     if arm.animation_data is None:
         arm.animation_data_create()
-    # Clear existing NLA tracks from the copied in-memory scene only
     while len(arm.animation_data.nla_tracks) > 0:
         arm.animation_data.nla_tracks.remove(arm.animation_data.nla_tracks[0])
 
-    # Build the 6 core in-place locomotion clips
+    # Build the 6 core in-place locomotion clips with verified angles
     build_idle(arm)
-    build_locomotion(arm, "Walk", end_frame=29, leg_swing=0.42, knee_bend=0.60, arm_swing=0.35, bob=0.025, lean=0.05, elbow_bend=0.25)
-    build_locomotion(arm, "Run", end_frame=21, leg_swing=0.72, knee_bend=0.95, arm_swing=0.70, bob=0.055, lean=0.14, elbow_bend=0.80)
-    build_locomotion(arm, "Sprint", end_frame=17, leg_swing=0.92, knee_bend=1.18, arm_swing=0.90, bob=0.075, lean=0.24, elbow_bend=1.00)
+    build_locomotion(
+        arm, "Walk", end_frame=29,
+        leg_fwd_deg=22.0, leg_back_deg=18.0,
+        knee_contact_deg=6.0, knee_swing_deg=40.0,
+        arm_drop_deg=73.0, arm_swing_deg=18.0, elbow_deg=15.0,
+        bob_m=0.03, lean_deg=3.0, twist_deg=5.0,
+    )
+    build_locomotion(
+        arm, "Run", end_frame=21,
+        leg_fwd_deg=40.0, leg_back_deg=30.0,
+        knee_contact_deg=10.0, knee_swing_deg=75.0,
+        arm_drop_deg=72.0, arm_swing_deg=38.0, elbow_deg=78.0,
+        bob_m=0.05, lean_deg=11.0, twist_deg=8.0,
+    )
+    build_locomotion(
+        arm, "Sprint", end_frame=17,
+        leg_fwd_deg=50.0, leg_back_deg=38.0,
+        knee_contact_deg=12.0, knee_swing_deg=88.0,
+        arm_drop_deg=70.0, arm_swing_deg=52.0, elbow_deg=88.0,
+        bob_m=0.065, lean_deg=17.0, twist_deg=10.0,
+    )
     build_jump(arm)
     build_fall(arm)
+
+    # Log evaluated hand/foot world coords to prove arm drop & knee bend
+    verify_pose_readout(arm, "Idle", 1)
+    verify_pose_readout(arm, "Walk", 1)
+    verify_pose_readout(arm, "Walk", 8)
+    verify_pose_readout(arm, "Run", 1)
 
     reset_pose(arm)
 
@@ -212,7 +309,6 @@ def process_character(cfg):
     )
     size_mb = os.path.getsize(cfg["out_glb"]) / (1024 * 1024)
     print(f"Exported animated GLB: {cfg['out_glb']} ({size_mb:.2f} MB)")
-    print(f"NLA tracks: {[t.name for t in arm.animation_data.nla_tracks]}")
 
 
 def main():

@@ -4,6 +4,7 @@ extends Node
 ## Drives an AnimationTree (AnimationNodeStateMachine + BlendSpace1D) using the
 ## imported GLB AnimationPlayer clips from HERO_MALE_ANIMATED.glb / HERO_FEMALE_ANIMATED.glb.
 ## Gameplay movement stays owned by CharacterBody3D (no double root motion).
+## Climb and Swim are previewable animation-only prototype states.
 
 signal animation_state_changed(state_name: String)
 
@@ -14,9 +15,17 @@ const CLIP_CANDIDATES := {
 	"sprint": ["Sprint", "ANIM_SPRINT_FORWARD"],
 	"jump": ["Jump", "ANIM_JUMP_START"],
 	"fall": ["Fall", "ANIM_FALL_LOOP"],
+	"land": ["ANIM_LAND_SOFT", "Land"],
+	"dodge_fwd": ["ANIM_DODGE_FORWARD"],
+	"dodge_left": ["ANIM_DODGE_LEFT"],
+	"dodge_right": ["ANIM_DODGE_RIGHT"],
+	"climb_idle": ["ANIM_CLIMB_IDLE"],
+	"climb_up": ["ANIM_CLIMB_UP"],
+	"swim_idle": ["ANIM_SWIM_IDLE"],
+	"swim_fwd": ["ANIM_SWIM_FORWARD"],
 }
 
-const LOOPING_KEYS := ["idle", "walk", "run", "sprint", "fall"]
+const LOOPING_KEYS := ["idle", "walk", "run", "sprint", "fall", "climb_idle", "climb_up", "swim_idle", "swim_fwd"]
 
 @export var walk_speed_point := 2.4
 @export var run_speed_point := 5.2
@@ -32,6 +41,10 @@ var _resolved_clips: Dictionary = {}
 var _current_sm_state := "Locomotion"
 var _smoothed_speed := 0.0
 var _phase_clock := 0.0
+var _was_grounded := true
+var _land_timer := 0.0
+var _dodge_timer := 0.0
+var _prototype_state := ""
 
 
 func setup(hero_root: Node, events_node: PlayerAnimationEvents = null) -> bool:
@@ -50,13 +63,11 @@ func setup(hero_root: Node, events_node: PlayerAnimationEvents = null) -> bool:
 		push_warning("PlayerAnimationController: missing idle clip on %s" % hero_root.name)
 		return false
 
-	# Ensure looping clips actually loop inside Godot
-	for key in LOOPING_KEYS:
+	for key in CLIP_CANDIDATES.keys():
 		if _resolved_clips.has(key):
-			var clip_name: StringName = _resolved_clips[key]
-			var anim := anim_player.get_animation(clip_name)
+			var anim := anim_player.get_animation(_resolved_clips[key])
 			if anim != null:
-				anim.loop_mode = Animation.LOOP_LINEAR
+				anim.loop_mode = Animation.LOOP_LINEAR if LOOPING_KEYS.has(key) else Animation.LOOP_NONE
 
 	_build_animation_tree()
 	return true
@@ -74,7 +85,44 @@ func teardown() -> void:
 	_resolved_clips.clear()
 	_smoothed_speed = 0.0
 	_phase_clock = 0.0
+	_was_grounded = true
+	_land_timer = 0.0
+	_dodge_timer = 0.0
+	_prototype_state = ""
 	_current_sm_state = "Locomotion"
+
+
+func trigger_dodge(direction: String = "forward") -> bool:
+	var target := "DodgeForward"
+	var clip_key := "dodge_fwd"
+	if direction == "left" and _resolved_clips.has("dodge_left"):
+		target = "DodgeLeft"
+		clip_key = "dodge_left"
+	elif direction == "right" and _resolved_clips.has("dodge_right"):
+		target = "DodgeRight"
+		clip_key = "dodge_right"
+	elif not _resolved_clips.has("dodge_fwd"):
+		return false
+
+	_prototype_state = ""
+	var dur := 0.55
+	var anim := anim_player.get_animation(_resolved_clips[clip_key]) if anim_player != null else null
+	if anim != null:
+		dur = maxf(anim.length, 0.3)
+	_dodge_timer = dur
+	_travel(target)
+	return true
+
+
+## Animation-only prototype preview states: "ClimbIdle", "ClimbUp", "SwimIdle", "SwimForward", or "" to clear.
+func set_prototype_state(state_name: String) -> void:
+	_prototype_state = state_name
+	if not state_name.is_empty():
+		_travel(state_name)
+
+
+func is_dodging() -> bool:
+	return _dodge_timer > 0.0
 
 
 func update_locomotion(delta: float, horizontal_speed: float, vertical_velocity: float, is_on_floor: bool) -> void:
@@ -84,12 +132,31 @@ func update_locomotion(delta: float, horizontal_speed: float, vertical_velocity:
 	_smoothed_speed = move_toward(_smoothed_speed, horizontal_speed, blend_damp_speed * delta)
 	anim_tree.set("parameters/Locomotion/blend_position", _smoothed_speed)
 
-	# State machine transitions with hysteresis thresholds to prevent oscillation
+	if _dodge_timer > 0.0:
+		_dodge_timer = maxf(_dodge_timer - delta, 0.0)
+	if _land_timer > 0.0:
+		_land_timer = maxf(_land_timer - delta, 0.0)
+
+	# Auto Fall -> Land -> Grounded transition on floor contact
+	if is_on_floor and not _was_grounded and _resolved_clips.has("land") and _dodge_timer <= 0.0:
+		var land_anim := anim_player.get_animation(_resolved_clips["land"])
+		_land_timer = land_anim.length if land_anim != null else 0.40
+		_travel("Land")
+
+	_was_grounded = is_on_floor
+
 	var target_state := _current_sm_state
-	if is_on_floor:
-		target_state = "Locomotion"
+	if not _prototype_state.is_empty():
+		target_state = _prototype_state
+	elif _dodge_timer > 0.0:
+		target_state = _current_sm_state
+	elif is_on_floor:
+		if _land_timer > 0.0:
+			target_state = "Land"
+		else:
+			target_state = "Locomotion"
 	else:
-		if _current_sm_state == "Locomotion":
+		if _current_sm_state == "Locomotion" or _current_sm_state == "Land":
 			target_state = "Jump" if vertical_velocity > 0.6 else "Fall"
 		elif _current_sm_state == "Jump" and vertical_velocity < -0.4:
 			target_state = "Fall"
@@ -97,16 +164,21 @@ func update_locomotion(delta: float, horizontal_speed: float, vertical_velocity:
 			target_state = "Jump"
 
 	if target_state != _current_sm_state:
-		_current_sm_state = target_state
-		_playback.travel(StringName(target_state))
-		animation_state_changed.emit(target_state)
+		_travel(target_state)
 
-	# Advance normalized phase estimate for decoupled event hooks
 	var cycle_duration := _estimate_cycle_duration(horizontal_speed)
 	if cycle_duration > 0.01:
 		_phase_clock = fposmod(_phase_clock + delta / cycle_duration, 1.0)
 	if events != null:
 		events.update_phase(_current_sm_state, _phase_clock, is_on_floor, vertical_velocity)
+
+
+func _travel(target: String) -> void:
+	if _playback == null or target == _current_sm_state:
+		return
+	_current_sm_state = target
+	_playback.travel(StringName(target))
+	animation_state_changed.emit(target)
 
 
 func get_state_name() -> String:
@@ -137,6 +209,14 @@ func _resolve_clips() -> void:
 				break
 
 
+func _add_anim_state(sm: AnimationNodeStateMachine, state_name: StringName, clip_key: String, pos: Vector2) -> void:
+	if not _resolved_clips.has(clip_key):
+		return
+	var node := AnimationNodeAnimation.new()
+	node.animation = _resolved_clips[clip_key]
+	sm.add_node(state_name, node, pos)
+
+
 func _build_animation_tree() -> void:
 	var sm := AnimationNodeStateMachine.new()
 
@@ -162,15 +242,17 @@ func _build_animation_tree() -> void:
 
 	sm.add_node(&"Locomotion", bs, Vector2(0.0, 0.0))
 
-	if _resolved_clips.has("jump"):
-		var jump_node := AnimationNodeAnimation.new()
-		jump_node.animation = _resolved_clips["jump"]
-		sm.add_node(&"Jump", jump_node, Vector2(220.0, -80.0))
-
-	if _resolved_clips.has("fall"):
-		var fall_node := AnimationNodeAnimation.new()
-		fall_node.animation = _resolved_clips["fall"]
-		sm.add_node(&"Fall", fall_node, Vector2(220.0, 80.0))
+	_add_anim_state(sm, &"Jump", "jump", Vector2(200.0, -90.0))
+	_add_anim_state(sm, &"Fall", "fall", Vector2(200.0, 0.0))
+	_add_anim_state(sm, &"Land", "land", Vector2(200.0, 90.0))
+	_add_anim_state(sm, &"DodgeForward", "dodge_fwd", Vector2(-220.0, -80.0))
+	_add_anim_state(sm, &"DodgeLeft", "dodge_left", Vector2(-220.0, 0.0))
+	_add_anim_state(sm, &"DodgeRight", "dodge_right", Vector2(-220.0, 80.0))
+	# Previewable animation-only prototype states
+	_add_anim_state(sm, &"ClimbIdle", "climb_idle", Vector2(420.0, -80.0))
+	_add_anim_state(sm, &"ClimbUp", "climb_up", Vector2(420.0, 0.0))
+	_add_anim_state(sm, &"SwimIdle", "swim_idle", Vector2(420.0, 90.0))
+	_add_anim_state(sm, &"SwimForward", "swim_fwd", Vector2(420.0, 170.0))
 
 	var start_tr := AnimationNodeStateMachineTransition.new()
 	start_tr.advance_mode = AnimationNodeStateMachineTransition.ADVANCE_MODE_AUTO
@@ -184,13 +266,12 @@ func _build_animation_tree() -> void:
 			if to_s == &"Start" or to_s == &"End" or from_s == to_s:
 				continue
 			var tr := AnimationNodeStateMachineTransition.new()
-			tr.xfade_time = 0.14
+			tr.xfade_time = 0.08 if String(to_s).begins_with("Dodge") else 0.14
 			sm.add_transition(from_s, to_s, tr)
 
 	anim_tree = AnimationTree.new()
 	anim_tree.name = "HeroAnimationTree"
 	anim_tree.tree_root = sm
-	# Parent AnimationTree alongside hero model so relative path resolves cleanly
 	add_child(anim_tree)
 	anim_tree.anim_player = anim_tree.get_path_to(anim_player)
 	anim_tree.active = true

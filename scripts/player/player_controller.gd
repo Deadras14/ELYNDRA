@@ -47,6 +47,8 @@ var _touch_move := Vector2.ZERO
 var _touch_sprint := false
 var _touch_jump_queued := false
 var _touch_interact_queued := false
+var _dodge_cooldown := 0.0
+var _dodge_dir_world := Vector3.ZERO
 var _current_interactable: Node = null
 
 
@@ -219,6 +221,24 @@ func trigger_interact() -> void:
 	_touch_interact_queued = true
 
 
+func trigger_dodge() -> void:
+	if _dodge_cooldown > 0.0 or not is_on_floor():
+		return
+	var input_vec := _get_combined_move_input()
+	var dir_label := "forward"
+	if absf(input_vec.x) > absf(input_vec.y) and absf(input_vec.x) > 0.2:
+		dir_label = "left" if input_vec.x < 0.0 else "right"
+	var move_dir := _camera_relative_direction(input_vec)
+	if move_dir.length() < 0.05:
+		move_dir = _visual_root.global_basis.z
+		move_dir.y = 0.0
+		move_dir = move_dir.normalized()
+	_dodge_dir_world = move_dir
+	_dodge_cooldown = 0.65
+	if _anim_controller != null:
+		_anim_controller.trigger_dodge(dir_label)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
 		_yaw -= event.relative.x * mouse_sensitivity
@@ -227,6 +247,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_SPACE:
 			_jump_buffer_timer = 0.14
+		elif event.keycode == KEY_CTRL:
+			trigger_dodge()
 		elif event.keycode == KEY_E:
 			_perform_interact()
 		elif event.keycode == KEY_TAB:
@@ -260,6 +282,8 @@ func _physics_process(delta: float) -> void:
 
 	if _land_timer > 0.0:
 		_land_timer = max(_land_timer - delta, 0.0)
+	if _dodge_cooldown > 0.0:
+		_dodge_cooldown = max(_dodge_cooldown - delta, 0.0)
 
 	if not on_floor:
 		velocity.y -= _gravity * gravity_scale * delta
@@ -276,17 +300,22 @@ func _physics_process(delta: float) -> void:
 	var is_sprinting := _touch_sprint or Input.is_key_pressed(KEY_SHIFT)
 	var is_walking := Input.is_key_pressed(KEY_ALT) or (input_vec.length() > 0.05 and input_vec.length() < 0.55)
 
-	var target_speed := 0.0
-	if move_dir.length() > 0.01:
-		if is_sprinting:
-			target_speed = sprint_speed
-		elif is_walking:
-			target_speed = walk_speed
-		else:
-			target_speed = run_speed
+	var dodging := _anim_controller != null and _anim_controller.is_dodging()
+	var target_vel := Vector3.ZERO
+	if dodging:
+		target_vel = _dodge_dir_world * (sprint_speed * 1.15)
+	else:
+		var target_speed := 0.0
+		if move_dir.length() > 0.01:
+			if is_sprinting:
+				target_speed = sprint_speed
+			elif is_walking:
+				target_speed = walk_speed
+			else:
+				target_speed = run_speed
+		target_vel = move_dir * target_speed
 
-	var accel := acceleration if on_floor else air_acceleration
-	var target_vel := move_dir * target_speed
+	var accel := (acceleration * 1.8) if dodging else (acceleration if on_floor else air_acceleration)
 	velocity.x = move_toward(velocity.x, target_vel.x, accel * delta)
 	velocity.z = move_toward(velocity.z, target_vel.z, accel * delta)
 

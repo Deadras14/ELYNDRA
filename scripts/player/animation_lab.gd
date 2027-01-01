@@ -186,8 +186,9 @@ func _load_hero(is_male: bool) -> void:
 			var cname := clips[i]
 			_clip_dropdown.add_item(cname, i)
 			var anim := _anim_player.get_animation(cname)
-			if anim != null and cname != "Jump":
-				anim.loop_mode = Animation.LOOP_LINEAR
+			var is_one_shot := cname == "Jump" or cname == "ANIM_LAND_SOFT" or cname.begins_with("ANIM_DODGE_")
+			if anim != null:
+				anim.loop_mode = Animation.LOOP_NONE if is_one_shot else Animation.LOOP_LINEAR
 		if clips.size() > 0:
 			var default_idx := 0
 			for i in range(clips.size()):

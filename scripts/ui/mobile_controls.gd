@@ -131,6 +131,12 @@ func _build_ui() -> void:
 	)
 	add_child(_interact_btn)
 
+	var dodge_btn := _make_action_button("Dodge", Vector2(-336.0, -108.0), Vector2(96.0, 72.0))
+	dodge_btn.pressed.connect(func():
+		if _player != null:
+			_player.trigger_dodge()
+	)
+
 	var hero_btn := _make_action_button("Swap Hero", Vector2(-132.0, 14.0), Vector2(114.0, 40.0), true)
 	hero_btn.pressed.connect(func():
 		if _player != null:
@@ -207,7 +213,7 @@ func _refresh_status() -> void:
 	if _status_label == null or _player == null:
 		return
 	var speed := Vector2(_player.velocity.x, _player.velocity.z).length()
-	_status_label.text = "%s | State: %s | Speed: %.1f m/s\nWASD Move | Shift Sprint | Alt Walk | Space Jump | RMB Look | E Interact | Tab Swap" % [
+	_status_label.text = "%s | State: %s | Speed: %.1f m/s\nWASD Move | Shift Sprint | Ctrl Dodge | Alt Walk | Space Jump | RMB Look | E Interact | Tab Swap" % [
 		_player.get_active_hero_name(),
 		_player.get_current_state(),
 		speed,

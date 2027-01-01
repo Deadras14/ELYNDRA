@@ -40,6 +40,14 @@
   - `documentation/PHASE3_ANIMATION_REPORT.md`
   - Verified zero warnings/errors in `--import`, `animation_lab.tscn`, `forest_movement_test.tscn`, and `tests/test_phase2_controller.gd`
 
-## Phase 3C: Advanced Locomotion Prototypes
+## Phase 3C: Traversal Animation Prototypes & Final Phase 3 Gate
+- **Status:** ✅ COMPLETE (stopped before Phase 4)
+- **Deliverables:**
+  - `blender/scripts/characters/create_traversal_actions.py` — Appended 8 clips (`ANIM_LAND_SOFT`, `ANIM_DODGE_FORWARD/LEFT/RIGHT`, `ANIM_CLIMB_IDLE/UP`, `ANIM_SWIM_IDLE/FORWARD`) → **14 total clips** on both `HERO_MALE_ANIMATED.glb` (11.97 MB) & `HERO_FEMALE_ANIMATED.glb` (14.75 MB)
+  - Extended `PlayerAnimationController` with `Land` (auto `Fall -> Land -> Locomotion`), `DodgeForward/Left/Right` (`Ctrl` / mobile `Dodge` button), and animation-only prototype states `ClimbIdle/Up` & `SwimIdle/Forward`
+  - Updated `animation_lab.gd` loop flags for one-shot landing/dodge clips
+  - `tests/player/test_animation_assets.gd` — **PASS** (14/14 clips verified on both GLBs)
+  - `documentation/ANIMATION_LIBRARY.md` & finalized `documentation/PHASE3_ANIMATION_REPORT.md`
+
+## Phase 4: Next Phase
 - **Status:** PLANNED — Not started
-- **Scope:** Directional strafes, dodge, climb, and swim prototypes

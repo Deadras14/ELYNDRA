@@ -76,3 +76,10 @@
 - **Phase 3B:** Added `scripts/player/player_animation_controller.gd` (`AnimationTree` + `BlendSpace1D` with named blend points and hysteresis), `scripts/player/player_animation_events.gd` (decoupled `footstep_left`, `footstep_right`, `landed`, `interact_contact` signals), wired both into `scripts/player/player_controller.gd` using the animated GLBs, and built `scenes/player/animation_lab.tscn` + `scripts/player/animation_lab.gd`.
 - **Verification:** `--import`, `animation_lab.tscn`, `forest_movement_test.tscn`, and `tests/test_phase2_controller.gd` all passed with exit code `0` and zero warnings.
 - **Report:** Wrote `documentation/PHASE3_ANIMATION_REPORT.md`. Directional strafes, dodge, climb, and swim prototypes deferred to Phase 3C.
+
+
+## 2027-01-01 — Phase 3C Complete (Traversal Prototypes & Final Phase 3 Gate)
+- **Blender:** Created `blender/scripts/characters/create_traversal_actions.py` appending 8 in-place 30 FPS Actions (`ANIM_LAND_SOFT`, `ANIM_DODGE_FORWARD`, `ANIM_DODGE_LEFT`, `ANIM_DODGE_RIGHT`, `ANIM_CLIMB_IDLE`, `ANIM_CLIMB_UP`, `ANIM_SWIM_IDLE`, `ANIM_SWIM_FORWARD`) to both `HERO_MALE_ANIMATIONS.blend` and `HERO_FEMALE_ANIMATIONS.blend` (14 total NLA tracks each) and re-exported `HERO_MALE_ANIMATED.glb` (11.97 MB) and `HERO_FEMALE_ANIMATED.glb` (14.75 MB). Source `.blend`/`.glb` files untouched.
+- **Godot:** Extended `scripts/player/player_animation_controller.gd` (`Land`, `DodgeForward/Left/Right`, prototype `ClimbIdle/Up`, `SwimIdle/Forward`, auto `Fall -> Land -> Locomotion`), wired `Ctrl`/mobile `Dodge` button in `player_controller.gd` and `mobile_controls.gd`, and updated one-shot loop flags in `animation_lab.gd`.
+- **Tests:** Created `tests/player/test_animation_assets.gd` (**PASS**, 14/14 clips verified on both GLBs). Verified `--import`, `animation_lab.tscn`, `forest_movement_test.tscn`, and `tests/test_phase2_controller.gd` all pass with exit code `0` and zero warnings.
+- **Docs:** Added `documentation/ANIMATION_LIBRARY.md`; finalized `documentation/PHASE3_ANIMATION_REPORT.md` and `documentation/PHASE_TRACKER.md`. Stopped before Phase 4.

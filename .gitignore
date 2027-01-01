@@ -1,0 +1,21 @@
+# ELYNDRA .gitignore
+
+# Environment variables / secrets
+.env
+
+# Godot cache / generated files
+.godot/
+*.import
+user://
+
+# Blender backup files
+*.blend1
+
+# Logs
+logs/
+
+# OS / IDE files
+.DS_Store
+.vscode/
+*.swp
+*.swo

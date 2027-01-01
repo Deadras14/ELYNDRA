@@ -42,11 +42,25 @@ func _process(delta: float) -> void:
 
 
 func _build_ui() -> void:
-	# Status HUD (top-left)
+	# Status HUD (top-left) inside dark translucent panel for sky readability
+	var hud_panel := PanelContainer.new()
+	hud_panel.position = Vector2(14.0, 12.0)
+	var hud_style := StyleBoxFlat.new()
+	hud_style.bg_color = Color(0.0, 0.0, 0.0, 0.5)
+	hud_style.set_corner_radius_all(6)
+	hud_style.content_margin_left = 8.0
+	hud_style.content_margin_right = 8.0
+	hud_style.content_margin_top = 8.0
+	hud_style.content_margin_bottom = 8.0
+	hud_panel.add_theme_stylebox_override("panel", hud_style)
+	add_child(hud_panel)
+
 	_status_label = Label.new()
-	_status_label.position = Vector2(18.0, 14.0)
 	_status_label.text = "ELYNDRA"
-	add_child(_status_label)
+	_status_label.add_theme_constant_override("outline_size", 3)
+	_status_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_status_label.add_theme_color_override("font_color", Color.WHITE)
+	hud_panel.add_child(_status_label)
 
 	# Context feedback banner (top-center)
 	_message_label = Label.new()
@@ -98,12 +112,24 @@ func _build_ui() -> void:
 			_player.set_touch_sprint(pressed)
 	)
 
-	_interact_btn = _make_action_button("Inspect", Vector2(-120.0, -196.0), Vector2(96.0, 72.0))
+	_interact_btn = Button.new()
+	_interact_btn.text = "Inspect"
+	_interact_btn.anchor_left = 1.0
+	_interact_btn.anchor_right = 1.0
+	_interact_btn.anchor_top = 1.0
+	_interact_btn.anchor_bottom = 1.0
+	_interact_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_interact_btn.offset_right = -24.0
+	_interact_btn.offset_left = -204.0
+	_interact_btn.offset_top = -172.0
+	_interact_btn.offset_bottom = -124.0
+	_interact_btn.custom_minimum_size = Vector2(180.0, 48.0)
 	_interact_btn.visible = false
 	_interact_btn.pressed.connect(func():
 		if _player != null:
 			_player.trigger_interact()
 	)
+	add_child(_interact_btn)
 
 	var hero_btn := _make_action_button("Swap Hero", Vector2(-132.0, 14.0), Vector2(114.0, 40.0), true)
 	hero_btn.pressed.connect(func():

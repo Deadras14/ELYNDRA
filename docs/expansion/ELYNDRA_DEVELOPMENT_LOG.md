@@ -24,3 +24,10 @@
 - Added **Frostfall Highlands** alpine snow/ice ridge + 3 enterable hidden locations (**Whispering Grotto**, **Frostfall Ice Alcove**, **Abandoned Ashen Camp**) featuring persistent `TreasureChestInteractable` rewards (`warden_moss_charm`, `frostfall_crystal_pendant`, `ember_forged_signet`) and original ELYNDRA lore inscriptions persisted in `CharacterStore`.
 - Created lightweight, distance-culled `AmbientWildlifeController` (`scripts/world/ambient_wildlife.gd`, strict cap `max_wildlife = 8`, soaring birds + wandering/fleeing meadow critters) and `CombatHUD.show_discovery_banner()`.
 - Verified via `test_phase3_open_world_exploration.gd` (26/26 PASS), `test_phase2_advanced_traversal.gd` (33/33 PASS), and `test_phase6_verdant_reach.gd` (PASS, avg `16.56 ms/frame`).
+
+## 2027-01-02 — Phase 4: Advanced World Map & Navigation System
+- Audited existing navigation & map systems in `docs/expansion/ELYNDRA_NAVIGATION_AUDIT.md`.
+- Upgraded `CharacterProfileStore` with backward-compatible persistence for `16×16` grid Fog of War (`explored_cells`, `reveal_fog_at()`, `get_explored_fog_ratio()`), Custom Map Markers (`8` categories, capped at `12`, bounds & duplicate validation), Tracked Destination, Tracked Quest Target, and Minimap preferences (`rotate_minimap`, `minimap_zoom`).
+- Created real-time `CompassHUD` (`ui/navigation/compass_hud.gd`) displaying N/NE/E/SE/S/SW/W/NW bearings, tracked destination + distance, tracked quest diamond, and nearby discovered landmarks; upgraded `CombatHUD` Minimap with discovered landmarks, custom markers, tracked destination, and persisted preferences.
+- Upgraded `AdventurePauseMenu` full-screen World Map with grid Fog of War, `Center` on player, `Add Pin` + category selector, `Remove Custom Pin`, `Track Destination`, enhanced Location Details (distance, explored %, category), and 2-step Fast Travel confirmation; added combat-state safety (`can_fast_travel()`) in `VerdantReachRuntime`.
+- Verified via `test_phase4_map_and_navigation.gd` (18/18 PASS), `test_phase3_open_world_exploration.gd` (26/26 PASS), and `test_phase2_advanced_traversal.gd` (33/33 PASS).

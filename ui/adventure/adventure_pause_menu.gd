@@ -31,8 +31,16 @@ var _map_pan: Vector2 = Vector2.ZERO
 var _map_dragging: bool = false
 var _map_last_drag: Vector2 = Vector2.ZERO
 var _selected_loc_id: String = "arrival_clearing"
+var _selected_custom_pin_id: String = ""
+var _pin_placement_mode: bool = false
+var _pin_category: String = "General"
+var _confirm_fast_travel: bool = false
 var _map_detail_lbl: Label
 var _fast_travel_btn: Button
+var _pin_mode_btn: Button
+var _pin_cat_btn: Button
+var _track_dest_btn: Button
+var _remove_pin_btn: Button
 
 # Inventory state
 var _inv_equip_lbl: Label
@@ -245,13 +253,36 @@ func _build_map_page(host: Control) -> void:
 	zoom_row.add_child(zout)
 
 	var zrst: Button = _make_btn("MapResetBtn", "Reset")
-	zrst.custom_minimum_size = Vector2(56.0, 28.0)
+	zrst.custom_minimum_size = Vector2(54.0, 28.0)
 	zrst.pressed.connect(func() -> void:
 		_map_zoom = 1.0
 		_map_pan = Vector2.ZERO
 		_map_canvas.queue_redraw()
 	)
 	zoom_row.add_child(zrst)
+
+	var center_btn: Button = _make_btn("MapCenterPlayerBtn", "Center")
+	center_btn.custom_minimum_size = Vector2(58.0, 28.0)
+	center_btn.pressed.connect(center_on_player)
+	zoom_row.add_child(center_btn)
+
+	_pin_mode_btn = _make_btn("MapPinModeBtn", "Add Pin")
+	_pin_mode_btn.custom_minimum_size = Vector2(66.0, 28.0)
+	_pin_mode_btn.pressed.connect(func() -> void:
+		_pin_placement_mode = not _pin_placement_mode
+		_pin_mode_btn.text = "Placing..." if _pin_placement_mode else "Add Pin"
+		_pin_mode_btn.modulate = Color(1.25, 1.15, 0.75) if _pin_placement_mode else Color.WHITE
+	)
+	zoom_row.add_child(_pin_mode_btn)
+
+	_pin_cat_btn = _make_btn("MapPinCatBtn", _pin_category)
+	_pin_cat_btn.custom_minimum_size = Vector2(74.0, 28.0)
+	_pin_cat_btn.pressed.connect(func() -> void:
+		var idx: int = CharacterProfileStore.CUSTOM_MARKER_CATEGORIES.find(_pin_category)
+		_pin_category = String(CharacterProfileStore.CUSTOM_MARKER_CATEGORIES[(idx + 1) % CharacterProfileStore.CUSTOM_MARKER_CATEGORIES.size()])
+		_pin_cat_btn.text = _pin_category
+	)
+	zoom_row.add_child(_pin_cat_btn)
 
 	# Right Location Details + Fast Travel Card
 	var detail_card := PanelContainer.new()
@@ -286,6 +317,15 @@ func _build_map_page(host: Control) -> void:
 	_map_discovered_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	dvbox.add_child(_map_discovered_list)
 
+	_track_dest_btn = _make_btn("MapTrackBtn", "Track Destination")
+	_track_dest_btn.pressed.connect(_on_track_destination_pressed)
+	dvbox.add_child(_track_dest_btn)
+
+	_remove_pin_btn = _make_btn("MapRemovePinBtn", "Remove Custom Pin")
+	_remove_pin_btn.visible = false
+	_remove_pin_btn.pressed.connect(_on_remove_pin_pressed)
+	dvbox.add_child(_remove_pin_btn)
+
 	_fast_travel_btn = _make_btn("MapFastTravelBtn", "Fast Travel to Waystone", true)
 	_fast_travel_btn.pressed.connect(_on_fast_travel_pressed)
 	dvbox.add_child(_fast_travel_btn)
@@ -295,6 +335,20 @@ func _world_to_map(world_xz: Vector2) -> Vector2:
 	var c: Vector2 = _map_canvas.size * 0.5 + _map_pan
 	var scale_px: float = minf(_map_canvas.size.x, _map_canvas.size.y) / 96.0 * _map_zoom
 	return c + world_xz * scale_px
+
+
+func _map_to_world(map_pos: Vector2) -> Vector2:
+	var c: Vector2 = _map_canvas.size * 0.5 + _map_pan
+	var scale_px: float = maxf(minf(_map_canvas.size.x, _map_canvas.size.y) / 96.0 * _map_zoom, 0.01)
+	return (map_pos - c) / scale_px
+
+
+func center_on_player() -> void:
+	if _player == null or not is_instance_valid(_player) or _map_canvas == null:
+		return
+	var scale_px: float = minf(_map_canvas.size.x, _map_canvas.size.y) / 96.0 * _map_zoom
+	_map_pan = -Vector2(_player.global_position.x, _player.global_position.z) * scale_px
+	_map_canvas.queue_redraw()
 
 
 func _draw_world_map() -> void:
@@ -316,16 +370,15 @@ func _draw_world_map() -> void:
 	var disc: Array = wp.get("discovered_locations", ["arrival_clearing"]) as Array
 	var unlocked_ws: Array = wp.get("unlocked_waystones", ["arrival_waystone"]) as Array
 
-	# 2. Fog of War over undiscovered regions (soft aged-parchment cloud veil over unvisited landmarks)
-	for loc_key in CharacterProfileStore.VERDANT_LOCATIONS.keys():
-		var lid_u: String = String(loc_key)
-		if disc.has(lid_u):
-			continue
-		var uinfo: Dictionary = CharacterProfileStore.VERDANT_LOCATIONS[lid_u] as Dictionary
-		var ump: Vector2 = _world_to_map(uinfo.get("pos", Vector2.ZERO) as Vector2)
-		var fog_r: float = 52.0 * _map_zoom
-		_map_canvas.draw_circle(ump, fog_r, Color(0.14, 0.16, 0.15, 0.72))
-		_map_canvas.draw_circle(ump, fog_r * 0.68, Color(0.10, 0.12, 0.11, 0.84))
+	# 2. Persistent Grid-Based Fog of War (16x16 terrain exploration cells)
+	if store != null:
+		var g_sz: int = CharacterProfileStore.FOG_GRID_SIZE
+		var cell_px: float = map_side / float(g_sz)
+		for cz in range(g_sz):
+			for cx in range(g_sz):
+				if not store.is_fog_cell_explored(cx, cz):
+					var cell_rect := Rect2(tl + Vector2(float(cx) * cell_px, float(cz) * cell_px), Vector2(cell_px + 0.6, cell_px + 0.6))
+					_map_canvas.draw_rect(cell_rect, Color(0.10, 0.13, 0.13, 0.74))
 
 	# 3. Draw discovered location markers using real licensed cartography icons
 	for loc_id in disc:
@@ -354,10 +407,27 @@ func _draw_world_map() -> void:
 		else:
 			_map_canvas.draw_circle(mp, 6.5, Color("#f4dc96"))
 
-	# 4. Active Quest Marker at Forgotten Shrine (if not yet awakened)
-	var quest_key: String = "quest-complete" if bool(wp.get("shrine_activated", false)) else "quest-available"
+	# 4. Custom User Map Markers & Tracked Destination Highlight
+	if store != null:
+		for cm in store.get_custom_markers():
+			if cm is Dictionary:
+				var cmd: Dictionary = cm as Dictionary
+				var cid: String = str(cmd.get("id", ""))
+				var cmp: Vector2 = _world_to_map(Vector2(float(cmd.get("x", 0.0)), float(cmd.get("z", 0.0))))
+				if cid == _selected_custom_pin_id:
+					_map_canvas.draw_arc(cmp, 15.0, 0.0, TAU, 20, Color("#ffe899"), 2.2)
+				_map_canvas.draw_circle(cmp, 6.5, Color("#ff9f43"))
+				_map_canvas.draw_arc(cmp, 7.5, 0.0, TAU, 16, Color("#fff2cc"), 1.5)
+		var td: Dictionary = store.get_tracked_destination()
+		if not td.is_empty() and td.has("x") and td.has("z"):
+			var tpos_map: Vector2 = _world_to_map(Vector2(float(td["x"]), float(td["z"])))
+			_map_canvas.draw_arc(tpos_map, 20.0, 0.0, TAU, 24, Color("#3ce896"), 2.4)
+
+	# 5. Active Quest Marker (synced with tracked quest)
+	var qt: Dictionary = store.get_tracked_quest_target() if store != null else {}
+	var quest_key: String = "quest-complete" if bool(wp.get("shrine_activated", false)) and str(qt.get("quest_id", "")) == "main_shrine" else "quest-available"
 	var q_tex: Texture2D = _marker_textures.get(quest_key) as Texture2D
-	var qp: Vector2 = _world_to_map(Vector2(0.0, -21.5)) + Vector2(14.0, -14.0)
+	var qp: Vector2 = _world_to_map(qt.get("pos", Vector2(0.0, -21.5)) as Vector2) + Vector2(14.0, -14.0)
 	if q_tex != null:
 		_map_canvas.draw_texture_rect(q_tex, Rect2(qp - Vector2(11.0, 11.0), Vector2(22.0, 22.0)), false)
 
@@ -404,6 +474,32 @@ func _try_select_map_location(click_pos: Vector2) -> void:
 	var store: CharacterProfileStore = _get_store()
 	if store == null:
 		return
+	if _pin_placement_mode:
+		var world_xz: Vector2 = _map_to_world(click_pos)
+		var added: Dictionary = store.add_custom_marker(world_xz, _pin_category)
+		_pin_placement_mode = false
+		if _pin_mode_btn != null:
+			_pin_mode_btn.text = "Add Pin"
+			_pin_mode_btn.modulate = Color.WHITE
+		if not added.is_empty():
+			_selected_custom_pin_id = str(added.get("id", ""))
+			_selected_loc_id = ""
+			_confirm_fast_travel = false
+			_refresh_map()
+		return
+
+	# Check custom pins first
+	for cm in store.get_custom_markers():
+		if cm is Dictionary:
+			var cmd: Dictionary = cm as Dictionary
+			var cmp: Vector2 = _world_to_map(Vector2(float(cmd.get("x", 0.0)), float(cmd.get("z", 0.0))))
+			if cmp.distance_to(click_pos) <= 15.0:
+				_selected_custom_pin_id = str(cmd.get("id", ""))
+				_selected_loc_id = ""
+				_confirm_fast_travel = false
+				_refresh_map()
+				return
+
 	var wp: Dictionary = store.ensure_world_progress(store.get_active_profile())
 	var disc: Array = wp.get("discovered_locations", ["arrival_clearing"]) as Array
 	for loc_id in disc:
@@ -414,6 +510,8 @@ func _try_select_map_location(click_pos: Vector2) -> void:
 		var mp: Vector2 = _world_to_map(info.get("pos", Vector2.ZERO) as Vector2)
 		if mp.distance_to(click_pos) <= 18.0:
 			_selected_loc_id = lid
+			_selected_custom_pin_id = ""
+			_confirm_fast_travel = false
 			_refresh_map()
 			return
 
@@ -426,20 +524,52 @@ func _refresh_map() -> void:
 		return
 	var wp: Dictionary = store.ensure_world_progress(store.get_active_profile())
 	var disc: Array = wp.get("discovered_locations", ["arrival_clearing"]) as Array
+	var p2: Vector2 = Vector2(_player.global_position.x, _player.global_position.z) if (_player != null and is_instance_valid(_player)) else Vector2.ZERO
+	var fog_pct: int = int(roundf(store.get_explored_fog_ratio() * 100.0))
+
+	if not _selected_custom_pin_id.is_empty():
+		var found_pin: Dictionary = {}
+		for cm in store.get_custom_markers():
+			if cm is Dictionary and str((cm as Dictionary).get("id", "")) == _selected_custom_pin_id:
+				found_pin = cm as Dictionary
+				break
+		if not found_pin.is_empty():
+			var pin_xz := Vector2(float(found_pin.get("x", 0.0)), float(found_pin.get("z", 0.0)))
+			_map_detail_lbl.text = "%s\nCategory: %s\nCoords: (%.1f, %.1f) · Distance: %dm\nExplored Terrain: %d%%" % [
+				str(found_pin.get("label", "Custom Pin")),
+				str(found_pin.get("category", "General")),
+				pin_xz.x, pin_xz.y, int(roundf(p2.distance_to(pin_xz))), fog_pct
+			]
+			_fast_travel_btn.disabled = true
+			_fast_travel_btn.text = "No Unlocked Waystone"
+			if _remove_pin_btn != null:
+				_remove_pin_btn.visible = true
+			return
+		_selected_custom_pin_id = ""
+
+	if _remove_pin_btn != null:
+		_remove_pin_btn.visible = false
 	if not disc.has(_selected_loc_id) and disc.size() > 0:
 		_selected_loc_id = String(disc[0])
 	var info: Dictionary = CharacterProfileStore.VERDANT_LOCATIONS.get(_selected_loc_id, {}) as Dictionary
+	var loc_pos: Vector2 = info.get("pos", Vector2.ZERO) as Vector2
 	var ws_id: String = str(info.get("waystone_id", ""))
 	var can_travel: bool = not ws_id.is_empty() and store.is_waystone_unlocked(ws_id)
-	_map_detail_lbl.text = "%s\n\n%s\n\nDiscovered: %d / %d locations\nWaystone: %s" % [
+	_map_detail_lbl.text = "%s (%s)\n%s\n\nDistance: %dm · Explored: %d%%\nDiscovered: %d / %d · Waystone: %s" % [
 		str(info.get("name", "Unknown")),
+		str(info.get("type", "landmark")).capitalize(),
 		str(info.get("desc", "")),
+		int(roundf(p2.distance_to(loc_pos))),
+		fog_pct,
 		disc.size(),
 		CharacterProfileStore.VERDANT_LOCATIONS.size(),
-		"Unlocked (Ready)" if can_travel else ("Locked" if not ws_id.is_empty() else "None"),
+		"Unlocked" if can_travel else ("Locked" if not ws_id.is_empty() else "None"),
 	]
 	_fast_travel_btn.disabled = not can_travel
-	_fast_travel_btn.text = "Fast Travel Here" if can_travel else "No Unlocked Waystone"
+	if can_travel:
+		_fast_travel_btn.text = "Confirm Fast Travel?" if _confirm_fast_travel else "Fast Travel Here"
+	else:
+		_fast_travel_btn.text = "No Unlocked Waystone"
 
 	# Populate clickable Discovered Locations list
 	if _map_discovered_list != null:
@@ -451,14 +581,42 @@ func _refresh_map() -> void:
 				continue
 			var linfo: Dictionary = CharacterProfileStore.VERDANT_LOCATIONS[lid_s] as Dictionary
 			var lbtn: Button = _make_btn("MapLocBtn_" + lid_s, str(linfo.get("name", lid_s)), lid_s == _selected_loc_id)
-			lbtn.custom_minimum_size = Vector2(0.0, 24.0)
+			lbtn.custom_minimum_size = Vector2(0.0, 22.0)
 			lbtn.add_theme_font_size_override("font_size", 10)
 			var pick_id: String = lid_s
 			lbtn.pressed.connect(func() -> void:
 				_selected_loc_id = pick_id
+				_selected_custom_pin_id = ""
+				_confirm_fast_travel = false
 				_refresh_map()
 			)
 			_map_discovered_list.add_child(lbtn)
+
+
+func _on_track_destination_pressed() -> void:
+	var store: CharacterProfileStore = _get_store()
+	if store == null:
+		return
+	if not _selected_custom_pin_id.is_empty():
+		for cm in store.get_custom_markers():
+			if cm is Dictionary and str((cm as Dictionary).get("id", "")) == _selected_custom_pin_id:
+				var d: Dictionary = cm as Dictionary
+				store.set_tracked_destination(_selected_custom_pin_id, str(d.get("label", "Pin")), Vector2(float(d.get("x", 0.0)), float(d.get("z", 0.0))), "custom")
+				_refresh_map()
+				return
+	elif CharacterProfileStore.VERDANT_LOCATIONS.has(_selected_loc_id):
+		var info: Dictionary = CharacterProfileStore.VERDANT_LOCATIONS[_selected_loc_id] as Dictionary
+		store.set_tracked_destination(_selected_loc_id, str(info.get("name", "")), info.get("pos", Vector2.ZERO) as Vector2, "landmark")
+		_refresh_map()
+
+
+func _on_remove_pin_pressed() -> void:
+	var store: CharacterProfileStore = _get_store()
+	if store == null or _selected_custom_pin_id.is_empty():
+		return
+	if store.remove_custom_marker(_selected_custom_pin_id):
+		_selected_custom_pin_id = ""
+		_refresh_map()
 
 
 func _on_fast_travel_pressed() -> void:
@@ -469,6 +627,11 @@ func _on_fast_travel_pressed() -> void:
 	var ws_id: String = str(info.get("waystone_id", ""))
 	if ws_id.is_empty() or not store.is_waystone_unlocked(ws_id):
 		return
+	if not _confirm_fast_travel:
+		_confirm_fast_travel = true
+		_refresh_map()
+		return
+	_confirm_fast_travel = false
 	close_menu()
 	fast_travel_requested.emit(ws_id)
 

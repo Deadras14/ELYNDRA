@@ -1494,9 +1494,26 @@ func _on_waystone_map_requested(_waystone_id: String) -> void:
 		_combat_hud.open_adventure_menu("Map")
 
 
+func can_fast_travel() -> bool:
+	if _player == null or not is_instance_valid(_player):
+		return false
+	var combat: PlayerCombatController = _player.get_combat_controller()
+	if combat != null and combat.health != null and combat.health.is_dead:
+		return false
+	if _boss != null and is_instance_valid(_boss) and not _boss.is_defeated() and _boss.is_engaged():
+		return false
+	if _scout != null and is_instance_valid(_scout) and not _scout.is_defeated() and _scout.is_engaged():
+		return false
+	return true
+
+
 func fast_travel_to_waystone(waystone_id: String) -> bool:
 	var store: CharacterProfileStore = get_node_or_null("/root/CharacterStore") as CharacterProfileStore
 	if store != null and not store.is_waystone_unlocked(waystone_id):
+		return false
+	if not can_fast_travel():
+		if _combat_hud != null:
+			_combat_hud.show_notification("CANNOT FAST TRAVEL WHILE IN COMBAT", 2.2)
 		return false
 	if not _waystone_positions.has(waystone_id) or _player == null or not is_instance_valid(_player):
 		return false

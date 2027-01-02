@@ -13,6 +13,10 @@ signal settings_changed()
 
 const SAVE_PATH := "user://elyndra_characters.json"
 const MAX_SLOTS: int = 4
+const FOG_GRID_SIZE: int = 16
+const WORLD_HALF_EXTENT: float = 48.0
+const MAX_CUSTOM_MARKERS: int = 12
+const CUSTOM_MARKER_CATEGORIES := ["General", "Treasure", "Cave", "Dungeon", "Danger", "Quest", "Resource", "Waypoint"]
 
 const OUTFIT_TINTS := {
 	"Classic": Color(1.0, 1.0, 1.0, 1.0),
@@ -219,6 +223,11 @@ func _default_world_progress() -> Dictionary:
 		"discovered_lore": [],
 		"opened_chests": [],
 		"exploration_milestones": [],
+		"explored_cells": [],
+		"custom_markers": [],
+		"tracked_destination": {},
+		"tracked_quest_id": "main_shrine",
+		"map_prefs": {"rotate_minimap": false, "minimap_zoom": 1.0},
 		"unlocked_waystones": ["arrival_waystone"],
 		"shrine_activated": false,
 		"relic_collected": false,
@@ -232,9 +241,15 @@ func ensure_world_progress(profile: Dictionary) -> Dictionary:
 	if not profile.has("world_progress") or not (profile["world_progress"] is Dictionary):
 		profile["world_progress"] = _default_world_progress()
 	var wp: Dictionary = profile["world_progress"] as Dictionary
-	for k in ["discovered_locations", "discovered_regions", "discovered_lore", "opened_chests", "exploration_milestones", "unlocked_waystones"]:
+	for k in ["discovered_locations", "discovered_regions", "discovered_lore", "opened_chests", "exploration_milestones", "explored_cells", "custom_markers", "unlocked_waystones"]:
 		if not wp.has(k) or not (wp[k] is Array):
 			wp[k] = []
+	if not wp.has("tracked_destination") or not (wp["tracked_destination"] is Dictionary):
+		wp["tracked_destination"] = {}
+	if not wp.has("tracked_quest_id") or str(wp["tracked_quest_id"]).is_empty():
+		wp["tracked_quest_id"] = "main_shrine"
+	if not wp.has("map_prefs") or not (wp["map_prefs"] is Dictionary):
+		wp["map_prefs"] = {"rotate_minimap": false, "minimap_zoom": 1.0}
 	return wp
 
 
@@ -376,6 +391,211 @@ func record_exploration_milestone(milestone_id: String) -> bool:
 	save_store()
 	world_progress_changed.emit(p)
 	return true
+
+
+func reveal_fog_at(world_xz: Vector2, radius_m: float = 11.0) -> bool:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return false
+	var wp: Dictionary = ensure_world_progress(p)
+	var cells: Array = wp.get("explored_cells", []) as Array
+	var cell_size: float = (WORLD_HALF_EXTENT * 2.0) / float(FOG_GRID_SIZE)
+	var changed: bool = false
+	for cz in range(FOG_GRID_SIZE):
+		for cx in range(FOG_GRID_SIZE):
+			var center_x: float = -WORLD_HALF_EXTENT + (float(cx) + 0.5) * cell_size
+			var center_z: float = -WORLD_HALF_EXTENT + (float(cz) + 0.5) * cell_size
+			if Vector2(center_x, center_z).distance_to(world_xz) <= radius_m:
+				var idx: int = cz * FOG_GRID_SIZE + cx
+				if not cells.has(idx):
+					cells.append(idx)
+					changed = true
+	if changed:
+		wp["explored_cells"] = cells
+		save_store()
+		world_progress_changed.emit(p)
+	return changed
+
+
+func is_fog_cell_explored(cx: int, cz: int) -> bool:
+	if cx < 0 or cz < 0 or cx >= FOG_GRID_SIZE or cz >= FOG_GRID_SIZE:
+		return false
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return false
+	var wp: Dictionary = ensure_world_progress(p)
+	var cells: Array = wp.get("explored_cells", []) as Array
+	var idx: int = cz * FOG_GRID_SIZE + cx
+	return cells.has(idx) or cells.has(float(idx))
+
+
+func get_explored_fog_ratio() -> float:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return 0.0
+	var wp: Dictionary = ensure_world_progress(p)
+	var cells: Array = wp.get("explored_cells", []) as Array
+	return clampf(float(cells.size()) / float(FOG_GRID_SIZE * FOG_GRID_SIZE), 0.0, 1.0)
+
+
+func add_custom_marker(world_xz: Vector2, category: String = "General", label: String = "") -> Dictionary:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return {}
+	if absf(world_xz.x) > WORLD_HALF_EXTENT or absf(world_xz.y) > WORLD_HALF_EXTENT:
+		return {}
+	var wp: Dictionary = ensure_world_progress(p)
+	var markers: Array = wp.get("custom_markers", []) as Array
+	if markers.size() >= MAX_CUSTOM_MARKERS:
+		return {}
+	var cat: String = category if CUSTOM_MARKER_CATEGORIES.has(category) else "General"
+	for existing in markers:
+		if existing is Dictionary:
+			var ed: Dictionary = existing as Dictionary
+			var ex: float = float(ed.get("x", 0.0))
+			var ez: float = float(ed.get("z", 0.0))
+			if Vector2(ex, ez).distance_to(world_xz) < 2.5:
+				return {}
+	var mid: String = "pin_%d_%d" % [Time.get_ticks_msec(), markers.size()]
+	var mlabel: String = label.strip_edges()
+	if mlabel.is_empty():
+		mlabel = "%s Pin" % cat
+	var entry := {
+		"id": mid,
+		"category": cat,
+		"label": mlabel,
+		"x": snappedf(world_xz.x, 0.1),
+		"z": snappedf(world_xz.y, 0.1),
+	}
+	markers.append(entry)
+	wp["custom_markers"] = markers
+	save_store()
+	world_progress_changed.emit(p)
+	return entry
+
+
+func remove_custom_marker(marker_id: String) -> bool:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return false
+	var wp: Dictionary = ensure_world_progress(p)
+	var markers: Array = wp.get("custom_markers", []) as Array
+	for i in range(markers.size()):
+		if markers[i] is Dictionary and str((markers[i] as Dictionary).get("id", "")) == marker_id:
+			markers.remove_at(i)
+			wp["custom_markers"] = markers
+			var td: Dictionary = wp.get("tracked_destination", {}) as Dictionary
+			if str(td.get("id", "")) == marker_id:
+				wp["tracked_destination"] = {}
+			save_store()
+			world_progress_changed.emit(p)
+			return true
+	return false
+
+
+func get_custom_markers() -> Array:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return []
+	var wp: Dictionary = ensure_world_progress(p)
+	return (wp.get("custom_markers", []) as Array).duplicate(true)
+
+
+func set_tracked_destination(target_id: String, target_name: String, world_xz: Vector2, target_type: String = "landmark") -> void:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return
+	var wp: Dictionary = ensure_world_progress(p)
+	wp["tracked_destination"] = {
+		"id": target_id,
+		"name": target_name,
+		"type": target_type,
+		"x": clampf(world_xz.x, -WORLD_HALF_EXTENT, WORLD_HALF_EXTENT),
+		"z": clampf(world_xz.y, -WORLD_HALF_EXTENT, WORLD_HALF_EXTENT),
+	}
+	save_store()
+	world_progress_changed.emit(p)
+
+
+func clear_tracked_destination() -> void:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return
+	var wp: Dictionary = ensure_world_progress(p)
+	wp["tracked_destination"] = {}
+	save_store()
+	world_progress_changed.emit(p)
+
+
+func get_tracked_destination() -> Dictionary:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return {}
+	var wp: Dictionary = ensure_world_progress(p)
+	var td: Dictionary = wp.get("tracked_destination", {}) as Dictionary
+	return td.duplicate(true)
+
+
+func set_tracked_quest(quest_id: String) -> void:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return
+	var wp: Dictionary = ensure_world_progress(p)
+	wp["tracked_quest_id"] = quest_id
+	save_store()
+	world_progress_changed.emit(p)
+
+
+func get_tracked_quest_id() -> String:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return "main_shrine"
+	var wp: Dictionary = ensure_world_progress(p)
+	return str(wp.get("tracked_quest_id", "main_shrine"))
+
+
+func get_tracked_quest_target() -> Dictionary:
+	var qid: String = get_tracked_quest_id()
+	var loc_map := {
+		"main_shrine": "forgotten_shrine",
+		"side_relic": "mossy_hollow",
+		"side_scout": "sunken_watchpost",
+	}
+	var loc_id: String = str(loc_map.get(qid, "forgotten_shrine"))
+	if not VERDANT_LOCATIONS.has(loc_id):
+		return {}
+	var info: Dictionary = VERDANT_LOCATIONS[loc_id] as Dictionary
+	var pos2: Vector2 = info.get("pos", Vector2.ZERO) as Vector2
+	return {
+		"quest_id": qid,
+		"location_id": loc_id,
+		"name": str(info.get("name", "Quest Objective")),
+		"pos": pos2,
+	}
+
+
+func set_map_preferences(rotate_minimap: bool, minimap_zoom: float) -> void:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return
+	var wp: Dictionary = ensure_world_progress(p)
+	wp["map_prefs"] = {
+		"rotate_minimap": rotate_minimap,
+		"minimap_zoom": clampf(minimap_zoom, 0.75, 2.0),
+	}
+	save_store()
+
+
+func get_map_preferences() -> Dictionary:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return {"rotate_minimap": false, "minimap_zoom": 1.0}
+	var wp: Dictionary = ensure_world_progress(p)
+	var prefs: Dictionary = wp.get("map_prefs", {}) as Dictionary
+	return {
+		"rotate_minimap": bool(prefs.get("rotate_minimap", false)),
+		"minimap_zoom": clampf(float(prefs.get("minimap_zoom", 1.0)), 0.75, 2.0),
+	}
 
 
 func add_exploration_exp(amount: int) -> int:

@@ -33,6 +33,7 @@ var _minimap_atlas_tex: Texture2D
 var _minimap_player_tex: Texture2D
 var _minimap_waystone_tex: Texture2D
 var _minimap_quest_tex: Texture2D
+var _compass_hud: CompassHUD
 var _minimap_boss_tex: Texture2D
 var _minimap_zoom: float = 1.65
 var _minimap_rotate_with_camera: bool = false
@@ -119,6 +120,8 @@ func bind_actors(player_node: PlayerController, enemy_node: EnemyBase, dummy_nod
 	if _player != null:
 		if _adventure_menu != null:
 			_adventure_menu.bind_player(_player)
+		if _compass_hud != null:
+			_compass_hud.bind_player(_player)
 		_refresh_hero_name(_player.get_active_hero_name())
 		if not _player.hero_changed.is_connected(_refresh_hero_name):
 			_player.hero_changed.connect(_refresh_hero_name)
@@ -894,6 +897,14 @@ func _build_drawer_and_notifications() -> void:
 	_adventure_menu.game_saved.connect(func() -> void: show_notification("ADVENTURE SAVED!", 2.2))
 	add_child(_adventure_menu)
 
+	_compass_hud = CompassHUD.new()
+	add_child(_compass_hud)
+	var store_pref: CharacterProfileStore = get_node_or_null("/root/CharacterStore") as CharacterProfileStore
+	if store_pref != null:
+		var mprefs: Dictionary = store_pref.get_map_preferences()
+		_minimap_rotate_with_camera = bool(mprefs.get("rotate_minimap", false))
+		_minimap_zoom = float(mprefs.get("minimap_zoom", 1.0))
+
 	_notif_label = Label.new()
 	_notif_label.name = "CombatNotificationLabel"
 	_notif_label.anchor_left = 0.5
@@ -1143,22 +1154,44 @@ func _draw_live_minimap() -> void:
 		var offset: Vector2 = Vector2(-(px + 48.0) * px_per_m, -(pz + 48.0) * px_per_m)
 		_minimap_canvas.draw_texture_rect(_minimap_atlas_tex, Rect2(offset, Vector2(atlas_side, atlas_side)), false)
 
-	# Nearby Waystones & Quest markers in exact world coordinates
+	# Nearby Waystones, Discovered Landmarks, Custom Markers & Tracked Destination
 	var store: CharacterProfileStore = get_node_or_null("/root/CharacterStore") as CharacterProfileStore
 	if store != null:
 		var wp: Dictionary = store.ensure_world_progress(store.get_active_profile())
+		var disc_locs: Array = wp.get("discovered_locations", []) as Array
 		var unlocked_ws: Array = wp.get("unlocked_waystones", ["arrival_waystone"]) as Array
 		for loc_id in CharacterProfileStore.VERDANT_LOCATIONS.keys():
-			var info: Dictionary = CharacterProfileStore.VERDANT_LOCATIONS[loc_id] as Dictionary
-			if info.has("waystone_id") and unlocked_ws.has(str(info.get("waystone_id", ""))):
-				var lpos: Vector2 = info.get("pos", Vector2.ZERO) as Vector2
-				var rel: Vector2 = (lpos - Vector2(px, pz)) * px_per_m
-				if rel.length() < sz.x * 0.65 and _minimap_waystone_tex != null:
-					_minimap_canvas.draw_texture_rect(_minimap_waystone_tex, Rect2(rel - Vector2(6.0, 6.0), Vector2(12.0, 12.0)), false)
-		if not bool(wp.get("shrine_activated", false)) and _minimap_quest_tex != null:
-			var qrel: Vector2 = (Vector2(0.0, -21.5) - Vector2(px, pz)) * px_per_m
+			var lid: String = String(loc_id)
+			var info: Dictionary = CharacterProfileStore.VERDANT_LOCATIONS[lid] as Dictionary
+			var lpos: Vector2 = info.get("pos", Vector2.ZERO) as Vector2
+			var rel: Vector2 = (lpos - Vector2(px, pz)) * px_per_m
+			if rel.length() >= sz.x * 0.65:
+				continue
+			if info.has("waystone_id") and unlocked_ws.has(str(info.get("waystone_id", ""))) and _minimap_waystone_tex != null:
+				_minimap_canvas.draw_texture_rect(_minimap_waystone_tex, Rect2(rel - Vector2(6.0, 6.0), Vector2(12.0, 12.0)), false)
+			elif disc_locs.has(lid):
+				_minimap_canvas.draw_circle(rel, 3.0, Color("#7ae8dc"))
+
+		for cm in store.get_custom_markers():
+			if cm is Dictionary:
+				var cmd: Dictionary = cm as Dictionary
+				var cpos := Vector2(float(cmd.get("x", 0.0)), float(cmd.get("z", 0.0)))
+				var crel: Vector2 = (cpos - Vector2(px, pz)) * px_per_m
+				if crel.length() < sz.x * 0.65:
+					_minimap_canvas.draw_circle(crel, 3.6, Color("#ff9f43"))
+
+		var qt: Dictionary = store.get_tracked_quest_target()
+		if not qt.is_empty() and _minimap_quest_tex != null:
+			var qrel: Vector2 = ((qt.get("pos", Vector2.ZERO) as Vector2) - Vector2(px, pz)) * px_per_m
 			var qclamped: Vector2 = qrel.limit_length(sz.x * 0.42)
 			_minimap_canvas.draw_texture_rect(_minimap_quest_tex, Rect2(qclamped - Vector2(6.0, 6.0), Vector2(12.0, 12.0)), false)
+
+		var td: Dictionary = store.get_tracked_destination()
+		if not td.is_empty() and td.has("x") and td.has("z"):
+			var trel: Vector2 = (Vector2(float(td["x"]), float(td["z"])) - Vector2(px, pz)) * px_per_m
+			var tclamped: Vector2 = trel.limit_length(sz.x * 0.44)
+			_minimap_canvas.draw_circle(tclamped, 4.2, Color("#3ce896"))
+			_minimap_canvas.draw_arc(tclamped, 5.8, 0.0, TAU, 14, Color("#ffffff"), 1.2)
 
 	# Live Enemy marker
 	if _enemy != null and is_instance_valid(_enemy) and not _enemy.is_defeated():

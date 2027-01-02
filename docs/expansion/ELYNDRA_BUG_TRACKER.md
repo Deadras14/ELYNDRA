@@ -12,3 +12,4 @@
 - **LoadingScreen transitioning before reaching 100%** (`66111e5`): Added smooth 100% completion + fade-out hold before `change_scene_to_packed()`.
 - **Crystal Pool placement overlapping Warden's Overlook climb base** (Phase 2): Relocated Crystal Pool swim/dive basin to northern Whispering Brook (`-15.5, -16.0`) and synced `water_floor_y` to `_sample_height(-15.5, -16.0)` so climbing and swimming stay cleanly separated.
 - **Duplicate lore signal emission on hidden notes** (Phase 3): Fixed `_spawn_lore_note()` to display `CombatHUD.show_lore_panel()` directly after recording `lore_id` so each lore discovery emits `lore_discovered` exactly once.
+- **`CompassHUD.get_heading_degrees()` stale before first `_process` frame** (Phase 4): Extracted `_update_heading()` and called it on both `_process()` and `get_heading_degrees()` so heading queries are always live.

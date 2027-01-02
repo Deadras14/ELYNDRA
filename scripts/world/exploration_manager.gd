@@ -152,11 +152,14 @@ func evaluate_player_position(world_pos: Vector3) -> void:
 				store.add_exploration_exp(20)
 		region_entered.emit(_current_region_id, rdata)
 
-	# 2. Landmark & hidden location proximity discovery
+	# 2. Persistent Fog-of-War grid reveal (terrain only; does NOT auto-reveal hidden locations)
 	var store_node: Node = get_node_or_null("/root/CharacterStore")
 	if store_node == null:
 		return
 	var p2 := Vector2(world_pos.x, world_pos.z)
+	store_node.reveal_fog_at(p2, 11.5)
+
+	# 3. Landmark & hidden location proximity discovery
 	for loc_id in CharacterProfileStore.VERDANT_LOCATIONS.keys():
 		var lid: String = String(loc_id)
 		var info: Dictionary = CharacterProfileStore.VERDANT_LOCATIONS[lid] as Dictionary

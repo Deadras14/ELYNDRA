@@ -29,7 +29,10 @@ const MP_BLUE := Color("#3498db")
 var _noise_tex: NoiseTexture2D
 var _preview_pivot: Node3D
 var _preview_model: Node3D
-var _anim_ctrl: PlayerAnimationController
+var _preview_is_male: bool = true
+var _male_ctrl: MaleHeroSelectionController
+var _female_ctrl: FemaleHeroSelectionController
+var _male_vfx: MaleHeroSelectionVFX
 var _camera: Camera3D
 var _selection_ring: MeshInstance3D
 var _selection_ring_mat: StandardMaterial3D
@@ -105,8 +108,11 @@ func _init_noise() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	if _anim_ctrl != null and _preview_model != null and is_instance_valid(_preview_model):
-		_anim_ctrl.update_locomotion(delta, 0.0, 0.0, true)
+	if _preview_model != null and is_instance_valid(_preview_model):
+		if _preview_is_male and _male_ctrl != null:
+			_male_ctrl.update_preview(delta)
+		elif not _preview_is_male and _female_ctrl != null:
+			_female_ctrl.update_preview(delta)
 		_preview_model.position.x = 0.0
 		_preview_model.position.z = 0.0
 	if _preview_pivot != null:
@@ -275,9 +281,17 @@ func _build_3d_stage() -> void:
 	_preview_pivot.position = Vector3(0.0, 0.28, 0.0)
 	add_child(_preview_pivot)
 
-	_anim_ctrl = PlayerAnimationController.new()
-	_anim_ctrl.name = "PreviewAnimController"
-	add_child(_anim_ctrl)
+	_male_ctrl = MaleHeroSelectionController.new()
+	_male_ctrl.name = "MaleHeroSelectionController"
+	add_child(_male_ctrl)
+
+	_female_ctrl = FemaleHeroSelectionController.new()
+	_female_ctrl.name = "FemaleHeroSelectionController"
+	add_child(_female_ctrl)
+
+	_male_vfx = MaleHeroSelectionVFX.new()
+	_male_vfx.name = "MALE_HERO_SELECTION_VFX"
+	add_child(_male_vfx)
 
 	_camera = Camera3D.new()
 	_camera.name = "CharacterStageCamera"
@@ -1046,12 +1060,29 @@ func _refresh_slot_list() -> void:
 
 
 func _clear_preview_model() -> void:
-	if _anim_ctrl != null:
-		_anim_ctrl.teardown()
+	if _male_ctrl != null:
+		_male_ctrl.teardown()
+	if _female_ctrl != null:
+		_female_ctrl.teardown()
+	if _male_vfx != null:
+		_male_vfx.detach_sword_particles()
+		_male_vfx.set_active(false)
 	if _preview_model != null:
 		_preview_pivot.remove_child(_preview_model)
 		_preview_model.queue_free()
 		_preview_model = null
+
+
+func get_male_selection_controller() -> MaleHeroSelectionController:
+	return _male_ctrl
+
+
+func get_female_selection_controller() -> FemaleHeroSelectionController:
+	return _female_ctrl
+
+
+func get_male_selection_vfx() -> MaleHeroSelectionVFX:
+	return _male_vfx
 
 
 func _load_active_preview(play_effects: bool = false) -> void:
@@ -1104,6 +1135,7 @@ func _load_active_preview(play_effects: bool = false) -> void:
 
 func _preview_hero_model(is_male: bool, tint_name: String, play_intro: bool = false) -> void:
 	_clear_preview_model()
+	_preview_is_male = is_male
 
 	var path: String = HERO_MALE_PATH if is_male else HERO_FEMALE_PATH
 	var scene: PackedScene = load(path) as PackedScene
@@ -1116,13 +1148,37 @@ func _preview_hero_model(is_male: bool, tint_name: String, play_intro: bool = fa
 	var tint_col: Color = store.get_outfit_tint_color(tint_name) if store != null else Color.WHITE
 	ToonShaderApplier.apply_to_node(_preview_model, tint_col)
 	_ground_preview_model(_preview_model)
-	WeaponAttachmentHelper.attach_dragon_sword(_preview_model, is_male, true)
-	if _anim_ctrl != null:
-		_anim_ctrl.setup(_preview_model, null)
+	var attach_info: Dictionary = WeaponAttachmentHelper.attach_dragon_sword(_preview_model, is_male, true)
+	var sword_node: Node3D = attach_info.get("sword", null) as Node3D
+
+	if is_male:
+		# Independent Male Hero animation & exclusive MALE_HERO_SELECTION_VFX
+		if _male_ctrl != null:
+			_male_ctrl.setup(_preview_model, sword_node)
+			if play_intro:
+				_male_ctrl.play_selection_intro()
+		if _male_vfx != null:
+			_male_vfx.set_active(true)
+			_male_vfx.attach_sword_particles(sword_node)
+			if play_intro:
+				_male_vfx.trigger_selection_pulse()
 		if play_intro:
-			_anim_ctrl.trigger_combat_action("power_up", 0.65, 1.45)
-	if play_intro:
-		_trigger_selection_effects()
+			var is_muted: bool = store.audio_muted if store != null else false
+			if _select_sfx_player != null and not is_muted and DisplayServer.get_name() != "headless":
+				_select_sfx_player.play()
+			if _detail_panel != null and _detail_panel.visible:
+				_detail_panel.modulate = Color(1.0, 1.0, 1.0, 0.45)
+				var dtw: Tween = create_tween()
+				dtw.tween_property(_detail_panel, "modulate:a", 1.0, 0.25).set_ease(Tween.EASE_OUT)
+	else:
+		# Independent Female Hero animation & female-only effects (male VFX strictly disabled)
+		if _male_vfx != null:
+			_male_vfx.detach_sword_particles()
+			_male_vfx.set_active(false)
+		if _female_ctrl != null:
+			_female_ctrl.setup(_preview_model, play_intro)
+		if play_intro:
+			_trigger_selection_effects()
 
 
 func _ground_preview_model(model: Node3D) -> void:

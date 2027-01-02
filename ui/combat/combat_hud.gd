@@ -10,6 +10,7 @@ const MP_BLUE := Color("#3498db")
 const EXP_VIOLET := Color("#9b6bff")
 const TRAIL_GOLD := Color(0.98, 0.88, 0.62, 0.88)
 const HUD_ART_DIR := "res://assets/ui/fantasy_hud/"
+const SKILL_ART_DIR := "res://assets/ui/action_buttons/"
 
 var _player: PlayerController
 var _enemy: EnemyBase
@@ -701,18 +702,18 @@ func _build_ability_bar() -> void:
 	add_child(_ability_row)
 
 	var defs: Array = [
-		[&"ember_bolt", "EMBER", "1", Color(1.0, 0.52, 0.16)],
-		[&"frost_pulse", "FROST", "2", Color(0.46, 0.86, 1.0)],
-		[&"aegis_ward", "AEGIS", "3", Color(0.84, 0.78, 0.54)],
+		[&"ember_bolt", "skill_ember.svg", "1", Color(1.22, 1.04, 0.86)],
+		[&"frost_pulse", "skill_frost.svg", "2", Color(0.86, 1.18, 1.28)],
+		[&"aegis_ward", "skill_aegis.svg", "3", Color(1.24, 1.18, 0.90)],
 	]
 	for entry in defs:
 		var aid: StringName = entry[0] as StringName
-		var lbl: String = String(entry[1])
+		var icon_file: String = String(entry[1])
 		var key_txt: String = String(entry[2])
-		var rim_col: Color = entry[3] as Color
+		var press_tint: Color = entry[3] as Color
 
 		var slot := Control.new()
-		slot.custom_minimum_size = Vector2(72.0, 62.0)
+		slot.custom_minimum_size = Vector2(68.0, 68.0)
 		_ability_row.add_child(slot)
 
 		if _slot_empty_tex != null:
@@ -726,37 +727,51 @@ func _build_ability_bar() -> void:
 			slot.add_child(frame_rect)
 			_ability_frames[aid] = frame_rect
 
-		var btn := Button.new()
+		var btn := TextureButton.new()
+		btn.name = "SkillBtn_%s" % String(aid)
 		btn.set_anchors_preset(Control.PRESET_FULL_RECT)
-		btn.text = "%s\n[%s]" % [lbl, key_txt]
 		btn.focus_mode = Control.FOCUS_NONE
-		btn.add_theme_font_size_override("font_size", 10)
-		btn.add_theme_color_override("font_color", Color(0.98, 0.96, 0.90))
-		var st := StyleBoxFlat.new()
-		st.bg_color = Color(0.08, 0.11, 0.14, 0.48)
-		st.border_color = rim_col
-		st.set_border_width_all(1)
-		st.set_corner_radius_all(10)
-		var st_p := st.duplicate() as StyleBoxFlat
-		st_p.bg_color = Color(rim_col.r * 0.35, rim_col.g * 0.35, rim_col.b * 0.35, 0.78)
-		btn.add_theme_stylebox_override("normal", st)
-		btn.add_theme_stylebox_override("hover", st_p)
-		btn.add_theme_stylebox_override("pressed", st_p)
-		btn.pressed.connect(func() -> void:
+		btn.ignore_texture_size = true
+		btn.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+		btn.pivot_offset = Vector2(34.0, 34.0)
+		var skill_tex: Texture2D = load(SKILL_ART_DIR + icon_file) as Texture2D
+		if skill_tex != null:
+			btn.texture_normal = skill_tex
+			btn.texture_pressed = skill_tex
+			btn.texture_hover = skill_tex
+		btn.button_down.connect(func() -> void:
+			var tw: Tween = btn.create_tween()
+			tw.tween_property(btn, "scale", Vector2(0.90, 0.90), 0.06)
+			tw.parallel().tween_property(btn, "modulate", press_tint, 0.06)
 			if _player != null and _player.get_ability_controller() != null:
 				_player.get_ability_controller().try_cast(aid)
+		)
+		btn.button_up.connect(func() -> void:
+			var tw: Tween = btn.create_tween()
+			tw.tween_property(btn, "scale", Vector2.ONE, 0.10).set_trans(Tween.TRANS_BACK)
+			tw.parallel().tween_property(btn, "modulate", Color.WHITE, 0.10)
 		)
 		slot.add_child(btn)
 		_ability_buttons[aid] = btn
 
+		var key_badge := Label.new()
+		key_badge.text = key_txt
+		key_badge.position = Vector2(52.0, 48.0)
+		key_badge.add_theme_font_size_override("font_size", 11)
+		key_badge.add_theme_color_override("font_color", Color("#ffe6a0"))
+		key_badge.add_theme_constant_override("outline_size", 3)
+		key_badge.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.9))
+		key_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot.add_child(key_badge)
+
 		var cd_overlay: Control
 		if cd_radial_tex != null:
-			var tr := TextureRect.new()
-			tr.texture = cd_radial_tex
-			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			tr.modulate = Color(0.05, 0.08, 0.12, 0.72)
-			cd_overlay = tr
+			var cd_rect := TextureRect.new()
+			cd_rect.texture = cd_radial_tex
+			cd_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			cd_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			cd_rect.modulate = Color(0.05, 0.08, 0.12, 0.72)
+			cd_overlay = cd_rect
 		else:
 			var cr := ColorRect.new()
 			cr.color = Color(0.0, 0.0, 0.0, 0.58)
@@ -792,9 +807,9 @@ func _on_ability_cooldown_updated(ability_id: StringName, remaining: float, _dur
 
 
 func _on_ward_state_changed(active: bool, _remaining: float) -> void:
-	var btn: Button = _ability_buttons.get(&"aegis_ward") as Button
+	var btn: Control = _ability_buttons.get(&"aegis_ward") as Control
 	if btn != null:
-		btn.modulate = Color(1.18, 1.12, 0.88) if active else Color.WHITE
+		btn.modulate = Color(1.20, 1.14, 0.88) if active else Color.WHITE
 	var frame_rect: TextureRect = _ability_frames.get(&"aegis_ward") as TextureRect
 	if frame_rect != null and _slot_empty_tex != null and _slot_selected_tex != null:
 		frame_rect.texture = _slot_selected_tex if active else _slot_empty_tex

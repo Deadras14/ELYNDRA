@@ -3,14 +3,12 @@ extends CanvasLayer
 
 const SLATE_BG := Color(0.08, 0.11, 0.14, 0.72)
 const GOLD_RIM := Color("#c8a86b")
-const AMBER_RIM := Color("#e59838")
-const TEAL_RIM := Color("#48b8a8")
-const DODGE_RIM := Color("#9ed8ff")
-const JUMP_RIM := Color("#d8c599")
+const ART_DIR := "res://assets/ui/action_buttons/"
+const CD_RADIAL_PATH := "res://assets/ui/fantasy_hud/cooldown_radial.png"
 
 var _player: PlayerController
-var _joystick_bg: Panel
-var _joystick_knob: Panel
+var _joystick_bg: Control
+var _joystick_knob: Control
 var _joystick_touch_id: int = -1
 var _joystick_center: Vector2 = Vector2.ZERO
 var _joystick_radius: float = 58.0
@@ -23,9 +21,11 @@ var _status_label: Label
 var _controls_visible: bool = false
 var _message_label: Label
 var _interact_btn: Button
-var _sprint_btn: Button
-var _block_btn: Button
-var _action_buttons: Array[Button] = []
+var _sprint_btn: TextureButton
+var _block_btn: TextureButton
+var _dodge_cd_overlay: TextureRect
+var _dodge_cd_timer: float = 0.0
+var _action_controls: Array[Control] = []
 var _message_timer: float = 0.0
 var _sprint_toggled: bool = false
 
@@ -83,12 +83,16 @@ func _process(delta: float) -> void:
 		_message_timer -= delta
 		if _message_timer <= 0.0 and _message_label != null:
 			_message_label.text = ""
+	if _dodge_cd_timer > 0.0:
+		_dodge_cd_timer = maxf(_dodge_cd_timer - delta, 0.0)
+		if _dodge_cd_overlay != null:
+			_dodge_cd_overlay.visible = _dodge_cd_timer > 0.02
 	if _controls_visible and _player != null:
 		_refresh_status()
 
 
 func _build_ui() -> void:
-	# Collapsible F3 debug/controls panel (hidden by default for clean gameplay)
+	# Collapsible F3 debug/controls panel (hidden by default)
 	_controls_panel = PanelContainer.new()
 	_controls_panel.name = "ControlsDebugPanel"
 	_controls_panel.position = Vector2(16.0, 210.0)
@@ -130,7 +134,7 @@ func _build_ui() -> void:
 	credit_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.65))
 	add_child(credit_label)
 
-	# Context feedback banner (top-center below enemy bar)
+	# Context feedback banner
 	_message_label = Label.new()
 	_message_label.anchor_left = 0.5
 	_message_label.anchor_right = 0.5
@@ -140,47 +144,48 @@ func _build_ui() -> void:
 	_message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_message_label)
 
-	# Virtual Joystick (bottom-left, matching dark-slate + muted-gold theme)
-	_joystick_bg = Panel.new()
-	_joystick_bg.anchor_top = 1.0
-	_joystick_bg.anchor_bottom = 1.0
-	_joystick_bg.offset_left = 28.0
-	_joystick_bg.offset_top = -170.0
-	_joystick_bg.offset_right = 168.0
-	_joystick_bg.offset_bottom = -30.0
-	var bg_style := StyleBoxFlat.new()
-	bg_style.bg_color = SLATE_BG
-	bg_style.set_corner_radius_all(70)
-	bg_style.border_color = Color(GOLD_RIM.r, GOLD_RIM.g, GOLD_RIM.b, 0.62)
-	bg_style.set_border_width_all(2)
-	_joystick_bg.add_theme_stylebox_override("panel", bg_style)
-	add_child(_joystick_bg)
+	# Ornamental Virtual Joystick (bottom-left)
+	var joy_ring_tex: Texture2D = load(ART_DIR + "joystick_ring.svg") as Texture2D
+	var joy_knob_tex: Texture2D = load(ART_DIR + "joystick_knob.svg") as Texture2D
 
-	_joystick_knob = Panel.new()
-	_joystick_knob.size = Vector2(54.0, 54.0)
-	_joystick_knob.position = Vector2(43.0, 43.0)
-	var knob_style := StyleBoxFlat.new()
-	knob_style.bg_color = Color(0.86, 0.80, 0.66, 0.78)
-	knob_style.border_color = GOLD_RIM
-	knob_style.set_border_width_all(2)
-	knob_style.set_corner_radius_all(27)
-	_joystick_knob.add_theme_stylebox_override("panel", knob_style)
-	_joystick_bg.add_child(_joystick_knob)
+	var joy_bg := TextureRect.new()
+	joy_bg.name = "VirtualJoystickRing"
+	joy_bg.texture = joy_ring_tex
+	joy_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	joy_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	joy_bg.anchor_top = 1.0
+	joy_bg.anchor_bottom = 1.0
+	joy_bg.offset_left = 26.0
+	joy_bg.offset_top = -172.0
+	joy_bg.offset_right = 170.0
+	joy_bg.offset_bottom = -28.0
+	add_child(joy_bg)
+	_joystick_bg = joy_bg
 
-	# Bottom-Right Action-RPG Thumb Arc
-	var atk_btn: Button = _make_circle_button("ATK", Vector2(-108.0, -110.0), 78.0, GOLD_RIM, 15)
+	var joy_knob := TextureRect.new()
+	joy_knob.name = "VirtualJoystickKnob"
+	joy_knob.texture = joy_knob_tex
+	joy_knob.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	joy_knob.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	joy_knob.size = Vector2(58.0, 58.0)
+	joy_knob.position = Vector2(43.0, 43.0)
+	joy_bg.add_child(joy_knob)
+	_joystick_knob = joy_knob
+
+	# Ornamental Fantasy Action-RPG Thumb Arc (bottom-right)
+	var atk_btn: TextureButton = _make_medallion_button("ActionAttackBtn", ART_DIR + "btn_atk.svg", Vector2(-114.0, -116.0), 86.0, Color(1.22, 1.14, 0.90))
 	atk_btn.button_down.connect(func() -> void:
 		if _player != null and _player.get_combat_controller() != null:
 			_player.get_combat_controller().request_light_attack()
 	)
 
-	var hvy_btn: Button = _make_circle_button("HVY", Vector2(-186.0, -158.0), 60.0, AMBER_RIM, 12)
+	var hvy_btn: TextureButton = _make_medallion_button("ActionHeavyBtn", ART_DIR + "btn_hvy.svg", Vector2(-194.0, -166.0), 64.0, Color(1.22, 1.05, 0.85))
 	hvy_btn.button_down.connect(func() -> void:
 		if _player != null and _player.get_combat_controller() != null:
 			_player.get_combat_controller().request_heavy_attack()
 	)
 
-	_block_btn = _make_circle_button("BLK", Vector2(-194.0, -82.0), 60.0, TEAL_RIM, 12)
+	_block_btn = _make_medallion_button("ActionBlockBtn", ART_DIR + "btn_blk.svg", Vector2(-202.0, -86.0), 64.0, Color(0.88, 1.18, 1.24))
 	_block_btn.button_down.connect(func() -> void:
 		if _player != null and _player.get_combat_controller() != null:
 			_player.get_combat_controller().set_block_held(true)
@@ -190,29 +195,41 @@ func _build_ui() -> void:
 			_player.get_combat_controller().set_block_held(false)
 	)
 
-	# Fresh-press Dodge (same trigger_dodge() entry point as desktop Ctrl/C)
-	var dodge_btn: Button = _make_circle_button("DODGE", Vector2(-108.0, -186.0), 60.0, DODGE_RIM, 11)
+	var dodge_btn: TextureButton = _make_medallion_button("ActionDodgeBtn", ART_DIR + "btn_dodge.svg", Vector2(-112.0, -194.0), 64.0, Color(0.88, 1.15, 1.28))
+	var cd_tex: Texture2D = load(CD_RADIAL_PATH) as Texture2D
+	if cd_tex != null:
+		_dodge_cd_overlay = TextureRect.new()
+		_dodge_cd_overlay.texture = cd_tex
+		_dodge_cd_overlay.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_dodge_cd_overlay.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_dodge_cd_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_dodge_cd_overlay.modulate = Color(0.05, 0.12, 0.22, 0.72)
+		_dodge_cd_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_dodge_cd_overlay.visible = false
+		dodge_btn.add_child(_dodge_cd_overlay)
 	dodge_btn.button_down.connect(func() -> void:
 		if _player != null:
 			_player.trigger_dodge()
+			_dodge_cd_timer = 0.75
 	)
 
-	var jump_btn: Button = _make_circle_button("JUMP", Vector2(-264.0, -96.0), 56.0, JUMP_RIM, 11)
+	var jump_btn: TextureButton = _make_medallion_button("ActionJumpBtn", ART_DIR + "btn_jump.svg", Vector2(-274.0, -98.0), 60.0, Color(1.05, 1.22, 0.92))
 	jump_btn.button_down.connect(func() -> void:
 		if _player != null:
 			_player.trigger_jump()
 	)
 
-	_sprint_btn = _make_pill_button("SPR", Vector2(-264.0, -148.0), Vector2(56.0, 36.0))
+	_sprint_btn = _make_medallion_button("ActionSprintBtn", ART_DIR + "btn_sprint.svg", Vector2(-272.0, -162.0), 54.0, Color(1.10, 1.25, 0.88))
 	_sprint_btn.toggle_mode = true
 	_sprint_btn.toggled.connect(func(pressed: bool) -> void:
 		_sprint_toggled = pressed
+		_sprint_btn.modulate = Color(1.22, 1.28, 0.92) if pressed else Color.WHITE
 		if _player != null:
 			_player.set_touch_sprint(pressed)
 	)
 
 	# Contextual Interact pill
-	_interact_btn = _make_pill_button("Inspect", Vector2(-204.0, -228.0), Vector2(174.0, 42.0))
+	_interact_btn = _make_pill_button("Inspect", Vector2(-204.0, -242.0), Vector2(174.0, 40.0))
 	_interact_btn.visible = false
 	_interact_btn.pressed.connect(func() -> void:
 		if _player != null:
@@ -227,10 +244,17 @@ func _build_ui() -> void:
 	)
 
 
-func _make_circle_button(label_text: String, btn_offset: Vector2, diameter: float, rim_color: Color, font_size: int) -> Button:
-	var btn := Button.new()
-	btn.text = label_text
+func _make_medallion_button(node_name: String, tex_path: String, btn_offset: Vector2, diameter: float, active_tint: Color) -> TextureButton:
+	var btn := TextureButton.new()
+	btn.name = node_name
 	btn.focus_mode = Control.FOCUS_NONE
+	btn.ignore_texture_size = true
+	btn.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	var tex: Texture2D = load(tex_path) as Texture2D
+	if tex != null:
+		btn.texture_normal = tex
+		btn.texture_pressed = tex
+		btn.texture_hover = tex
 	btn.anchor_left = 1.0
 	btn.anchor_right = 1.0
 	btn.anchor_top = 1.0
@@ -239,30 +263,23 @@ func _make_circle_button(label_text: String, btn_offset: Vector2, diameter: floa
 	btn.offset_top = btn_offset.y
 	btn.offset_right = btn_offset.x + diameter
 	btn.offset_bottom = btn_offset.y + diameter
-	btn.add_theme_font_size_override("font_size", font_size)
-	btn.add_theme_color_override("font_color", Color(0.98, 0.96, 0.90))
-
-	var radius: int = int(diameter * 0.5)
-	var normal := StyleBoxFlat.new()
-	normal.bg_color = SLATE_BG
-	normal.border_color = rim_color
-	normal.set_border_width_all(2)
-	normal.set_corner_radius_all(radius)
-
-	var pressed := StyleBoxFlat.new()
-	pressed.bg_color = Color(rim_color.r * 0.45, rim_color.g * 0.45, rim_color.b * 0.45, 0.88)
-	pressed.border_color = Color.WHITE
-	pressed.set_border_width_all(2)
-	pressed.set_corner_radius_all(radius)
-
-	btn.add_theme_stylebox_override("normal", normal)
-	btn.add_theme_stylebox_override("hover", normal)
-	btn.add_theme_stylebox_override("pressed", pressed)
 	btn.pivot_offset = Vector2(diameter * 0.5, diameter * 0.5)
-	btn.button_down.connect(func() -> void: btn.scale = Vector2(0.92, 0.92))
-	btn.button_up.connect(func() -> void: btn.scale = Vector2.ONE)
+
+	btn.button_down.connect(func() -> void:
+		if OS.has_feature("mobile"):
+			Input.vibrate_handheld(16)
+		var tw: Tween = btn.create_tween()
+		tw.tween_property(btn, "scale", Vector2(0.90, 0.90), 0.06).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(btn, "modulate", active_tint, 0.06)
+	)
+	btn.button_up.connect(func() -> void:
+		var target_col: Color = Color(1.22, 1.28, 0.92) if (btn.toggle_mode and btn.button_pressed) else Color.WHITE
+		var tw: Tween = btn.create_tween()
+		tw.tween_property(btn, "scale", Vector2.ONE, 0.10).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+		tw.parallel().tween_property(btn, "modulate", target_col, 0.10)
+	)
 	add_child(btn)
-	_action_buttons.append(btn)
+	_action_controls.append(btn)
 	return btn
 
 
@@ -294,13 +311,13 @@ func _make_pill_button(label_text: String, btn_offset: Vector2, btn_size: Vector
 	btn.add_theme_stylebox_override("hover", pressed)
 	btn.add_theme_stylebox_override("pressed", pressed)
 	add_child(btn)
-	_action_buttons.append(btn)
+	_action_controls.append(btn)
 	return btn
 
 
 func _is_touch_on_action_button(touch_pos: Vector2) -> bool:
-	for btn in _action_buttons:
-		if btn != null and btn.visible and btn.get_global_rect().has_point(touch_pos):
+	for ctrl in _action_controls:
+		if ctrl != null and ctrl.visible and ctrl.get_global_rect().has_point(touch_pos):
 			return true
 	return false
 
@@ -360,7 +377,7 @@ func _refresh_status() -> void:
 	if _status_label == null or _player == null:
 		return
 	var speed: float = Vector2(_player.velocity.x, _player.velocity.z).length()
-	_status_label.text = "[F3] %s | State: %s | Speed: %.1f m/s\nWASD Move | Shift Sprint | Ctrl Dodge | Alt Walk | Space Jump\nJ/LMB Attack | K/Shift+LMB Heavy | Q Block | E Interact | Tab Swap" % [
+	_status_label.text = "[F3] %s | State: %s | Speed: %.1f m/s\nWASD Move | Shift Sprint | Ctrl Dodge | Alt Walk | Space Jump\nJ/LMB Attack | K/Shift+LMB Heavy | Q Block | 1/2/3 Skills | E Interact | Tab Swap" % [
 		_player.get_active_hero_name(),
 		_player.get_current_state(),
 		speed,

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <radialGradient id="joyBg" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#1a2229" stop-opacity="0.55"/>
+      <stop offset="78%" stop-color="#0e1318" stop-opacity="0.78"/>
+      <stop offset="100%" stop-color="#080b0e" stop-opacity="0.88"/>
+    </radialGradient>
+    <linearGradient id="joyGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f0d894"/>
+      <stop offset="50%" stop-color="#b89248"/>
+      <stop offset="100%" stop-color="#63481e"/>
+    </linearGradient>
+  </defs>
+  <circle cx="128" cy="128" r="118" fill="url(#joyBg)" stroke="url(#joyGold)" stroke-width="5"/>
+  <circle cx="128" cy="128" r="104" fill="none" stroke="#d4b26a" stroke-opacity="0.35" stroke-width="2" stroke-dasharray="10 8"/>
+  <polygon points="128,18 136,34 120,34" fill="#e8cf8a" fill-opacity="0.75"/>
+  <polygon points="128,238 136,222 120,222" fill="#e8cf8a" fill-opacity="0.75"/>
+  <polygon points="18,128 34,120 34,136" fill="#e8cf8a" fill-opacity="0.75"/>
+  <polygon points="238,128 222,120 222,136" fill="#e8cf8a" fill-opacity="0.75"/>
+</svg>

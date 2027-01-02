@@ -66,3 +66,10 @@
 - Upgraded `QuestNPC` (`scripts/npcs/quest_npc.gd`) with explicit behavior states (`IDLE`, `WALKING`, `WORKING`, `TRADING`, `SOCIALIZING`, `PATROLLING`, `TRAVELING`, `RESTING`, `SLEEPING`, `FLEEING`, `ESCORTING`), hourly schedule evaluation, patrol/travel waypoints, weather shelter & emergency flee/patrol reactions, merchant business hours, social cooldowns, distance-based AI culling, and `get_debug_info()`.
 - Populated **Sunfall Hamlet** with 5 living villagers (**Bram the Blacksmith**, **Talia the Merchant**, **Corin the Farmer**, **Warden Hal**, **Vesper the Traveler**) alongside **Elder Rowan** and **Scout Mara**, wired contextual time/occupation/relationship dialogue in `DialogueManager`, and persisted `npc_relationships` & anti-spam `npc_memory` in `CharacterProfileStore`.
 - Verified via `test_phase9_living_npcs.gd` (21/21 PASS), `test_phase8_quest_system.gd` (21/21 PASS), and `test_phase7_shrines_and_puzzles.gd` (19/19 PASS).
+
+## 2027-01-02 — Phase 10: Advanced Action Combat System
+- Audited existing combat pipeline, Dragon Sword, and Mixamo combat clips in `docs/expansion/ELYNDRA_COMBAT_AUDIT.md`.
+- Created `WeaponStyleData` Resource (`combat/data/weapon_style_data.gd`) supporting 6 configurable weapon styles (`sword`, `greatsword`, `dual_blades`, `spear`, `bow`, `magic_staff`) and `LockOnController` (`combat/player/lock_on_controller.gd`, `[TAB]` toggle / `[N]` switch, LOS + `"enemies"` group check, 3D reticle, smooth camera yaw tracking).
+- Upgraded `PlayerCombatController` & `HurtboxComponent` with Charged Attacks (`[L]` hold/release, `1.2x–2.0x` damage, single stamina deduction, safe cancel), Timed Parry (`[Q]` window negating damage + opening counter window), Perfect Dodge (negates hit, `+15` stamina, counter window), Counterattack (`counter_1` -> `mixamo/standing_melee_attack_360_low`), and Aerial Attack (`aerial_1` -> `mixamo/jump_attack`, 1-per-jump guard + grounded reset).
+- Wired parry, perfect-dodge, and lock-on notifications into `CombatHUD`.
+- Verified via `test_phase10_action_combat.gd` (21/21 PASS), `test_phase4_combat.gd` (PASS, 0 failures), and `test_phase9_living_npcs.gd` (21/21 PASS).

@@ -72,6 +72,7 @@ var _interaction: PlayerInteractionController
 var _stamina: StaminaComponent
 var _aether_energy: AetherEnergyComponent
 var _ancient_powers: AncientPowersController
+var _lock_on: LockOnController
 var _body_col: CollisionShape3D
 var _body_capsule: CapsuleShape3D
 var _is_crouching: bool = false
@@ -176,6 +177,11 @@ func _ready() -> void:
 	_ancient_powers.name = "AncientPowersController"
 	add_child(_ancient_powers)
 	_ancient_powers.setup(self, _visual_root, _aether_energy)
+
+	_lock_on = LockOnController.new()
+	_lock_on.name = "LockOnController"
+	add_child(_lock_on)
+	_lock_on.setup(self)
 
 	var store: CharacterProfileStore = get_node_or_null("/root/CharacterStore") as CharacterProfileStore
 	if store != null:
@@ -469,6 +475,10 @@ func get_ancient_powers_controller() -> AncientPowersController:
 	return _ancient_powers
 
 
+func get_lock_on_controller() -> LockOnController:
+	return _lock_on
+
+
 func is_crouching() -> bool:
 	return _is_crouching
 
@@ -729,11 +739,21 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif event.keycode == KEY_C:
 				trigger_dodge()
 			elif event.keycode == KEY_J and _combat != null and (_traversal == null or not _traversal.is_active()):
-				_combat.request_light_attack()
+				if is_on_floor():
+					_combat.request_light_attack()
+				else:
+					_combat.request_aerial_attack()
 			elif event.keycode == KEY_K and _combat != null and (_traversal == null or not _traversal.is_active()):
 				_combat.request_heavy_attack()
+			elif event.keycode == KEY_L and _combat != null and (_traversal == null or not _traversal.is_active()):
+				_combat.begin_charge_attack()
 			elif event.keycode == KEY_Q and _combat != null and (_traversal == null or not _traversal.is_active()):
+				_combat.request_parry()
 				_combat.set_block_held(true)
+			elif event.keycode == KEY_TAB and _lock_on != null:
+				_lock_on.toggle_lock_on()
+			elif event.keycode == KEY_N and _lock_on != null and _lock_on.is_locked_on():
+				_lock_on.switch_target()
 			elif event.keycode == KEY_E:
 				_perform_interact()
 			elif event.keycode == KEY_G and _interaction != null and _interaction.is_carrying():
@@ -755,6 +775,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif not event.pressed:
 			if event.keycode == KEY_Q and _combat != null:
 				_combat.set_block_held(false)
+			elif event.keycode == KEY_L and _combat != null:
+				_combat.release_charge_attack()
 			elif event.keycode == KEY_SPACE:
 				release_jump()
 			elif event.keycode == KEY_CTRL and _traversal != null:
@@ -767,6 +789,16 @@ func _apply_camera_rotation() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _lock_on != null and _lock_on.is_locked_on():
+		var lt: EnemyBase = _lock_on.get_target()
+		if lt != null:
+			var to_t: Vector3 = lt.global_position - global_position
+			to_t.y = 0.0
+			if to_t.length() > 0.25:
+				var desired_cam_yaw: float = atan2(-to_t.x, -to_t.z)
+				_yaw = lerp_angle(_yaw, desired_cam_yaw, clampf(delta * 7.5, 0.0, 1.0))
+				if _visual_root != null and (_combat == null or not _combat.is_movement_restricted()):
+					_visual_root.rotation.y = lerp_angle(_visual_root.rotation.y, atan2(to_t.x, to_t.z), clampf(delta * 10.0, 0.0, 1.0))
 	var cam_t: float = clampf(16.0 * delta, 0.0, 1.0)
 	_smooth_yaw = lerp_angle(_smooth_yaw, _yaw, cam_t)
 	_smooth_pitch = lerpf(_smooth_pitch, _pitch, cam_t)
@@ -809,6 +841,8 @@ func _physics_process(delta: float) -> void:
 
 	if on_floor:
 		_coyote_timer = coyote_time
+		if _combat != null:
+			_combat.notify_grounded()
 	else:
 		_coyote_timer = maxf(_coyote_timer - delta, 0.0)
 		_air_time += delta

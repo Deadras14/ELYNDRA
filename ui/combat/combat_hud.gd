@@ -140,11 +140,19 @@ func bind_actors(player_node: PlayerController, enemy_node: EnemyBase, dummy_nod
 			if not ab_ctrl.ward_state_changed.is_connected(_on_ward_state_changed):
 				ab_ctrl.ward_state_changed.connect(_on_ward_state_changed)
 		if _player.get_combat_controller() != null and _player.get_combat_controller().health != null:
-			var p_hp: HealthComponent = _player.get_combat_controller().health
+			var p_cbt: PlayerCombatController = _player.get_combat_controller()
+			var p_hp: HealthComponent = p_cbt.health
 			_player_trail_val = p_hp.current_health
 			_on_player_health_changed(p_hp.current_health, p_hp.max_health)
 			if not p_hp.health_changed.is_connected(_on_player_health_changed):
 				p_hp.health_changed.connect(_on_player_health_changed)
+			if not p_cbt.parry_succeeded.is_connected(_on_parry_succeeded):
+				p_cbt.parry_succeeded.connect(_on_parry_succeeded)
+			if not p_cbt.perfect_dodge_triggered.is_connected(_on_perfect_dodge_triggered):
+				p_cbt.perfect_dodge_triggered.connect(_on_perfect_dodge_triggered)
+		var p_lock: LockOnController = _player.get_lock_on_controller()
+		if p_lock != null and not p_lock.lock_on_changed.is_connected(_on_lock_on_changed):
+			p_lock.lock_on_changed.connect(_on_lock_on_changed)
 		var p_stam: StaminaComponent = _player.get_stamina_component()
 		if p_stam != null:
 			_on_player_stamina_changed(p_stam.current_stamina, p_stam.max_stamina)
@@ -1265,6 +1273,20 @@ func _on_ancient_power_cd(power_id: String, remaining: float, _total: float) -> 
 		_ancient_power_lbl.text = "POWER: %s (%.1fs)" % [data.display_name.to_upper(), remaining]
 	else:
 		_on_ancient_power_selected(power_id, data)
+
+
+func _on_parry_succeeded(_attacker: Node) -> void:
+	show_notification("PARRY! COUNTERATTACK READY!", 1.8)
+
+
+func _on_perfect_dodge_triggered(_attacker: Node) -> void:
+	show_notification("PERFECT DODGE! +15 STAMINA · COUNTER READY!", 1.8)
+
+
+func _on_lock_on_changed(target: EnemyBase) -> void:
+	if target != null and is_instance_valid(target):
+		set_active_target(target)
+		show_notification("LOCKED ON: %s" % target.enemy_name.to_upper(), 1.4)
 
 
 func _update_minimap() -> void:

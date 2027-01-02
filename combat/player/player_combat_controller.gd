@@ -5,16 +5,25 @@ signal combat_state_changed(state_name: String)
 signal attack_started(attack_id: String, combo_step: int)
 signal hit_landed(target_owner: Node, info: DamageInfo, actual_damage: float)
 signal block_changed(blocking: bool)
+signal parry_succeeded(attacker: Node)
+signal perfect_dodge_triggered(attacker: Node)
+signal weapon_style_changed(style: WeaponStyleData)
 
-enum State { IDLE, STARTUP, ACTIVE, RECOVERY, BLOCKING, DODGING }
+enum State { IDLE, STARTUP, ACTIVE, RECOVERY, BLOCKING, DODGING, CHARGING }
 
 @export var max_health := 100.0
 @export var block_damage_reduction := 0.70
 @export var dodge_iframe_duration := 0.20
+@export var parry_window_duration := 0.24
+@export var perfect_dodge_window := 0.22
+@export var counter_window_duration := 1.25
+@export var min_charge_time := 0.35
+@export var max_charge_time := 1.25
 
 var health: HealthComponent
 var hurtbox: HurtboxComponent
 var hitbox: HitboxComponent
+var weapon_style: WeaponStyleData = WeaponStyleData.get_preset("sword")
 
 var _player: Node3D
 var _visual_root: Node3D
@@ -25,8 +34,15 @@ var _combo_queued := false
 var _current_attack: AttackDefinition = null
 var _light_combo: Array[AttackDefinition] = []
 var _heavy_attack: AttackDefinition
+var _aerial_attack: AttackDefinition
+var _counter_attack: AttackDefinition
 var _block_held := false
 var _debug_boxes := false
+var _parry_timer := 0.0
+var _perfect_dodge_timer := 0.0
+var _counter_window_timer := 0.0
+var _charge_elapsed := 0.0
+var _aerial_used_this_jump := false
 
 
 func setup(player_body: Node3D, visual_root: Node3D) -> void:
@@ -67,12 +83,25 @@ func _action_has_event(action_name: String, target: InputEvent) -> bool:
 
 
 func _define_attacks() -> void:
+	var dm: float = weapon_style.damage_multiplier if weapon_style != null else 1.0
+	var sm: float = maxf(weapon_style.speed_multiplier if weapon_style != null else 1.0, 0.5)
 	_light_combo = [
-		AttackDefinition.make("light_1", 12.0, 0.10, 0.14, 0.22, 0.18, 0.46, 2.2, "light"),
-		AttackDefinition.make("light_2", 15.0, 0.11, 0.14, 0.24, 0.18, 0.48, 2.6, "light"),
-		AttackDefinition.make("light_3", 22.0, 0.14, 0.18, 0.34, 0.0, 0.0, 4.5, "light_finisher"),
+		AttackDefinition.make("light_1", 12.0 * dm, 0.10 / sm, 0.14 / sm, 0.22 / sm, 0.18 / sm, 0.46 / sm, 2.2, "light"),
+		AttackDefinition.make("light_2", 15.0 * dm, 0.11 / sm, 0.14 / sm, 0.24 / sm, 0.18 / sm, 0.48 / sm, 2.6, "light"),
+		AttackDefinition.make("light_3", 22.0 * dm, 0.14 / sm, 0.18 / sm, 0.34 / sm, 0.0, 0.0, 4.5, "light_finisher"),
 	]
-	_heavy_attack = AttackDefinition.make("heavy_1", 34.0, 0.30, 0.20, 0.42, 0.0, 0.0, 6.2, "heavy")
+	_heavy_attack = AttackDefinition.make("heavy_1", 34.0 * dm, 0.30 / sm, 0.20 / sm, 0.42 / sm, 0.0, 0.0, 6.2, "heavy")
+	_aerial_attack = AttackDefinition.make("aerial_1", 24.0 * dm, 0.14 / sm, 0.20 / sm, 0.28 / sm, 0.0, 0.0, 4.0, "aerial")
+	_counter_attack = AttackDefinition.make("counter_1", 38.0 * dm, 0.09 / sm, 0.18 / sm, 0.28 / sm, 0.0, 0.0, 6.8, "counter")
+
+
+func set_weapon_style(style_id: String) -> WeaponStyleData:
+	weapon_style = WeaponStyleData.get_preset(style_id)
+	_define_attacks()
+	if hurtbox != null:
+		hurtbox.block_reduction = weapon_style.block_effectiveness
+	weapon_style_changed.emit(weapon_style)
+	return weapon_style
 
 
 func _build_components() -> void:
@@ -94,6 +123,8 @@ func _build_components() -> void:
 	hb_col.shape = cap
 	hb_col.position = Vector3(0.0, 0.875, 0.0)
 	hurtbox.add_child(hb_col)
+	hurtbox.parried.connect(_on_hurtbox_parried)
+	hurtbox.perfect_dodged.connect(_on_hurtbox_perfect_dodged)
 	_player.add_child(hurtbox)
 
 	hitbox = HitboxComponent.new()
@@ -116,6 +147,21 @@ func _notification(what: int) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _parry_timer > 0.0:
+		_parry_timer = maxf(_parry_timer - delta, 0.0)
+		if hurtbox != null:
+			hurtbox.is_parrying = _parry_timer > 0.0
+	if _perfect_dodge_timer > 0.0:
+		_perfect_dodge_timer = maxf(_perfect_dodge_timer - delta, 0.0)
+		if hurtbox != null:
+			hurtbox.perfect_dodge_active = _perfect_dodge_timer > 0.0
+	if _counter_window_timer > 0.0:
+		_counter_window_timer = maxf(_counter_window_timer - delta, 0.0)
+
+	if _state == State.CHARGING:
+		_charge_elapsed = minf(_charge_elapsed + delta, max_charge_time)
+		return
+
 	if _current_attack == null:
 		if _state == State.DODGING:
 			_state_timer -= delta
@@ -156,6 +202,10 @@ func request_light_attack() -> bool:
 	if _state == State.IDLE or _state == State.BLOCKING:
 		if _state == State.BLOCKING:
 			_exit_block()
+		if _counter_window_timer > 0.0 and _counter_attack != null:
+			_counter_window_timer = 0.0
+			_start_attack(_counter_attack, 0)
+			return true
 		_start_attack(_light_combo[0], 0)
 		return true
 	if _current_attack != null and _current_attack.category == "light" and _combo_step < _light_combo.size() - 1:
@@ -163,6 +213,99 @@ func request_light_attack() -> bool:
 			_combo_queued = true
 			return true
 	return false
+
+
+func request_aerial_attack() -> bool:
+	if _aerial_used_this_jump or _aerial_attack == null:
+		return false
+	if _state != State.IDLE:
+		return false
+	_aerial_used_this_jump = true
+	_start_attack(_aerial_attack, 0)
+	return true
+
+
+func notify_grounded() -> void:
+	_aerial_used_this_jump = false
+
+
+func begin_charge_attack() -> bool:
+	if _state != State.IDLE:
+		return false
+	_charge_elapsed = 0.0
+	_set_state(State.CHARGING)
+	return true
+
+
+func release_charge_attack() -> bool:
+	if _state != State.CHARGING:
+		return false
+	var ratio: float = clampf((_charge_elapsed - min_charge_time) / maxf(max_charge_time - min_charge_time, 0.1), 0.0, 1.0)
+	var scale_mult: float = lerpf(1.2, 2.0, ratio)
+	var stam: StaminaComponent = _player.get_stamina_component() if (_player != null and _player.has_method("get_stamina_component")) else null
+	if stam != null and weapon_style != null and not stam.consume(weapon_style.charge_stamina_cost):
+		cancel_charge()
+		return false
+	var charged_def: AttackDefinition = AttackDefinition.make(
+		"heavy_1",
+		_heavy_attack.damage * scale_mult,
+		_heavy_attack.startup_time * 0.85,
+		_heavy_attack.active_time,
+		_heavy_attack.recovery_time,
+		0.0, 0.0,
+		_heavy_attack.knockback_strength * scale_mult,
+		"charged"
+	)
+	_charge_elapsed = 0.0
+	_start_attack(charged_def, 0)
+	return true
+
+
+func cancel_charge() -> void:
+	if _state == State.CHARGING:
+		_charge_elapsed = 0.0
+		_set_state(State.IDLE)
+
+
+func get_charge_ratio() -> float:
+	if _state != State.CHARGING:
+		return 0.0
+	return clampf(_charge_elapsed / maxf(max_charge_time, 0.1), 0.0, 1.0)
+
+
+func is_counter_ready() -> bool:
+	return _counter_window_timer > 0.0
+
+
+func request_parry() -> bool:
+	if _state != State.IDLE and _state != State.BLOCKING:
+		return false
+	if weapon_style != null and not weapon_style.can_block:
+		return false
+	_parry_timer = weapon_style.parry_window if weapon_style != null else parry_window_duration
+	if hurtbox != null:
+		hurtbox.is_parrying = true
+	return true
+
+
+func _on_hurtbox_parried(info: DamageInfo) -> void:
+	_parry_timer = 0.0
+	if hurtbox != null:
+		hurtbox.is_parrying = false
+	_counter_window_timer = counter_window_duration
+	parry_succeeded.emit(info.source)
+
+
+func _on_hurtbox_perfect_dodged(info: DamageInfo) -> void:
+	_perfect_dodge_timer = 0.0
+	if hurtbox != null:
+		hurtbox.perfect_dodge_active = false
+	_counter_window_timer = counter_window_duration
+	var stam: StaminaComponent = _player.get_stamina_component() if (_player != null and _player.has_method("get_stamina_component")) else null
+	if stam != null:
+		stam.current_stamina = minf(stam.current_stamina + 15.0, stam.max_stamina)
+		stam.stamina_changed.emit(stam.current_stamina, stam.max_stamina)
+	perfect_dodge_triggered.emit(info.source)
 
 
 func request_heavy_attack() -> bool:
@@ -185,12 +328,17 @@ func set_block_held(held: bool) -> void:
 
 
 func notify_dodge_started(duration: float) -> void:
+	if _state == State.CHARGING:
+		cancel_charge()
 	if _current_attack != null:
 		_end_attack()
 	if _state == State.BLOCKING:
 		_exit_block()
 	if health != null:
 		health.set_invulnerable_for(dodge_iframe_duration)
+	_perfect_dodge_timer = perfect_dodge_window
+	if hurtbox != null:
+		hurtbox.perfect_dodge_active = true
 	_state_timer = duration
 	_set_state(State.DODGING)
 
@@ -202,6 +350,8 @@ func notify_dodge_ended() -> void:
 
 
 func interrupt() -> void:
+	if _state == State.CHARGING:
+		cancel_charge()
 	if _current_attack != null:
 		_end_attack()
 	if _state == State.BLOCKING:
@@ -211,10 +361,15 @@ func interrupt() -> void:
 		if health != null:
 			health.is_invulnerable = false
 		_set_state(State.IDLE)
+	_parry_timer = 0.0
+	_perfect_dodge_timer = 0.0
+	if hurtbox != null:
+		hurtbox.is_parrying = false
+		hurtbox.perfect_dodge_active = false
 
 
 func is_movement_restricted() -> bool:
-	return _state == State.STARTUP or _state == State.ACTIVE or _state == State.RECOVERY
+	return _state == State.STARTUP or _state == State.ACTIVE or _state == State.RECOVERY or _state == State.CHARGING
 
 
 func is_blocking() -> bool:

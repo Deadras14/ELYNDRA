@@ -14,7 +14,7 @@
 | Shrines & Puzzles | `ShrineTrialController`, `MirrorBeamPuzzle`, `WaterRoutingPuzzle`, 3-Level `PuzzleHintStone`, `DungeonKeyInteractable` + `LockedDungeonDoor` | Working | `test_phase7_shrines_and_puzzles.gd` (19/19), `test_phase8_hollowlight_sanctum.gd` (21/21) |
 | Quests & Story | `QuestManager`, `DialogueManager`, `QuestNPC` (Elder Rowan & Scout Mara), Branching Choices, Hidden Quests, Escort, Journal UI & Persistence | Working | `test_phase8_quest_system.gd` (21/21), `verdant_reach.tscn` |
 | Living NPCs | `WorldTimeManager` (Day/Night), `NPCProfileData`, 5 Sunfall Villagers (Schedules, Patrol, Travel, Merchant Hours, Weather/Emergency, Memory/Relationships) | Working | `test_phase9_living_npcs.gd` (21/21), `verdant_reach.tscn` |
-| Combat | Dragon Sword, Combos, Block, 3 Elemental Skills, 7 VFX Addons | Working | `test_phase4_combat.gd`, `test_phase6_vfx_and_monsters.gd` |
+| Combat | Dragon Sword, 6 `WeaponStyleData` Presets, Combos, Charged Attack, Block, Timed Parry, Perfect Dodge, Counterattack, Aerial Attack, `LockOnController`, 3 Elemental Skills & 7 VFX Addons | Working | `test_phase10_action_combat.gd` (21/21), `test_phase4_combat.gd` |
 | Enemies & Boss | Slime, Goblin, Scout, Stone Sentinel, 4.32m Demon Lord Boss | Working | `test_phase7_world_boss_perf.gd` (21/21) |
 | Dungeon | 8-Room Hollowlight Sanctum (2 Puzzles, Hazards, Guardian, Reward) | Working | `test_phase8_hollowlight_sanctum.gd` (21/21) |
 | World RPG | Physics Interaction, NPCs, Cooking, Gathering, Weather, Mounts, Shop | Pending (Phases 5–20) | Scheduled sequentially |

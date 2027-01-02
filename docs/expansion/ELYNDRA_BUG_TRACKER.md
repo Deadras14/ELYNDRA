@@ -18,3 +18,4 @@
 - **`MirrorBeamPuzzle` initial 45° angle already reflecting toward receiver** (Phase 7): Changed initial misaligned angle to `135°` (reflects South) so exactly 2 × 45° rotations (`225°`) focus the beam North into the crystal receiver.
 - **Local variable name collision (`d_vb`) in `CombatHUD`** (Phase 8): Renamed dialogue container variable to `dlg_vb` so `CombatHUD` compiles cleanly with zero warnings.
 - **Phase 9 clean first-pass verification**: Zero new bugs or warnings introduced across `WorldTimeManager`, `NPCProfileData`, `QuestNPC`, `DialogueManager`, and `VerdantReachRuntime`.
+- **`LockOnController` querying `"enemy"` instead of `"enemies"` group** (Phase 10): Aligned to `EnemyBase`'s actual `"enemies"` group so Lock-On acquires all live enemies cleanly.

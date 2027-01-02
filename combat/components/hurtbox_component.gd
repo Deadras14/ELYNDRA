@@ -2,6 +2,8 @@ class_name HurtboxComponent
 extends Area3D
 
 signal hit_received(info: DamageInfo, actual_damage: float)
+signal parried(info: DamageInfo)
+signal perfect_dodged(info: DamageInfo)
 
 const LAYER_PLAYER_HURTBOX := 1 << 2  # Layer 3
 const LAYER_ENEMY_HURTBOX := 1 << 3   # Layer 4
@@ -12,6 +14,8 @@ const LAYER_ENEMY_HURTBOX := 1 << 3   # Layer 4
 @export var block_reduction: float = 0.70
 
 var is_blocking: bool = false
+var is_parrying: bool = false
+var perfect_dodge_active: bool = false
 var external_damage_reduction: float = 0.0
 var _debug_mesh: MeshInstance3D
 
@@ -29,6 +33,14 @@ func receive_hit(info: DamageInfo) -> float:
 	if info == null or health_component == null:
 		return 0.0
 	if info.source == owner_node:
+		return 0.0
+
+	if is_parrying:
+		parried.emit(info)
+		return 0.0
+
+	if perfect_dodge_active:
+		perfect_dodged.emit(info)
 		return 0.0
 
 	var actual_mult: float = 1.0

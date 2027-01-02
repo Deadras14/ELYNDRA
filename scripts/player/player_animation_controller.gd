@@ -30,6 +30,8 @@ const CLIP_CANDIDATES := {
 	"light_2": ["mixamo/sword_and_shield_slash_2", "mixamo/stable_sword_outward_slash"],
 	"light_3": ["mixamo/sword_and_shield_attack", "mixamo/sword_and_shield_slash_3"],
 	"heavy_1": ["mixamo/sword_and_shield_slash_4", "mixamo/sword_and_shield_attack_2"],
+	"aerial_1": ["mixamo/jump_attack", "mixamo/sword_and_shield_slash_5"],
+	"counter_1": ["mixamo/standing_melee_attack_360_low", "mixamo/sword_and_shield_attack_3"],
 	"block_start": ["mixamo/sword_and_shield_block"],
 	"block_idle": ["mixamo/sword_and_shield_block_idle"],
 	"hurt": ["mixamo/sword_and_shield_impact"],
@@ -206,6 +208,8 @@ func trigger_combat_action(action_key: String, duration_override: float = -1.0, 
 		"light_2": "Light2",
 		"light_3": "Light3",
 		"heavy_1": "Heavy1",
+		"aerial_1": "Aerial1",
+		"counter_1": "Counter1",
 		"hurt": "Hurt",
 		"death": "Death",
 		"cast_fast": "CastFast",
@@ -258,7 +262,7 @@ func cancel_combat_action() -> void:
 	_combat_timer = 0.0
 	_block_start_timer = 0.0
 	_is_blocking = false
-	if _current_sm_state in ["Light1", "Light2", "Light3", "Heavy1", "BlockStart", "BlockIdle", "Hurt", "CastFast", "CastHeavy", "PowerUp"]:
+	if _current_sm_state in ["Light1", "Light2", "Light3", "Heavy1", "Aerial1", "Counter1", "BlockStart", "BlockIdle", "Hurt", "CastFast", "CastHeavy", "PowerUp"]:
 		_travel("Locomotion")
 
 
@@ -764,6 +768,8 @@ func _build_animation_tree() -> void:
 	_add_scaled_anim_state(sm, &"Light2", "light_2", Vector2(180.0, -220.0))
 	_add_scaled_anim_state(sm, &"Light3", "light_3", Vector2(360.0, -220.0))
 	_add_scaled_anim_state(sm, &"Heavy1", "heavy_1", Vector2(-180.0, -220.0))
+	_add_scaled_anim_state(sm, &"Aerial1", "aerial_1", Vector2(360.0, -320.0))
+	_add_scaled_anim_state(sm, &"Counter1", "counter_1", Vector2(-360.0, -220.0))
 	_add_anim_state(sm, &"BlockStart", "block_start", Vector2(-420.0, -140.0))
 	_add_anim_state(sm, &"BlockIdle", "block_idle", Vector2(-420.0, -60.0))
 	_add_scaled_anim_state(sm, &"Hurt", "hurt", Vector2(-420.0, 40.0))

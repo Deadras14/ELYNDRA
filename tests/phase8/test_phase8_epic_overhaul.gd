@@ -66,16 +66,21 @@ func _run() -> void:
 	_assert(not p_hc.is_dead and is_equal_approx(p_hc.current_health, p_hc.max_health), "Player respawn restores full HP via reset_full() with zero error")
 	_assert(player.get_animation_controller().get_state_name() != "Death", "Player animation cleanly exits Death state on respawn (state=%s)" % player.get_animation_controller().get_state_name())
 
-	# 2B. Camera stability during normal attack, heavy attack, and skills (no abnormal zoom/FOV drift)
+	# 2B. Camera stability during normal attack, heavy attack, hit-shake, and skills (NEVER snaps to head/hair z=0!)
 	var cam: Camera3D = player.get_node("CameraPivot/SpringArm3D/PlayerCamera") as Camera3D
 	var arm: SpringArm3D = player.get_node("CameraPivot/SpringArm3D") as SpringArm3D
+	var fb: CombatFeedback = world.get_node("CombatFeedback") as CombatFeedback
 	player.get_combat_controller().request_light_attack()
+	fb.add_trauma(0.5)
 	await _step_physics(10)
+	_assert(cam.position.z >= 4.0, "Camera stays at full SpringArm distance during attack + hit-shake (z=%.2f, never snaps to head/hair)" % cam.position.z)
 	_assert(absf(cam.fov - PlayerController.DEFAULT_CAMERA_FOV) < 0.05, "Normal attack preserves exact camera FOV (%.2f)" % cam.fov)
 	_assert(absf(arm.spring_length - PlayerController.DEFAULT_SPRING_LENGTH) < 0.05, "Normal attack preserves exact camera distance (%.2f)" % arm.spring_length)
 
 	player.get_ability_controller().try_cast(&"ember_bolt")
+	fb.add_trauma(0.4)
 	await _step_physics(10)
+	_assert(cam.position.z >= 4.0, "Camera stays at full SpringArm distance during skill cast + shake (z=%.2f)" % cam.position.z)
 	_assert(absf(cam.fov - PlayerController.DEFAULT_CAMERA_FOV) < 0.05, "Skill cast preserves exact camera FOV (%.2f)" % cam.fov)
 
 	# 2C. Temporary camera effect cancels overlap (no accumulation) and restores cleanly

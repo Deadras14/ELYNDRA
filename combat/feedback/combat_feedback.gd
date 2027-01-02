@@ -35,7 +35,6 @@ var _player_ref: PlayerController = null
 var _slash_scene: PackedScene = SLASH_VFX_SCENE
 var _impact_scene: PackedScene = IMPACT_VFX_SCENE
 var _camera: Camera3D = null
-var _base_cam_pos: Vector3 = Vector3.ZERO
 var _noise: FastNoiseLite
 var _noise_time: float = 0.0
 var _trauma: float = 0.0
@@ -76,7 +75,8 @@ func get_vfx_hub() -> ElyndraVFXHub:
 func bind_camera(cam: Camera3D) -> void:
 	_camera = cam
 	if _camera != null:
-		_base_cam_pos = _camera.position
+		_camera.h_offset = 0.0
+		_camera.v_offset = 0.0
 
 
 func bind_player(player: PlayerController) -> void:
@@ -118,13 +118,16 @@ func _process(delta: float) -> void:
 	if _camera == null or not is_instance_valid(_camera):
 		return
 	if not camera_shake_enabled or _trauma <= 0.0:
-		_camera.position = _base_cam_pos
+		_camera.h_offset = 0.0
+		_camera.v_offset = 0.0
 		return
 	_noise_time += delta * 24.0
 	var shake: float = _trauma * _trauma
 	var ox: float = _noise.get_noise_2d(_noise_time, 0.0) * shake_max_offset * shake
 	var oy: float = _noise.get_noise_2d(0.0, _noise_time) * shake_max_offset * shake
-	_camera.position = _base_cam_pos + Vector3(ox, oy, 0.0)
+	# Use Camera3D h_offset/v_offset so SpringArm3D's child position.z is NEVER overwritten to 0!
+	_camera.h_offset = ox
+	_camera.v_offset = oy
 
 
 func trigger_hit_stop(duration: float) -> void:
@@ -176,7 +179,8 @@ func _exit_tree() -> void:
 		Engine.time_scale = 1.0
 		_hit_stop_busy = false
 	if _camera != null and is_instance_valid(_camera):
-		_camera.position = _base_cam_pos
+		_camera.h_offset = 0.0
+		_camera.v_offset = 0.0
 
 
 func _on_player_attack_started(attack_id: String, combo_step: int) -> void:

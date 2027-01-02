@@ -24,6 +24,7 @@ var _player_hp_bar: ProgressBar
 var _player_hp_fill: StyleBoxFlat
 var _player_hp_label: Label
 var _player_mp_bar: ProgressBar
+var _player_stamina_bar: ProgressBar
 var _player_exp_bar: ProgressBar
 
 var _minimap_panel: PanelContainer
@@ -131,6 +132,11 @@ func bind_actors(player_node: PlayerController, enemy_node: EnemyBase, dummy_nod
 			_on_player_health_changed(p_hp.current_health, p_hp.max_health)
 			if not p_hp.health_changed.is_connected(_on_player_health_changed):
 				p_hp.health_changed.connect(_on_player_health_changed)
+		var p_stam: StaminaComponent = _player.get_stamina_component()
+		if p_stam != null:
+			_on_player_stamina_changed(p_stam.current_stamina, p_stam.max_stamina)
+			if not p_stam.stamina_changed.is_connected(_on_player_stamina_changed):
+				p_stam.stamina_changed.connect(_on_player_stamina_changed)
 	if _enemy != null:
 		_enemy_name_label.text = _enemy.enemy_name
 		if _enemy.health != null:
@@ -205,6 +211,9 @@ func _unbind_actors() -> void:
 			var old_php: HealthComponent = _player.get_combat_controller().health
 			if old_php.health_changed.is_connected(_on_player_health_changed):
 				old_php.health_changed.disconnect(_on_player_health_changed)
+		var old_stam: StaminaComponent = _player.get_stamina_component()
+		if old_stam != null and old_stam.stamina_changed.is_connected(_on_player_stamina_changed):
+			old_stam.stamina_changed.disconnect(_on_player_stamina_changed)
 	if _enemy != null and is_instance_valid(_enemy):
 		if _enemy.health != null and _enemy.health.health_changed.is_connected(_on_enemy_health_changed):
 			_enemy.health.health_changed.disconnect(_on_enemy_health_changed)
@@ -445,6 +454,20 @@ func _build_player_bar() -> void:
 	_player_mp_bar.add_theme_stylebox_override("background", _make_bar_bg_style())
 	_player_mp_bar.add_theme_stylebox_override("fill", mp_fill)
 	vbox.add_child(_player_mp_bar)
+
+	# Stamina Bar (warm amber gold)
+	_player_stamina_bar = ProgressBar.new()
+	_player_stamina_bar.min_value = 0.0
+	_player_stamina_bar.max_value = 100.0
+	_player_stamina_bar.value = 100.0
+	_player_stamina_bar.show_percentage = false
+	_player_stamina_bar.custom_minimum_size = Vector2(204.0, 5.0)
+	var stam_fill := StyleBoxFlat.new()
+	stam_fill.bg_color = HP_AMBER
+	stam_fill.set_corner_radius_all(2)
+	_player_stamina_bar.add_theme_stylebox_override("background", _make_bar_bg_style())
+	_player_stamina_bar.add_theme_stylebox_override("fill", stam_fill)
+	vbox.add_child(_player_stamina_bar)
 
 	# Slim EXP Bar
 	_player_exp_bar = ProgressBar.new()
@@ -1284,6 +1307,12 @@ func _refresh_hero_name(hero_name: String) -> void:
 			_player_name_label.text = custom_name
 			return
 	_player_name_label.text = hero_name if not hero_name.is_empty() else "ELYNDRA"
+
+
+func _on_player_stamina_changed(cur: float, max_val: float) -> void:
+	if _player_stamina_bar != null:
+		_player_stamina_bar.max_value = maxf(max_val, 1.0)
+		_player_stamina_bar.value = clampf(cur, 0.0, max_val)
 
 
 func _on_player_health_changed(current: float, maximum: float) -> void:

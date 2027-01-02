@@ -4,7 +4,7 @@
 |---|---|---|---|
 | Core | Main Menu, 3D CharSelect, 3D Loading Screen (100% finish) | Working | `main_menu.tscn`, `loading_screen.tscn` |
 | Movement | Walk / Run / Sprint / Jump / Roll-Land / Dodge | Working | `verdant_reach.tscn` |
-| Movement | Crouch & Stealth movement | Pending (Phase 1) | Clips ready in `ELYNDRA_MIXAMO_LIB.glb` |
+| Movement | Crouch, Stealth, Stamina & 4-Way Directional Dodge | Working | `test_phase1_advanced_movement.gd` |
 | Traversal | Climbing, Ledge Mantle & 3D Aetherwing Mantle Glider | Working | `test_phase7_traversal.gd` (33/33) |
 | Traversal | Gameplay Water Swimming | Pending (Phase 2) | Clips ready (`mixamo/swimming_to_edge`) |
 | Combat | Dragon Sword, Combos, Block, 3 Elemental Skills, 7 VFX Addons | Working | `test_phase4_combat.gd`, `test_phase6_vfx_and_monsters.gd` |

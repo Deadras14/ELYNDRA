@@ -3,7 +3,7 @@
 | Phase | Title | Current Status | Notes / Next Concrete Step |
 |---:|---|---|---|
 | 0 | Project Audit and Architecture | **COMPLETE** | Audited at `4f0ba12`; `EXISTING_SYSTEMS_REPORT.md` & trackers created |
-| 1 | Advanced Character Movement | **PARTIAL** | Locomotion/jump/dodge complete; wire crouch/stealth (`Ctrl`/toggle) & slope polish |
+| 1 | Advanced Character Movement | **COMPLETE** | Reusable `StaminaComponent`, sprint/dodge stamina, Crouch/Stealth + clearance check, 4-way Mixamo dodge (`75` clips), HUD stamina bar |
 | 2 | Climbing, Swimming and Gliding | **PARTIAL** | Climbing, mantle & 3D Glider complete; add gameplay Swimming in water volumes |
 | 3 | Open-World Exploration | **COMPLETE (v1)** | Verdant Reach (`96m×96m`), Sunfall Hamlet, Ruins, Overlook, Boss Sanctum |
 | 4 | Map and Navigation | **COMPLETE (v1)** | Handcrafted parchment World Map, Fog of War, Waystone fast travel, live Minimap |

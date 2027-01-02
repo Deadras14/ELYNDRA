@@ -19,6 +19,9 @@ const DEFAULT_PIVOT_Y: float = 1.52
 @export var walk_speed: float = 2.6
 @export var run_speed: float = 5.4
 @export var sprint_speed: float = 8.2
+@export var crouch_speed: float = 2.1
+@export var stand_capsule_height: float = 1.75
+@export var crouch_capsule_height: float = 1.12
 @export var ground_acceleration: float = 28.0
 @export var ground_deceleration: float = 32.0
 @export var turn_speed: float = 12.0
@@ -65,6 +68,11 @@ var _anim_events: PlayerAnimationEvents
 var _combat: PlayerCombatController
 var _abilities: PlayerAbilityController
 var _traversal: PlayerTraversalController
+var _stamina: StaminaComponent
+var _body_col: CollisionShape3D
+var _body_capsule: CapsuleShape3D
+var _is_crouching: bool = false
+var _last_dodge_direction: String = "forward"
 
 var _showing_male: bool = true
 var _current_state: String = "idle"
@@ -142,6 +150,10 @@ func _ready() -> void:
 	add_child(_traversal)
 	_traversal.setup(self, _visual_root)
 
+	_stamina = StaminaComponent.new()
+	_stamina.name = "StaminaComponent"
+	add_child(_stamina)
+
 	var store: CharacterProfileStore = get_node_or_null("/root/CharacterStore") as CharacterProfileStore
 	if store != null:
 		var prof: Dictionary = store.get_active_profile()
@@ -185,14 +197,14 @@ func _on_combat_died() -> void:
 
 
 func _setup_collision() -> void:
-	var col := CollisionShape3D.new()
-	col.name = "BodyCollision"
-	var capsule := CapsuleShape3D.new()
-	capsule.radius = 0.35
-	capsule.height = 1.75
-	col.shape = capsule
-	col.position = Vector3(0.0, capsule.height * 0.5, 0.0)
-	add_child(col)
+	_body_col = CollisionShape3D.new()
+	_body_col.name = "BodyCollision"
+	_body_capsule = CapsuleShape3D.new()
+	_body_capsule.radius = 0.35
+	_body_capsule.height = stand_capsule_height
+	_body_col.shape = _body_capsule
+	_body_col.position = Vector3(0.0, _body_capsule.height * 0.5, 0.0)
+	add_child(_body_col)
 
 
 func _setup_camera_rig() -> void:
@@ -418,6 +430,58 @@ func get_traversal_controller() -> PlayerTraversalController:
 	return _traversal
 
 
+func get_stamina_component() -> StaminaComponent:
+	return _stamina
+
+
+func is_crouching() -> bool:
+	return _is_crouching
+
+
+func get_last_dodge_direction() -> String:
+	return _last_dodge_direction
+
+
+func toggle_crouch() -> bool:
+	return set_crouching(not _is_crouching)
+
+
+func set_crouching(active: bool) -> bool:
+	if active == _is_crouching:
+		return true
+	if active:
+		if not is_on_floor() or _is_dodging_active or (_traversal != null and _traversal.is_active()):
+			return false
+		_is_crouching = true
+	else:
+		if not _can_stand_up():
+			return false
+		_is_crouching = false
+	_apply_crouch_capsule()
+	if _anim_controller != null:
+		_anim_controller.set_crouching(_is_crouching)
+	return true
+
+
+func _can_stand_up() -> bool:
+	if not is_inside_tree() or get_world_3d() == null:
+		return true
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	var start: Vector3 = global_position + Vector3(0.0, crouch_capsule_height - 0.1, 0.0)
+	var end: Vector3 = global_position + Vector3(0.0, stand_capsule_height + 0.05, 0.0)
+	var q := PhysicsRayQueryParameters3D.create(start, end, 1)
+	q.exclude = [get_rid()]
+	return space.intersect_ray(q).is_empty()
+
+
+func _apply_crouch_capsule() -> void:
+	if _body_capsule == null or _body_col == null:
+		return
+	var target_h: float = crouch_capsule_height if _is_crouching else stand_capsule_height
+	_body_capsule.height = target_h
+	_body_col.position.y = target_h * 0.5
+
+
 func set_touch_move(move_vec: Vector2) -> void:
 	_touch_move = move_vec.limit_length(1.0)
 
@@ -490,6 +554,10 @@ func trigger_dodge() -> void:
 		return
 	if _is_dodging_active or _dodge_cooldown_timer > 0.0 or not is_on_floor():
 		return
+	if _stamina != null and not _stamina.can_consume(_stamina.dodge_cost):
+		return
+	if _is_crouching:
+		set_crouching(false)
 	var input_vec: Vector2 = _get_combined_move_input()
 	var move_dir: Vector3 = _camera_relative_direction(input_vec)
 	if move_dir.length() < 0.05:
@@ -498,13 +566,18 @@ func trigger_dodge() -> void:
 		move_dir.y = 0.0
 		move_dir = move_dir.normalized()
 
-	# Choose the dodge clip relative to the character's current facing.
-	# Lateral clips are true side quick-steps; forward/back/diagonal use the forward clip.
+	# 4-way directional dodge relative to character facing (forward / backward / left / right)
 	var local_move: Vector3 = _visual_root.global_basis.inverse() * move_dir
 	local_move.y = 0.0
 	var dodge_dir_label: String = "forward"
 	if absf(local_move.x) > absf(local_move.z) + 0.05:
 		dodge_dir_label = "left" if local_move.x < 0.0 else "right"
+	elif local_move.z < -0.15:
+		dodge_dir_label = "backward"
+	_last_dodge_direction = dodge_dir_label
+
+	if _stamina != null:
+		_stamina.consume(_stamina.dodge_cost)
 
 	_dodge_dir_world = move_dir.normalized()
 	_is_dodging_active = true
@@ -593,7 +666,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				trigger_jump()
 			elif event.keycode == KEY_F:
 				trigger_climb_toggle()
-			elif event.keycode == KEY_CTRL or event.keycode == KEY_C:
+			elif event.keycode == KEY_CTRL:
+				toggle_crouch()
+			elif event.keycode == KEY_C:
 				trigger_dodge()
 			elif event.keycode == KEY_J and _combat != null and (_traversal == null or not _traversal.is_active()):
 				_combat.request_light_attack()
@@ -678,14 +753,17 @@ func _physics_process(delta: float) -> void:
 
 	# --- JUMP EXECUTION ---
 	if _jump_buffer_timer > 0.0 and _coyote_timer > 0.0 and not _is_dodging_active:
-		velocity.y = jump_velocity
-		_jump_buffer_timer = 0.0
-		_coyote_timer = 0.0
-		_land_timer = 0.0
-		_roll_land_timer = 0.0
-		_sprint_burst_timer = 0.0
-		_air_time = 0.0
-		_peak_fall_speed = 0.0
+		if _is_crouching and not set_crouching(false):
+			_jump_buffer_timer = 0.0
+		else:
+			velocity.y = jump_velocity
+			_jump_buffer_timer = 0.0
+			_coyote_timer = 0.0
+			_land_timer = 0.0
+			_roll_land_timer = 0.0
+			_sprint_burst_timer = 0.0
+			_air_time = 0.0
+			_peak_fall_speed = 0.0
 
 	# --- DODGE / ROLL-LAND / NORMAL LOCOMOTION ---
 	var fall_grav: float = rise_gravity * fall_gravity_mult
@@ -710,9 +788,16 @@ func _physics_process(delta: float) -> void:
 	else:
 		var move_dir: Vector3 = _camera_relative_direction(input_vec)
 		var target_speed: float = 0.0
+		var actual_sprinting: bool = false
 		if move_dir.length() > 0.01:
-			if is_sprinting:
-				target_speed = sprint_speed
+			if _is_crouching:
+				target_speed = crouch_speed
+			elif is_sprinting and (_stamina == null or _stamina.has_sprint_stamina()):
+				if on_floor and _stamina != null:
+					actual_sprinting = _stamina.drain_continuous(_stamina.sprint_drain_per_sec, delta)
+				else:
+					actual_sprinting = true
+				target_speed = sprint_speed if actual_sprinting else run_speed
 			elif is_walking:
 				target_speed = walk_speed
 			else:
@@ -821,7 +906,7 @@ func _update_traversal_camera_framing(delta: float) -> void:
 	if _spring_arm == null or _camera_pivot == null:
 		return
 	var target_len: float = DEFAULT_SPRING_LENGTH
-	var target_y: float = DEFAULT_PIVOT_Y
+	var target_y: float = 1.15 if _is_crouching else DEFAULT_PIVOT_Y
 	if _traversal != null:
 		if _traversal.is_climbing() or _traversal.is_mantling():
 			target_len = 4.3
@@ -862,8 +947,10 @@ func _update_locomotion_state(input_vec: Vector2, is_sprinting: bool, is_walking
 		next_state = "land"
 	elif _sprint_burst_timer > 0.0:
 		next_state = "sprint"
+	elif _is_crouching:
+		next_state = "crouch_walk" if input_vec.length() > 0.05 else "crouch_idle"
 	elif input_vec.length() > 0.05:
-		if is_sprinting:
+		if is_sprinting and (_stamina == null or _stamina.has_sprint_stamina()):
 			next_state = "sprint"
 		elif is_walking:
 			next_state = "walk"

@@ -19,9 +19,10 @@ const CLIP_CANDIDATES := {
 	"fall": ["mixamo/falling_idle", "Fall", "ANIM_FALL_LOOP"],
 	"land": ["mixamo/falling_to_landing", "ANIM_LAND_SOFT", "Land"],
 	"land_roll": ["mixamo/falling_to_roll", "ANIM_DODGE_FORWARD"],
-	"dodge_fwd": ["mixamo/falling_to_roll", "ANIM_DODGE_FORWARD"],
-	"dodge_left": ["ANIM_DODGE_LEFT"],
-	"dodge_right": ["ANIM_DODGE_RIGHT"],
+	"dodge_fwd": ["mixamo/standing_dodge_forward", "mixamo/falling_to_roll", "ANIM_DODGE_FORWARD"],
+	"dodge_back": ["mixamo/standing_dodge_backward", "mixamo/falling_to_roll", "ANIM_DODGE_FORWARD"],
+	"dodge_left": ["mixamo/standing_dodge_left", "ANIM_DODGE_LEFT"],
+	"dodge_right": ["mixamo/standing_dodge_right", "ANIM_DODGE_RIGHT"],
 	"standing_jump_mixamo": ["mixamo/standing_jump"],
 	"crouch_idle": ["mixamo/crouching_idle"],
 	"crouch_walk": ["mixamo/crouched_walking"],
@@ -71,6 +72,7 @@ var _combat_timer := 0.0
 var _block_start_timer := 0.0
 var _is_blocking := false
 var _is_dead := false
+var _is_crouching := false
 var _prototype_state := ""
 var _traversal_state := ""
 
@@ -92,7 +94,7 @@ func setup(hero_root: Node, events_node: PlayerAnimationEvents = null) -> bool:
 		push_warning("PlayerAnimationController: missing idle clip on %s" % hero_root.name)
 		return false
 
-	for plant_key in ["land", "land_roll", "dodge_fwd"]:
+	for plant_key in ["land", "land_roll", "dodge_fwd", "dodge_back", "dodge_left", "dodge_right"]:
 		if _resolved_clips.has(plant_key):
 			_plant_clip_feet(hero_root, _resolved_clips[plant_key] as StringName)
 
@@ -127,12 +129,15 @@ func teardown() -> void:
 	_block_start_timer = 0.0
 	_is_blocking = false
 	_is_dead = false
+	_is_crouching = false
 	_prototype_state = ""
 	_traversal_state = ""
 	_current_sm_state = "Locomotion"
 
 
 func _dodge_clip_key(direction: String) -> String:
+	if direction == "backward" and _resolved_clips.has("dodge_back"):
+		return "dodge_back"
 	if direction == "left" and _resolved_clips.has("dodge_left"):
 		return "dodge_left"
 	if direction == "right" and _resolved_clips.has("dodge_right"):
@@ -155,7 +160,9 @@ func trigger_dodge(direction: String = "forward", duration_override: float = -1.
 	if clip_key.is_empty():
 		return false
 	var target: String = "DodgeForward"
-	if clip_key == "dodge_left":
+	if clip_key == "dodge_back":
+		target = "DodgeBackward"
+	elif clip_key == "dodge_left":
 		target = "DodgeLeft"
 	elif clip_key == "dodge_right":
 		target = "DodgeRight"
@@ -295,6 +302,10 @@ func set_traversal_state(mode: String, climb_move_speed: float = 0.0, climb_vert
 		_travel(_traversal_state)
 
 
+func set_crouching(active: bool) -> void:
+	_is_crouching = active
+
+
 func is_dodging() -> bool:
 	return _dodge_timer > 0.0
 
@@ -368,6 +379,13 @@ func update_locomotion(delta: float, horizontal_speed: float, vertical_velocity:
 				target_state = "Locomotion"
 			else:
 				target_state = "LandRoll" if _land_is_roll else "Land"
+		elif _is_crouching:
+			if horizontal_speed > 0.25 and _resolved_clips.has("crouch_walk"):
+				target_state = "CrouchWalk"
+			elif _resolved_clips.has("crouch_idle"):
+				target_state = "CrouchIdle"
+			else:
+				target_state = "Locomotion"
 		else:
 			target_state = "Locomotion"
 	else:
@@ -671,6 +689,7 @@ func _build_animation_tree() -> void:
 	_add_scaled_anim_state(sm, &"Land", "land", Vector2(200.0, 90.0))
 	_add_scaled_anim_state(sm, &"LandRoll", "land_roll", Vector2(200.0, 180.0))
 	_add_scaled_anim_state(sm, &"DodgeForward", "dodge_fwd", Vector2(-220.0, -80.0))
+	_add_scaled_anim_state(sm, &"DodgeBackward", "dodge_back", Vector2(-220.0, -160.0))
 	_add_scaled_anim_state(sm, &"DodgeLeft", "dodge_left", Vector2(-220.0, 0.0))
 	_add_scaled_anim_state(sm, &"DodgeRight", "dodge_right", Vector2(-220.0, 80.0))
 	# Combat states from Pro Sword and Shield Pack (retargeted Mixamo)

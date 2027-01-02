@@ -640,7 +640,7 @@ func _physics_process(delta: float) -> void:
 			_peak_fall_speed = 0.0
 			_traversal.tick_active(delta, input_vec, _camera_relative_direction(input_vec))
 			if _anim_controller != null:
-				_anim_controller.set_traversal_state(_traversal.get_mode_name(), _traversal.get_climb_move_speed())
+				_anim_controller.set_traversal_state(_traversal.get_mode_name(), _traversal.get_climb_move_speed(), _traversal.get_climb_vertical_dir())
 				_anim_controller.update_locomotion(delta, Vector2(velocity.x, velocity.z).length(), velocity.y, false)
 			_was_on_floor = is_on_floor()
 			_update_locomotion_state(input_vec, is_sprinting, is_walking)

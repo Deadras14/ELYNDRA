@@ -35,9 +35,12 @@ enum Mode {
 @export var mantle_headroom_height: float = 1.65
 
 # === AETHERWING GLIDING TUNING ===
-@export var glide_fall_speed: float = -2.1
+@export var glide_fall_speed: float = -2.05
+@export var glide_boost_fall_speed: float = -2.65
 @export var glide_forward_speed: float = 6.2
+@export var glide_boost_speed: float = 9.2
 @export var glide_steer_accel: float = 8.5
+@export var glide_air_drag: float = 2.6
 @export var glide_turn_speed: float = 5.5
 @export var min_glide_height: float = 0.85
 @export var max_glide_duration: float = 12.0
@@ -49,6 +52,7 @@ var _wall_normal: Vector3 = Vector3.FORWARD
 var _wall_collider: Object = null
 var _climb_reentry_timer: float = 0.0
 var _climb_move_speed: float = 0.0
+var _climb_vertical_dir: float = 0.0
 
 var _mantle_start: Vector3 = Vector3.ZERO
 var _mantle_apex: Vector3 = Vector3.ZERO
@@ -56,7 +60,10 @@ var _mantle_end: Vector3 = Vector3.ZERO
 var _mantle_t: float = 0.0
 
 var _glide_timer: float = 0.0
+var _glide_deploy_timer: float = 0.0
 var _glide_bank: float = 0.0
+var _glide_boosting: bool = false
+var _glider_substate: String = "GLIDER_IDLE"
 var _saved_weapon_drawn: bool = true
 var _weapon_was_stowed: bool = false
 
@@ -136,6 +143,18 @@ func get_mode_name() -> String:
 
 func get_climb_move_speed() -> float:
 	return _climb_move_speed
+
+
+func get_climb_vertical_dir() -> float:
+	return _climb_vertical_dir
+
+
+func get_glider_substate() -> String:
+	return _glider_substate
+
+
+func is_glide_boosting() -> bool:
+	return _glide_boosting
 
 
 func get_glide_time_remaining() -> float:
@@ -218,11 +237,14 @@ func try_toggle_glide() -> bool:
 	return false
 
 
-func stop_glide() -> void:
+func stop_glide(landed: bool = false) -> void:
 	if _mode != Mode.GLIDING:
 		return
+	_glider_substate = "GLIDER_LANDING" if landed else "GLIDER_CLOSE"
+	_glide_boosting = false
 	_set_mode(Mode.NONE)
 	if _glider != null and is_instance_valid(_glider):
+		_glider.set_flight_state(0.0, false)
 		_glider.set_deployed(false)
 	_reset_visual_tilt()
 	_restore_weapon_after_traversal()
@@ -350,6 +372,7 @@ func _tick_climbing(delta: float, input_vec: Vector2) -> void:
 	var wall_vel: Vector3 = (wall_right * move_2d.x + Vector3.UP * move_2d.y) * climb_speed
 	_player.velocity = wall_vel + to_wall * 6.0
 	_climb_move_speed = wall_vel.length()
+	_climb_vertical_dir = move_2d.y
 
 	if _visual_root != null:
 		var face_dir: Vector3 = -_wall_normal
@@ -398,6 +421,9 @@ func _tick_mantling(delta: float) -> void:
 func _enter_glide() -> void:
 	_stow_weapon_for_traversal()
 	_glide_bank = 0.0
+	_glide_boosting = false
+	_glide_deploy_timer = 0.22
+	_glider_substate = "GLIDER_DEPLOY"
 	if _glider != null and is_instance_valid(_glider):
 		_glider.set_deployed(true)
 	if _player != null:
@@ -407,39 +433,60 @@ func _enter_glide() -> void:
 
 func _tick_gliding(delta: float, input_vec: Vector2, camera_move_dir: Vector3) -> void:
 	_glide_timer += delta
+	if _glide_deploy_timer > 0.0:
+		_glide_deploy_timer = maxf(_glide_deploy_timer - delta, 0.0)
 	if _glide_timer >= max_glide_duration:
-		stop_glide()
+		stop_glide(false)
 		return
 
+	_glide_boosting = Input.is_key_pressed(KEY_SHIFT) or (_player != null and _player._touch_sprint)
 	var forward: Vector3 = _get_forward_dir()
 	var desired_dir: Vector3 = forward
+	var yaw_diff: float = 0.0
 	if camera_move_dir.length() > 0.05:
 		desired_dir = camera_move_dir.normalized()
 		var target_yaw: float = atan2(desired_dir.x, desired_dir.z)
 		if _visual_root != null:
-			var yaw_diff: float = wrapf(target_yaw - _visual_root.rotation.y, -PI, PI)
+			yaw_diff = wrapf(target_yaw - _visual_root.rotation.y, -PI, PI)
 			_visual_root.rotation.y = lerp_angle(_visual_root.rotation.y, target_yaw, clampf(glide_turn_speed * delta, 0.0, 1.0))
-			_glide_bank = lerpf(_glide_bank, clampf(-yaw_diff * 0.45, -0.32, 0.32), clampf(8.0 * delta, 0.0, 1.0))
+			_glide_bank = lerpf(_glide_bank, clampf(-yaw_diff * 0.45, -0.34, 0.34), clampf(8.0 * delta, 0.0, 1.0))
 	else:
 		_glide_bank = lerpf(_glide_bank, 0.0, clampf(8.0 * delta, 0.0, 1.0))
 
+	if _glide_deploy_timer > 0.0:
+		_glider_substate = "GLIDER_DEPLOY"
+	elif _glide_bank > 0.10:
+		_glider_substate = "GLIDER_TURN_LEFT"
+	elif _glide_bank < -0.10:
+		_glider_substate = "GLIDER_TURN_RIGHT"
+	elif _glide_boosting:
+		_glider_substate = "GLIDER_DESCEND"
+	else:
+		_glider_substate = "GLIDER_GLIDING"
+
 	if _visual_root != null:
 		_visual_root.rotation.z = _glide_bank
-		_visual_root.rotation.x = lerpf(_visual_root.rotation.x, 0.14, clampf(8.0 * delta, 0.0, 1.0))
+		var target_pitch: float = 0.24 if _glide_boosting else 0.13
+		_visual_root.rotation.x = lerpf(_visual_root.rotation.x, target_pitch, clampf(8.0 * delta, 0.0, 1.0))
+	if _glider != null and is_instance_valid(_glider):
+		_glider.set_flight_state(_glide_bank, _glide_boosting)
 
+	var base_spd: float = glide_boost_speed if _glide_boosting else glide_forward_speed
 	var speed_mult: float = 1.0 if input_vec.length() > 0.05 else 0.72
-	var target_vx: float = desired_dir.x * glide_forward_speed * speed_mult
-	var target_vz: float = desired_dir.z * glide_forward_speed * speed_mult
-	_player.velocity.x = move_toward(_player.velocity.x, target_vx, glide_steer_accel * delta)
-	_player.velocity.z = move_toward(_player.velocity.z, target_vz, glide_steer_accel * delta)
+	var target_vx: float = desired_dir.x * base_spd * speed_mult
+	var target_vz: float = desired_dir.z * base_spd * speed_mult
+	var accel: float = glide_steer_accel if input_vec.length() > 0.05 else glide_air_drag
+	_player.velocity.x = move_toward(_player.velocity.x, target_vx, accel * delta)
+	_player.velocity.z = move_toward(_player.velocity.z, target_vz, accel * delta)
 	# Strictly controlled descent — never gains altitude
-	_player.velocity.y = move_toward(_player.velocity.y, glide_fall_speed, 16.0 * delta)
+	var target_vy: float = glide_boost_fall_speed if _glide_boosting else glide_fall_speed
+	_player.velocity.y = move_toward(_player.velocity.y, target_vy, 16.0 * delta)
 	_player.velocity.y = minf(_player.velocity.y, -0.25)
 
 	_player.move_and_slide()
 
 	if _player.is_on_floor():
-		stop_glide()
+		stop_glide(true)
 
 
 func _probe_climbable_wall(dir: Vector3) -> Dictionary:

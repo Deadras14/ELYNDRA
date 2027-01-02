@@ -1,0 +1,72 @@
+{
+  "project": "ELYNDRA — Echoes of the Forgotten Realm",
+  "engine": "Godot 4.8",
+  "retargeting_profile": "SkeletonProfileHumanoid (assets/animations/mixamo/mixamo_humanoid_bonemap.tres)",
+  "source_library": "res://assets/animations/mixamo/ELYNDRA_MIXAMO_LIB.glb",
+  "total_mixamo_clips": 71,
+  "newly_extracted_from_downloads": [
+    {
+      "filename": "Climbing Up Wall.fbx",
+      "clip": "mixamo/climbing_up_wall",
+      "category": "climbing",
+      "frames": 121,
+      "fps": 30,
+      "duration_sec": 4.03,
+      "skeleton_bones": 65,
+      "retargeted": true,
+      "integrated_state": "ClimbUp"
+    },
+    {
+      "filename": "Climbing Down Wall.fbx",
+      "clip": "mixamo/climbing_down_wall",
+      "category": "climbing",
+      "frames": 121,
+      "fps": 30,
+      "duration_sec": 4.03,
+      "skeleton_bones": 65,
+      "retargeted": true,
+      "integrated_state": "ClimbDown"
+    },
+    {
+      "filename": "Climbing To Top.fbx",
+      "clip": "mixamo/climbing_to_top",
+      "category": "climbing",
+      "frames": 241,
+      "fps": 30,
+      "duration_sec": 8.03,
+      "skeleton_bones": 65,
+      "retargeted": true,
+      "integrated_state": "Mantle"
+    },
+    {
+      "filename": "Swimming To Edge.fbx",
+      "clip": "mixamo/swimming_to_edge",
+      "category": "swimming",
+      "frames": 301,
+      "fps": 30,
+      "duration_sec": 10.03,
+      "skeleton_bones": 65,
+      "retargeted": true,
+      "integrated_state": "SwimForward"
+    },
+    {
+      "filename": "Sumo High Pull.fbx",
+      "clip": "mixamo/sumo_high_pull",
+      "category": "special",
+      "frames": 241,
+      "fps": 30,
+      "duration_sec": 8.03,
+      "skeleton_bones": 65,
+      "retargeted": true,
+      "integrated_state": "SpecialPull"
+    }
+  ],
+  "categories": {
+    "movement": ["mixamo/breathing_idle", "mixamo/walking", "mixamo/running", "mixamo/fast_run", "mixamo/jumping_up", "mixamo/falling_idle", "mixamo/falling_to_landing", "mixamo/falling_to_roll", "mixamo/crouching_idle", "mixamo/crouched_walking"],
+    "climbing": ["ANIM_CLIMB_IDLE", "mixamo/climbing_up_wall", "mixamo/climbing_down_wall", "mixamo/climbing_to_top"],
+    "swimming": ["ANIM_SWIM_IDLE", "mixamo/swimming_to_edge"],
+    "combat": ["mixamo/sword_and_shield_idle", "mixamo/sword_and_shield_slash", "mixamo/sword_and_shield_slash_2", "mixamo/sword_and_shield_attack", "mixamo/sword_and_shield_slash_4", "mixamo/sword_and_shield_block", "mixamo/sword_and_shield_block_idle", "mixamo/sword_and_shield_impact", "mixamo/sword_and_shield_death", "mixamo/sword_and_shield_casting", "mixamo/sword_and_shield_casting_2", "mixamo/sword_and_shield_power_up"],
+    "glider": ["Glide (mixamo/falling_idle 0.45x + AetherwingMantle wing animation & wingtip trails)"],
+    "special": ["mixamo/sumo_high_pull", "mixamo/standing_jump"]
+  }
+}

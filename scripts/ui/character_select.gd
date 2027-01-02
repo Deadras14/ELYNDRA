@@ -33,6 +33,7 @@ var _preview_is_male: bool = true
 var _male_ctrl: MaleHeroSelectionController
 var _female_ctrl: FemaleHeroSelectionController
 var _male_vfx: MaleHeroSelectionVFX
+var _male_presentation: MaleHeroSelectionPresentation
 var _camera: Camera3D
 var _selection_ring: MeshInstance3D
 var _selection_ring_mat: StandardMaterial3D
@@ -109,8 +110,8 @@ func _init_noise() -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	if _preview_model != null and is_instance_valid(_preview_model):
-		if _preview_is_male and _male_ctrl != null:
-			_male_ctrl.update_preview(delta)
+		if _preview_is_male and _male_presentation != null:
+			_male_presentation.update(delta)
 		elif not _preview_is_male and _female_ctrl != null:
 			_female_ctrl.update_preview(delta)
 		_preview_model.position.x = 0.0
@@ -196,19 +197,31 @@ func _build_3d_stage() -> void:
 	env.glow_enabled = true
 	env.glow_intensity = 0.16
 	env.glow_hdr_threshold = 1.25
+	if DisplayServer.get_name() != "headless" and not OS.has_feature("mobile"):
+		env.ssao_enabled = true
+		env.ssao_radius = 0.75
+		env.ssao_intensity = 1.15
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 
-	# Balanced 3-point studio lighting (key from front-left, gentle rim from behind so skin never blows out)
+	# Balanced 3-point studio lighting (key from front-left, soft cool fill front-right, gentle rim behind)
 	var key_light := DirectionalLight3D.new()
 	key_light.light_color = Color("#ffe5c2")
 	key_light.light_energy = 0.92
 	key_light.shadow_enabled = true
 	key_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	key_light.shadow_blur = 1.2
+	key_light.shadow_blur = 1.35
 	key_light.rotation_degrees = Vector3(-30.0, 28.0, 0.0)
 	add_child(key_light)
+
+	var fill_light := OmniLight3D.new()
+	fill_light.name = "CharacterFillLight"
+	fill_light.light_color = Color("#b8d8f5")
+	fill_light.light_energy = 0.36
+	fill_light.omni_range = 6.5
+	fill_light.position = Vector3(-2.1, 1.55, 2.2)
+	add_child(fill_light)
 
 	var rim_light := OmniLight3D.new()
 	rim_light.light_color = Color("#5ce6dc")
@@ -293,14 +306,10 @@ func _build_3d_stage() -> void:
 	_male_vfx.name = "MALE_HERO_SELECTION_VFX"
 	add_child(_male_vfx)
 
-	_male_ctrl.sword_swing_started.connect(func() -> void:
-		if _male_vfx != null:
-			_male_vfx.set_sword_trail_emitting(true)
-	)
-	_male_ctrl.sword_swing_ended.connect(func() -> void:
-		if _male_vfx != null:
-			_male_vfx.set_sword_trail_emitting(false)
-	)
+	_male_presentation = MaleHeroSelectionPresentation.new()
+	_male_presentation.name = "MaleHeroSelectionPresentation"
+	add_child(_male_presentation)
+	_male_presentation.bind_controllers(_male_ctrl, _male_vfx)
 
 	_camera = Camera3D.new()
 	_camera.name = "CharacterStageCamera"
@@ -1069,13 +1078,10 @@ func _refresh_slot_list() -> void:
 
 
 func _clear_preview_model() -> void:
-	if _male_ctrl != null:
-		_male_ctrl.teardown()
+	if _male_presentation != null:
+		_male_presentation.deactivate()
 	if _female_ctrl != null:
 		_female_ctrl.teardown()
-	if _male_vfx != null:
-		_male_vfx.detach_sword_particles()
-		_male_vfx.set_active(false)
 	if _preview_model != null:
 		_preview_pivot.remove_child(_preview_model)
 		_preview_model.queue_free()
@@ -1092,6 +1098,10 @@ func get_female_selection_controller() -> FemaleHeroSelectionController:
 
 func get_male_selection_vfx() -> MaleHeroSelectionVFX:
 	return _male_vfx
+
+
+func get_male_selection_presentation() -> MaleHeroSelectionPresentation:
+	return _male_presentation
 
 
 func _load_active_preview(play_effects: bool = false) -> void:
@@ -1161,16 +1171,9 @@ func _preview_hero_model(is_male: bool, tint_name: String, play_intro: bool = fa
 	var sword_node: Node3D = attach_info.get("sword", null) as Node3D
 
 	if is_male:
-		# Independent Male Hero animation & exclusive MALE_HERO_SELECTION_VFX
-		if _male_ctrl != null:
-			_male_ctrl.setup(_preview_model, sword_node)
-			if play_intro:
-				_male_ctrl.play_selection_intro()
-		if _male_vfx != null:
-			_male_vfx.set_active(true)
-			_male_vfx.attach_sword_particles(sword_node)
-			if play_intro:
-				_male_vfx.trigger_selection_pulse()
+		# Independent Male Hero grounded presentation & exclusive MALE_HERO_SELECTION_VFX
+		if _male_presentation != null:
+			_male_presentation.activate_male_hero(_preview_model, sword_node, play_intro)
 		if play_intro:
 			var is_muted: bool = store.audio_muted if store != null else false
 			if _select_sfx_player != null and not is_muted and DisplayServer.get_name() != "headless":
@@ -1180,10 +1183,9 @@ func _preview_hero_model(is_male: bool, tint_name: String, play_intro: bool = fa
 				var dtw: Tween = create_tween()
 				dtw.tween_property(_detail_panel, "modulate:a", 1.0, 0.25).set_ease(Tween.EASE_OUT)
 	else:
-		# Independent Female Hero animation & female-only effects (male VFX strictly disabled)
-		if _male_vfx != null:
-			_male_vfx.detach_sword_particles()
-			_male_vfx.set_active(false)
+		# Independent Female Hero animation & female-only effects (male presentation strictly deactivated)
+		if _male_presentation != null:
+			_male_presentation.deactivate()
 		if _female_ctrl != null:
 			_female_ctrl.setup(_preview_model, play_intro)
 		if play_intro:

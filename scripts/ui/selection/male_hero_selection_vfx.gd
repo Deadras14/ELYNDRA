@@ -17,7 +17,12 @@ var _foot_particles: GPUParticles3D
 var _emerald_platform_particles: GPUParticles3D
 var _emerald_ring: MeshInstance3D
 var _emerald_ring_mat: StandardMaterial3D
+var _platform_runes: MeshInstance3D
+var _platform_runes_mat: StandardMaterial3D
+var _contact_shadow: MeshInstance3D
+var _ground_emerald_light: OmniLight3D
 var _hero_aura: MeshInstance3D
+var _ambient_pulse_timer: float = 5.5
 var _hero_aura_mat: StandardMaterial3D
 var _pulse_ring: MeshInstance3D
 var _pulse_ring_mat: StandardMaterial3D
@@ -140,6 +145,51 @@ func _build_vfx_nodes() -> void:
 	_emerald_ring.material_override = _emerald_ring_mat
 	_emerald_ring.position = Vector3(0.0, 0.295, 0.0)
 	add_child(_emerald_ring)
+
+	# 2B. Ancient Magic Runes embedded into the circular sanctuary platform surface
+	_platform_runes = MeshInstance3D.new()
+	_platform_runes.name = "MalePlatformRunes"
+	var rune_plane := PlaneMesh.new()
+	rune_plane.size = Vector2(2.15, 2.15)
+	_platform_runes.mesh = rune_plane
+	_platform_runes_mat = StandardMaterial3D.new()
+	_platform_runes_mat.albedo_texture = _build_ancient_rune_texture()
+	_platform_runes_mat.albedo_color = Color(0.32, 0.92, 0.68, 0.58)
+	_platform_runes_mat.emission_enabled = true
+	_platform_runes_mat.emission = Color(0.24, 0.90, 0.62)
+	_platform_runes_mat.emission_texture = _platform_runes_mat.albedo_texture
+	_platform_runes_mat.emission_energy_multiplier = 1.35
+	_platform_runes_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_platform_runes_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_platform_runes_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	_platform_runes.material_override = _platform_runes_mat
+	_platform_runes.position = Vector3(0.0, 0.284, 0.0)
+	add_child(_platform_runes)
+
+	# 2C. Convincing grounded contact shadow directly beneath both boots
+	_contact_shadow = MeshInstance3D.new()
+	_contact_shadow.name = "MaleFootContactShadow"
+	var sh_plane := PlaneMesh.new()
+	sh_plane.size = Vector2(1.05, 1.05)
+	_contact_shadow.mesh = sh_plane
+	var sh_mat := StandardMaterial3D.new()
+	sh_mat.albedo_texture = _build_contact_shadow_texture()
+	sh_mat.albedo_color = Color(0.02, 0.04, 0.04, 0.72)
+	sh_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sh_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sh_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	_contact_shadow.material_override = sh_mat
+	_contact_shadow.position = Vector3(0.0, 0.286, 0.0)
+	add_child(_contact_shadow)
+
+	# 2D. Subtle emerald ground lighting illuminating shoes & lower coat hem
+	_ground_emerald_light = OmniLight3D.new()
+	_ground_emerald_light.name = "MaleGroundEmeraldLight"
+	_ground_emerald_light.light_color = Color("#46eba8")
+	_ground_emerald_light.light_energy = 0.65
+	_ground_emerald_light.omni_range = 2.6
+	_ground_emerald_light.position = Vector3(0.0, 0.42, 0.32)
+	add_child(_ground_emerald_light)
 
 	# E. Subtle Hero Aura (very soft, low-alpha emerald-gold veil — never obscures hero/UI)
 	_hero_aura = MeshInstance3D.new()
@@ -371,6 +421,12 @@ func set_active(enabled: bool) -> void:
 		_emerald_platform_particles.emitting = enabled
 	if _emerald_ring != null:
 		_emerald_ring.visible = enabled
+	if _platform_runes != null:
+		_platform_runes.visible = enabled
+	if _contact_shadow != null:
+		_contact_shadow.visible = enabled
+	if _ground_emerald_light != null:
+		_ground_emerald_light.visible = enabled
 	if _hero_aura != null:
 		_hero_aura.visible = enabled
 	if _armor_light != null:
@@ -431,11 +487,62 @@ func _process(delta: float) -> void:
 		_emerald_ring.rotation.y += delta * 0.45
 		_emerald_ring_mat.albedo_color.a = 0.34 + sin(_clock * 1.8) * 0.08
 		_emerald_ring_mat.emission_energy_multiplier = 1.15 + sin(_clock * 1.8) * 0.22
+	if _platform_runes != null and _platform_runes_mat != null:
+		_platform_runes.rotation.y -= delta * 0.14
+		_platform_runes_mat.emission_energy_multiplier = 1.20 + sin(_clock * 1.4) * 0.28
 	if _hero_aura != null and _hero_aura_mat != null:
 		_hero_aura.rotation.y -= delta * 0.25
 		_hero_aura_mat.albedo_color.a = 0.055 + sin(_clock * 1.5) * 0.02
 
+	# Occasional soft ambient energy pulse moving around the platform
+	_ambient_pulse_timer = maxf(_ambient_pulse_timer - delta, 0.0)
+	if _ambient_pulse_timer <= 0.0:
+		_ambient_pulse_timer = 7.5
+		if _pulse_ring != null and not _pulse_ring.visible and _pulse_ring_mat != null:
+			_pulse_ring.visible = true
+			_pulse_ring.scale = Vector3(0.86, 1.0, 0.86)
+			_pulse_ring_mat.albedo_color.a = 0.48
+			var ptw: Tween = create_tween()
+			ptw.set_parallel(true)
+			ptw.tween_property(_pulse_ring, "scale", Vector3(1.32, 1.0, 1.32), 1.1).set_ease(Tween.EASE_OUT)
+			ptw.tween_property(_pulse_ring_mat, "albedo_color:a", 0.0, 1.1)
+			ptw.chain().tween_callback(func() -> void:
+				if _pulse_ring != null:
+					_pulse_ring.visible = false
+			)
+
 	_update_sword_trail(delta)
+
+
+func _build_ancient_rune_texture() -> ImageTexture:
+	var sz: int = 128
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.0, 0.0, 0.0, 0.0))
+	var c := Vector2(float(sz) * 0.5, float(sz) * 0.5)
+	for y in range(sz):
+		for x in range(sz):
+			var d: float = Vector2(float(x), float(y)).distance_to(c) / (float(sz) * 0.5)
+			var ang: float = atan2(float(y) - c.y, float(x) - c.x)
+			var outer_ring: float = 1.0 - clampf(absf(d - 0.86) * 28.0, 0.0, 1.0)
+			var inner_ring: float = 1.0 - clampf(absf(d - 0.64) * 32.0, 0.0, 1.0)
+			var rune_band: float = 1.0 if (d > 0.68 and d < 0.82) else 0.0
+			var rune_glyph: float = 1.0 if (rune_band > 0.5 and sin(ang * 12.0) > 0.25 and absf(sin(ang * 24.0 + d * 18.0)) > 0.35) else 0.0
+			var a: float = clampf(maxf(maxf(outer_ring * 0.85, inner_ring * 0.65), rune_glyph * 0.90), 0.0, 1.0)
+			if a > 0.02:
+				img.set_pixel(x, y, Color(0.75, 1.0, 0.86, a))
+	return ImageTexture.create_from_image(img)
+
+
+func _build_contact_shadow_texture() -> ImageTexture:
+	var sz: int = 64
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	var c := Vector2(float(sz) * 0.5, float(sz) * 0.5)
+	for y in range(sz):
+		for x in range(sz):
+			var d: float = Vector2(float(x), float(y)).distance_to(c) / (float(sz) * 0.5)
+			var a: float = pow(clampf(1.0 - d, 0.0, 1.0), 1.8)
+			img.set_pixel(x, y, Color(0.0, 0.0, 0.0, a))
+	return ImageTexture.create_from_image(img)
 
 
 func _update_sword_trail(delta: float) -> void:

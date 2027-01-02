@@ -42,6 +42,9 @@ var _tip_index: int = 0
 var _display_pct: float = 0.0
 var _target_pct: float = 0.0
 var _loading_active: bool = false
+var _finishing_transition: bool = false
+var _finish_hold_timer: float = 0.0
+var _loaded_scene: PackedScene = null
 var _load_failed: bool = false
 
 
@@ -67,6 +70,9 @@ func start_threaded_load(scene_path: String, title_text: String = "THE VERDANT R
 	_target_path = scene_path
 	_load_failed = false
 	_loading_active = false
+	_finishing_transition = false
+	_finish_hold_timer = 0.0
+	_loaded_scene = null
 	_display_pct = 0.0
 	_target_pct = 0.0
 	if _title_label != null:
@@ -119,6 +125,24 @@ func _process(delta: float) -> void:
 		if m.position.y < -12.0:
 			m.position.y = vp_h + 12.0
 
+	if _finishing_transition:
+		_display_pct = move_toward(_display_pct, 1.0, delta * 2.2)
+		_apply_progress_visual(_display_pct)
+		if _display_pct >= 0.999:
+			_apply_progress_visual(1.0)
+			_finish_hold_timer += delta
+			if _finish_hold_timer >= 0.30 and _loaded_scene != null:
+				_finishing_transition = false
+				var target_packed: PackedScene = _loaded_scene
+				_loaded_scene = null
+				var fade_tw: Tween = create_tween()
+				fade_tw.tween_property(self, "modulate:a", 0.0, 0.22).set_ease(Tween.EASE_IN)
+				fade_tw.finished.connect(func() -> void:
+					if is_inside_tree() and target_packed != null:
+						get_tree().change_scene_to_packed(target_packed)
+				)
+		return
+
 	if not _loading_active:
 		return
 
@@ -132,12 +156,15 @@ func _process(delta: float) -> void:
 			_apply_progress_visual(_display_pct)
 		ResourceLoader.THREAD_LOAD_LOADED:
 			_loading_active = false
-			_apply_progress_visual(1.0)
 			var packed: PackedScene = ResourceLoader.load_threaded_get(_target_path) as PackedScene
 			if packed == null:
 				_handle_load_error("Loaded resource is not a valid PackedScene.")
 				return
-			get_tree().change_scene_to_packed(packed)
+			# Hold transition until the progress bar visibly reaches 100% and fades cleanly
+			_loaded_scene = packed
+			_target_pct = 1.0
+			_finishing_transition = true
+			_finish_hold_timer = 0.0
 		ResourceLoader.THREAD_LOAD_FAILED, ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 			_loading_active = false
 			_handle_load_error("Failed to load scene: %s" % _target_path)

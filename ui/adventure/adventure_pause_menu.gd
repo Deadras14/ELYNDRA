@@ -753,9 +753,9 @@ func _build_journal_page(host: Control) -> void:
 	var filter_row := HBoxContainer.new()
 	filter_row.add_theme_constant_override("separation", 6)
 	vbox.add_child(filter_row)
-	for f_name in ["All", "Main", "Side", "Completed"]:
+	for f_name in ["All", "Main", "Side", "Hidden", "Dungeon", "Shrine", "Completed"]:
 		var fb: Button = _make_btn("JournalFilter_" + f_name, f_name)
-		fb.custom_minimum_size = Vector2(88.0, 28.0)
+		fb.custom_minimum_size = Vector2(72.0, 26.0)
 		var fn: String = f_name
 		fb.pressed.connect(func() -> void:
 			_journal_filter = fn
@@ -775,24 +775,40 @@ func _refresh_journal() -> void:
 	var store: CharacterProfileStore = _get_store()
 	if store == null:
 		return
-	var quests: Array[Dictionary] = store.get_quests()
+	var qm: QuestManager = get_tree().current_scene.find_child("QuestManager", true, false) as QuestManager if get_tree() != null and get_tree().current_scene != null else null
+	var quests: Array[Dictionary] = qm.build_journal_entries() if qm != null else store.get_quests()
+	var tracked_id: String = store.get_tracked_quest_id()
 	var shown: int = 0
 	for q in quests:
 		var cat: String = str(q.get("category", "Main"))
 		if _journal_filter != "All" and cat != _journal_filter:
 			continue
 		shown += 1
+		var qid: String = str(q.get("id", ""))
 		var card := PanelContainer.new()
 		var done: bool = bool(q.get("completed", false))
-		card.add_theme_stylebox_override("panel", _make_style(EMERALD_ACCENT if done else GOLD_BORDER, 8, 1))
+		var is_tracked: bool = (qid == tracked_id) and not done
+		card.add_theme_stylebox_override("panel", _make_style(EMERALD_ACCENT if done else (Color("#5cb8ff") if is_tracked else GOLD_BORDER), 8, 1))
 		var qv := VBoxContainer.new()
 		qv.add_theme_constant_override("separation", 2)
 		card.add_child(qv)
+		var hdr_row := HBoxContainer.new()
+		qv.add_child(hdr_row)
 		var title := Label.new()
-		title.text = "[%s] %s %s" % [cat.to_upper(), str(q.get("title", "")), "✓" if done else ""]
+		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		title.text = "[%s] %s %s" % [cat.to_upper(), str(q.get("title", "")), "✓" if done else ("★ TRACKED" if is_tracked else "")]
 		title.add_theme_font_size_override("font_size", 12)
 		title.add_theme_color_override("font_color", EMERALD_ACCENT if done else Color("#f6dc96"))
-		qv.add_child(title)
+		hdr_row.add_child(title)
+		if not done and not qid.is_empty():
+			var tbtn: Button = _make_btn("TrackQuestBtn_" + qid, "Tracked" if is_tracked else "Track", is_tracked)
+			tbtn.custom_minimum_size = Vector2(68.0, 22.0)
+			var pick_qid: String = qid
+			tbtn.pressed.connect(func() -> void:
+				store.set_tracked_quest(pick_qid)
+				_refresh_journal()
+			)
+			hdr_row.add_child(tbtn)
 		var body := Label.new()
 		body.text = "%s\nLocation: %s  |  Objective: %s  |  Reward: %s" % [
 			str(q.get("desc", "")), str(q.get("location", "")),

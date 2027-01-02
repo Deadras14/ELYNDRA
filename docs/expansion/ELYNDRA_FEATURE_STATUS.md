@@ -12,6 +12,7 @@
 | Physics & Puzzles | Carry/Drop/Throw/Push/Pull/Rotate Props, Pressure Plates, Levers, Mechanism Gates, Destructibles & 6 Mixamo Clips (84 total) | Working | `test_phase5_physics_interaction.gd` (33/33), `verdant_reach.tscn` |
 | Ancient Powers | `AetherEnergyComponent` + **Ether Grip**, **Echo Pulse**, **Chrono Seal**, **Rift Step**, **Aether Sight**, Progression & HUD Pill | Working | `test_phase6_ancient_powers.gd` (20/20), `verdant_reach.tscn` |
 | Shrines & Puzzles | `ShrineTrialController`, `MirrorBeamPuzzle`, `WaterRoutingPuzzle`, 3-Level `PuzzleHintStone`, `DungeonKeyInteractable` + `LockedDungeonDoor` | Working | `test_phase7_shrines_and_puzzles.gd` (19/19), `test_phase8_hollowlight_sanctum.gd` (21/21) |
+| Quests & Story | `QuestManager`, `DialogueManager`, `QuestNPC` (Elder Rowan & Scout Mara), Branching Choices, Hidden Quests, Escort, Journal UI & Persistence | Working | `test_phase8_quest_system.gd` (21/21), `verdant_reach.tscn` |
 | Combat | Dragon Sword, Combos, Block, 3 Elemental Skills, 7 VFX Addons | Working | `test_phase4_combat.gd`, `test_phase6_vfx_and_monsters.gd` |
 | Enemies & Boss | Slime, Goblin, Scout, Stone Sentinel, 4.32m Demon Lord Boss | Working | `test_phase7_world_boss_perf.gd` (21/21) |
 | Dungeon | 8-Room Hollowlight Sanctum (2 Puzzles, Hazards, Guardian, Reward) | Working | `test_phase8_hollowlight_sanctum.gd` (21/21) |

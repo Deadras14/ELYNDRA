@@ -53,3 +53,9 @@
 - Integrated **Sunbeam Mirror Sanctum** and **Brook Sluice Trial** into `VerdantReachRuntime`, plus **Sanctum Bronze Key**, **Locked Side Vault Door**, **Hollowlight Vault Chest**, and **Resonance Hint Stone** into `HollowlightSanctumRuntime`.
 - Added persistent `completed_shrines`, `solved_puzzles`, `dungeon_keys`, and `unlocked_doors` in `CharacterProfileStore`.
 - Verified via `test_phase7_shrines_and_puzzles.gd` (19/19 PASS) and `test_phase8_hollowlight_sanctum.gd` (21/21 PASS, avg `16.79 ms/frame`).
+
+## 2027-01-02 — Phase 8: Complete Questing, Storyline & Mission System
+- Audited existing quest flags & Journal UI in `docs/expansion/ELYNDRA_QUEST_SYSTEM_AUDIT.md` and authored original 3-chapter storyline in `docs/expansion/ELYNDRA_MAIN_STORY_STRUCTURE.md`.
+- Created modular `QuestObjectiveData` & `QuestDefinition` Resources (`scripts/quests/`), event-driven `QuestManager` (7 playable quests across Main, Side, Hidden, Dungeon, Shrine, Escort, and Hunting categories with sequential objectives, prerequisites, quest chains, branching choice outcomes, failure/retry, and world consequences), `DialogueManager` (`scripts/dialogue/dialogue_manager.gd`), and `QuestNPC` (`scripts/npcs/quest_npc.gd`).
+- Added **Elder Rowan** and escort-capable **Scout Mara** in Sunfall Hamlet (`VerdantReachRuntime`), interactive branching **Dialogue Panel** in `CombatHUD`, upgraded **Quest Journal** (`All/Main/Side/Hidden/Dungeon/Shrine/Completed` + `Track` button) in `AdventurePauseMenu`, and full `quest_state` persistence in `CharacterProfileStore`.
+- Verified via `test_phase8_quest_system.gd` (21/21 PASS), `test_phase7_shrines_and_puzzles.gd` (19/19 PASS), and `test_phase6_ancient_powers.gd` (20/20 PASS).

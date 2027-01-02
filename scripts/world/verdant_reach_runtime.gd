@@ -60,6 +60,10 @@ var _combat_feedback: CombatFeedback
 var _sfx_bank: CombatSFXBank
 var _exploration: ExplorationManager
 var _wildlife: AmbientWildlifeController
+var _quest_manager: QuestManager
+var _dialogue_manager: DialogueManager
+var _elder_rowan: QuestNPC
+var _scout_mara: QuestNPC
 var _treasure_chests: Array[TreasureChestInteractable] = []
 
 var _lore_tablet: LoreTabletInteractable
@@ -1246,7 +1250,9 @@ func _build_phase7_shrines() -> void:
 		if _combat_hud != null:
 			_combat_hud.show_discovery_banner("SUNBEAM SANCTUM AWAKENED", "Claim your blessing at the Shrine Altar!", Color("#ffe58f"), 3.4)
 	)
-	mirror_shrine.shrine_completed.connect(func(_sid: String, rew: Dictionary) -> void:
+	mirror_shrine.shrine_completed.connect(func(sid: String, rew: Dictionary) -> void:
+		if _quest_manager != null:
+			_quest_manager.notify_event("complete_shrine", sid, 1)
 		if _combat_hud != null:
 			_combat_hud.show_discovery_banner("SHRINE COMPLETED!", "Claimed %s (+%d EXP)" % [str(rew.get("name", "")), int(rew.get("exp", 50))], Color("#46ece0"), 3.6)
 	)
@@ -1666,6 +1672,95 @@ func _setup_exploration_and_wildlife() -> void:
 	add_child(_wildlife)
 	_wildlife.setup(_player, Callable(self, "_sample_height"))
 
+	_setup_quests_and_npcs()
+
+
+func _setup_quests_and_npcs() -> void:
+	_quest_manager = QuestManager.new()
+	_quest_manager.name = "QuestManager"
+	add_child(_quest_manager)
+
+	_dialogue_manager = DialogueManager.new()
+	_dialogue_manager.name = "DialogueManager"
+	add_child(_dialogue_manager)
+	_dialogue_manager.setup(_quest_manager)
+
+	_quest_manager.quest_discovered.connect(func(_qid: String, def: QuestDefinition) -> void:
+		if _combat_hud != null:
+			_combat_hud.show_discovery_banner("HIDDEN QUEST DISCOVERED", def.title, Color("#b07cff"), 3.6)
+		_refresh_exploration_quest()
+	)
+	_quest_manager.quest_completed.connect(func(_qid: String, def: QuestDefinition, rew: Dictionary) -> void:
+		if _combat_hud != null:
+			_combat_hud.show_discovery_banner("QUEST COMPLETED: %s" % def.title.to_upper(), "+%d EXP" % int(rew.get("exp", 0)), Color("#46ece0"), 3.6)
+		_refresh_exploration_quest()
+	)
+	_quest_manager.objective_updated.connect(func(_qid: String, _oid: String, _c: int, _r: int) -> void:
+		_refresh_exploration_quest()
+	)
+
+	if _exploration != null:
+		_exploration.landmark_discovered.connect(func(lid: String, _d: Dictionary) -> void: _quest_manager.notify_event("discover_landmark", lid, 1))
+		_exploration.hidden_location_found.connect(func(lid: String, _d: Dictionary) -> void: _quest_manager.notify_event("discover_landmark", lid, 1))
+		_exploration.lore_discovered.connect(func(lid: String, _t: String, _b: String) -> void: _quest_manager.notify_event("lore_discovered", lid, 1))
+
+	# Friendly NPCs in Sunfall Hamlet
+	var npc_root := Node3D.new()
+	npc_root.name = "SunfallHamletNPCs"
+	add_child(npc_root)
+
+	_elder_rowan = QuestNPC.new()
+	_elder_rowan.name = "ElderRowanNPC"
+	_elder_rowan.npc_id = "elder_rowan"
+	_elder_rowan.npc_name = "Elder Rowan"
+	_elder_rowan.cloak_color = Color("#2f5a4f")
+	_elder_rowan.position = Vector3(-4.5, _sample_height(-4.5, 16.5), 16.5)
+	_elder_rowan.npc_talked.connect(_on_npc_talked)
+	npc_root.add_child(_elder_rowan)
+
+	_scout_mara = QuestNPC.new()
+	_scout_mara.name = "ScoutMaraNPC"
+	_scout_mara.npc_id = "scout_mara"
+	_scout_mara.npc_name = "Scout Mara"
+	_scout_mara.cloak_color = Color("#7a5534")
+	_scout_mara.can_escort = true
+	_scout_mara.escort_destination = Vector3(0.0, _sample_height(0.0, -6.0), -6.0)
+	_scout_mara.setup_escort_terrain(Callable(self, "_sample_height"))
+	_scout_mara.position = Vector3(-2.8, _sample_height(-2.8, 18.2), 18.2)
+	_scout_mara.npc_talked.connect(_on_npc_talked)
+	_scout_mara.escort_reached_destination.connect(func(nid: String) -> void:
+		if _quest_manager != null:
+			_quest_manager.notify_event("escort_npc", nid, 1)
+	)
+	npc_root.add_child(_scout_mara)
+
+
+func get_quest_manager() -> QuestManager:
+	return _quest_manager
+
+
+func get_dialogue_manager() -> DialogueManager:
+	return _dialogue_manager
+
+
+func _on_npc_talked(npc_id: String, npc_name: String) -> void:
+	if _dialogue_manager == null:
+		return
+	var payload: Dictionary = _dialogue_manager.start_npc_dialogue(npc_id, npc_name)
+	if _combat_hud != null:
+		_combat_hud.show_dialogue_panel(
+			str(payload.get("speaker", npc_name)),
+			str(payload.get("text", "")),
+			payload.get("choices", []) as Array,
+			func(choice_id: String) -> void:
+				var msg: String = _dialogue_manager.select_choice(choice_id)
+				if choice_id == "start_escort_mara" or choice_id == "retry_escort_mara":
+					if _scout_mara != null and _player != null:
+						_scout_mara.start_escort(_player)
+				if not msg.is_empty() and _combat_hud != null:
+					_combat_hud.show_notification(msg, 2.8)
+		)
+
 
 func get_exploration_manager() -> ExplorationManager:
 	return _exploration
@@ -1717,6 +1812,8 @@ func _on_exploration_milestone(_milestone_id: String, disc_count: int, total_cou
 func _on_treasure_chest_opened(chest_id: String, reward: Dictionary) -> void:
 	if _exploration != null:
 		_exploration.notify_treasure_collected(chest_id, reward)
+	if _quest_manager != null:
+		_quest_manager.notify_event("collect_item", chest_id, 1)
 	if _combat_hud != null:
 		_combat_hud.show_discovery_banner(
 			"TREASURE FOUND: %s" % str(reward.get("name", "")).to_upper(),
@@ -1728,6 +1825,8 @@ func _on_treasure_chest_opened(chest_id: String, reward: Dictionary) -> void:
 
 func _on_shrine_activated() -> void:
 	shrine_activated = true
+	if _quest_manager != null:
+		_quest_manager.notify_event("activate_mechanism", "shrine_seal", 1)
 	var store: CharacterProfileStore = get_node_or_null("/root/CharacterStore") as CharacterProfileStore
 	if store != null:
 		store.set_world_flag("shrine_activated", true)
@@ -1750,6 +1849,8 @@ func _on_gate_opened() -> void:
 func _on_relic_collected(relic_id: StringName, relic_name: String) -> void:
 	if not collected_relics.has(relic_id):
 		collected_relics.append(relic_id)
+	if _quest_manager != null:
+		_quest_manager.notify_event("collect_item", String(relic_id), 1)
 	var store: CharacterProfileStore = get_node_or_null("/root/CharacterStore") as CharacterProfileStore
 	if store != null:
 		store.set_world_flag("relic_collected", true)
@@ -1844,6 +1945,8 @@ func fast_travel_to_waystone(waystone_id: String) -> bool:
 
 
 func _on_watchpost_scout_defeated(_enemy: EnemyBase) -> void:
+	if _quest_manager != null:
+		_quest_manager.notify_event("defeat_enemy", "forest_scout", 1)
 	var store: CharacterProfileStore = get_node_or_null("/root/CharacterStore") as CharacterProfileStore
 	if store != null:
 		store.set_world_flag("scout_defeated", true)

@@ -240,6 +240,7 @@ func _default_world_progress() -> Dictionary:
 		"solved_puzzles": [],
 		"dungeon_keys": [],
 		"unlocked_doors": [],
+		"quest_state": {"active": {}, "completed": [], "failed": [], "choices": {}},
 		"unlocked_waystones": ["arrival_waystone"],
 		"shrine_activated": false,
 		"relic_collected": false,
@@ -268,6 +269,25 @@ func ensure_world_progress(profile: Dictionary) -> Dictionary:
 		}
 	if not wp.has("tracked_destination") or not (wp["tracked_destination"] is Dictionary):
 		wp["tracked_destination"] = {}
+	if not wp.has("quest_state") or not (wp["quest_state"] is Dictionary):
+		wp["quest_state"] = {"active": {}, "completed": [], "failed": [], "choices": {}}
+	return wp
+
+
+func ensure_quest_state(profile: Dictionary = {}) -> Dictionary:
+	var p: Dictionary = profile if not profile.is_empty() else get_active_profile()
+	var wp: Dictionary = ensure_world_progress(p)
+	var qs: Dictionary = wp.get("quest_state", {}) as Dictionary
+	if not qs.has("active") or not (qs["active"] is Dictionary):
+		qs["active"] = {}
+	if not qs.has("completed") or not (qs["completed"] is Array):
+		qs["completed"] = []
+	if not qs.has("failed") or not (qs["failed"] is Array):
+		qs["failed"] = []
+	if not qs.has("choices") or not (qs["choices"] is Dictionary):
+		qs["choices"] = {}
+	wp["quest_state"] = qs
+	return qs
 	if not wp.has("tracked_quest_id") or str(wp["tracked_quest_id"]).is_empty():
 		wp["tracked_quest_id"] = "main_shrine"
 	if not wp.has("map_prefs") or not (wp["map_prefs"] is Dictionary):
@@ -580,8 +600,15 @@ func get_tracked_quest_target() -> Dictionary:
 	var qid: String = get_tracked_quest_id()
 	var loc_map := {
 		"main_shrine": "forgotten_shrine",
+		"main_ch1_verdant_seal": "forgotten_shrine",
+		"main_ch2_hollowlight": "hollowlight_sanctum",
 		"side_relic": "mossy_hollow",
+		"side_branch_sunleaf": "mossy_hollow",
 		"side_scout": "sunken_watchpost",
+		"side_watchpost_hunt": "sunken_watchpost",
+		"shrine_sunbeam_trial": "sunken_watchpost",
+		"hidden_grotto_oath": "whispering_grotto",
+		"side_escort_mara": "forgotten_shrine",
 	}
 	var loc_id: String = str(loc_map.get(qid, "forgotten_shrine"))
 	if not VERDANT_LOCATIONS.has(loc_id):

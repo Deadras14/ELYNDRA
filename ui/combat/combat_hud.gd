@@ -36,6 +36,10 @@ var _minimap_quest_tex: Texture2D
 var _compass_hud: CompassHUD
 var _ancient_power_pill: PanelContainer
 var _ancient_power_lbl: Label
+var _dialogue_panel: PanelContainer
+var _dialogue_speaker_lbl: Label
+var _dialogue_body_lbl: Label
+var _dialogue_choices_box: VBoxContainer
 var _minimap_boss_tex: Texture2D
 var _minimap_zoom: float = 1.65
 var _minimap_rotate_with_camera: bool = false
@@ -938,6 +942,42 @@ func _build_drawer_and_notifications() -> void:
 	_ancient_power_lbl.add_theme_color_override("font_color", Color("#98f6ee"))
 	_ancient_power_pill.add_child(_ancient_power_lbl)
 	add_child(_ancient_power_pill)
+
+	# NPC Dialogue Panel (Phase 8 — Branching Choices & Quest Givers)
+	_dialogue_panel = PanelContainer.new()
+	_dialogue_panel.name = "DialoguePanel"
+	_dialogue_panel.anchor_left = 0.5
+	_dialogue_panel.anchor_right = 0.5
+	_dialogue_panel.anchor_top = 1.0
+	_dialogue_panel.anchor_bottom = 1.0
+	_dialogue_panel.offset_left = -280.0
+	_dialogue_panel.offset_right = 280.0
+	_dialogue_panel.offset_top = -220.0
+	_dialogue_panel.offset_bottom = -28.0
+	var dlg_style := StyleBoxFlat.new()
+	dlg_style.bg_color = Color(0.06, 0.09, 0.13, 0.94)
+	dlg_style.border_color = Color("#d8b66c")
+	dlg_style.set_border_width_all(2)
+	dlg_style.set_corner_radius_all(10)
+	dlg_style.set_content_margin_all(14)
+	_dialogue_panel.add_theme_stylebox_override("panel", dlg_style)
+	var dlg_vb := VBoxContainer.new()
+	dlg_vb.add_theme_constant_override("separation", 8)
+	_dialogue_panel.add_child(dlg_vb)
+	_dialogue_speaker_lbl = Label.new()
+	_dialogue_speaker_lbl.add_theme_font_size_override("font_size", 15)
+	_dialogue_speaker_lbl.add_theme_color_override("font_color", Color("#f6dc90"))
+	dlg_vb.add_child(_dialogue_speaker_lbl)
+	_dialogue_body_lbl = Label.new()
+	_dialogue_body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_dialogue_body_lbl.add_theme_font_size_override("font_size", 12)
+	_dialogue_body_lbl.add_theme_color_override("font_color", Color("#eef2f6"))
+	dlg_vb.add_child(_dialogue_body_lbl)
+	_dialogue_choices_box = VBoxContainer.new()
+	_dialogue_choices_box.add_theme_constant_override("separation", 5)
+	dlg_vb.add_child(_dialogue_choices_box)
+	_dialogue_panel.visible = false
+	add_child(_dialogue_panel)
 	var store_pref: CharacterProfileStore = get_node_or_null("/root/CharacterStore") as CharacterProfileStore
 	if store_pref != null:
 		var mprefs: Dictionary = store_pref.get_map_preferences()
@@ -1166,6 +1206,33 @@ func show_discovery_banner(title: String, subtitle: String = "", accent_color: C
 	_discovery_panel.modulate.a = 1.0
 	_discovery_panel.visible = true
 	_discovery_timer = duration
+
+
+func show_dialogue_panel(speaker: String, body_text: String, choices: Array, on_choice: Callable) -> void:
+	if _dialogue_panel == null or _dialogue_speaker_lbl == null or _dialogue_body_lbl == null or _dialogue_choices_box == null:
+		return
+	_dialogue_speaker_lbl.text = speaker
+	_dialogue_body_lbl.text = body_text
+	for c in _dialogue_choices_box.get_children():
+		c.queue_free()
+	for ch in choices:
+		if not (ch is Dictionary):
+			continue
+		var cd: Dictionary = ch as Dictionary
+		var cid: String = str(cd.get("id", "close"))
+		var btn := _make_pill_button(str(cd.get("label", "Continue")))
+		btn.pressed.connect(func() -> void:
+			_dialogue_panel.visible = false
+			if on_choice.is_valid():
+				on_choice.call(cid)
+		)
+		_dialogue_choices_box.add_child(btn)
+	_dialogue_panel.visible = true
+
+
+func hide_dialogue_panel() -> void:
+	if _dialogue_panel != null:
+		_dialogue_panel.visible = false
 
 
 func _on_aether_energy_changed(cur: float, max_v: float) -> void:

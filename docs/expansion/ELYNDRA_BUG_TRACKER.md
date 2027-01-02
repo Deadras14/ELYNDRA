@@ -16,3 +16,4 @@
 - **`InteractableProp` shadowing `Area3D.priority` & `HurtboxComponent` wiring in `DestructibleProp3D`** (Phase 5): Renamed to `interact_priority` and assigned `HurtboxComponent.team/owner_node/health_component` directly with `DamageInfo.create()`.
 - **VFX `global_position` set before `add_child()` in Echo Pulse / Rift Step** (Phase 6): Reordered `add_child()` before setting `global_position` to eliminate `!is_inside_tree()` warnings.
 - **`MirrorBeamPuzzle` initial 45° angle already reflecting toward receiver** (Phase 7): Changed initial misaligned angle to `135°` (reflects South) so exactly 2 × 45° rotations (`225°`) focus the beam North into the crystal receiver.
+- **Local variable name collision (`d_vb`) in `CombatHUD`** (Phase 8): Renamed dialogue container variable to `dlg_vb` so `CombatHUD` compiles cleanly with zero warnings.

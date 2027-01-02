@@ -33,6 +33,7 @@ var _preview_is_male: bool = true
 var _male_ctrl: MaleHeroSelectionController
 var _female_ctrl: FemaleHeroSelectionController
 var _male_vfx: MaleHeroSelectionVFX
+var _female_vfx: FemaleHeroSelectionVFX
 var _male_presentation: MaleHeroSelectionPresentation
 var _camera: Camera3D
 var _selection_ring: MeshInstance3D
@@ -305,6 +306,19 @@ func _build_3d_stage() -> void:
 	_male_vfx = MaleHeroSelectionVFX.new()
 	_male_vfx.name = "MALE_HERO_SELECTION_VFX"
 	add_child(_male_vfx)
+
+	_female_vfx = FemaleHeroSelectionVFX.new()
+	_female_vfx.name = "FEMALE_HERO_SELECTION_VFX"
+	add_child(_female_vfx)
+
+	_female_ctrl.weapon_swing_started.connect(func() -> void:
+		if _female_vfx != null:
+			_female_vfx.set_weapon_trail_emitting(true)
+	)
+	_female_ctrl.weapon_swing_ended.connect(func() -> void:
+		if _female_vfx != null:
+			_female_vfx.set_weapon_trail_emitting(false)
+	)
 
 	_male_presentation = MaleHeroSelectionPresentation.new()
 	_male_presentation.name = "MaleHeroSelectionPresentation"
@@ -1082,6 +1096,9 @@ func _clear_preview_model() -> void:
 		_male_presentation.deactivate()
 	if _female_ctrl != null:
 		_female_ctrl.teardown()
+	if _female_vfx != null:
+		_female_vfx.detach_weapon_vfx()
+		_female_vfx.set_active(false)
 	if _preview_model != null:
 		_preview_pivot.remove_child(_preview_model)
 		_preview_model.queue_free()
@@ -1098,6 +1115,10 @@ func get_female_selection_controller() -> FemaleHeroSelectionController:
 
 func get_male_selection_vfx() -> MaleHeroSelectionVFX:
 	return _male_vfx
+
+
+func get_female_selection_vfx() -> FemaleHeroSelectionVFX:
+	return _female_vfx
 
 
 func get_male_selection_presentation() -> MaleHeroSelectionPresentation:
@@ -1172,6 +1193,9 @@ func _preview_hero_model(is_male: bool, tint_name: String, play_intro: bool = fa
 
 	if is_male:
 		# Independent Male Hero grounded presentation & exclusive MALE_HERO_SELECTION_VFX
+		if _female_vfx != null:
+			_female_vfx.detach_weapon_vfx()
+			_female_vfx.set_active(false)
 		if _male_presentation != null:
 			_male_presentation.activate_male_hero(_preview_model, sword_node, play_intro)
 		if play_intro:
@@ -1183,13 +1207,24 @@ func _preview_hero_model(is_male: bool, tint_name: String, play_intro: bool = fa
 				var dtw: Tween = create_tween()
 				dtw.tween_property(_detail_panel, "modulate:a", 1.0, 0.25).set_ease(Tween.EASE_OUT)
 	else:
-		# Independent Female Hero animation & female-only effects (male presentation strictly deactivated)
+		# Independent Female Hero grounded animation & exclusive FEMALE_HERO_SELECTION_VFX
 		if _male_presentation != null:
 			_male_presentation.deactivate()
 		if _female_ctrl != null:
-			_female_ctrl.setup(_preview_model, play_intro)
+			_female_ctrl.setup(_preview_model, play_intro, sword_node)
+		if _female_vfx != null:
+			_female_vfx.set_active(true)
+			_female_vfx.attach_weapon_vfx(sword_node)
+			if play_intro:
+				_female_vfx.trigger_selection_pulse()
 		if play_intro:
-			_trigger_selection_effects()
+			var is_muted: bool = store.audio_muted if store != null else false
+			if _select_sfx_player != null and not is_muted and DisplayServer.get_name() != "headless":
+				_select_sfx_player.play()
+			if _detail_panel != null and _detail_panel.visible:
+				_detail_panel.modulate = Color(1.0, 1.0, 1.0, 0.45)
+				var dtw: Tween = create_tween()
+				dtw.tween_property(_detail_panel, "modulate:a", 1.0, 0.25).set_ease(Tween.EASE_OUT)
 
 
 func _ground_preview_model(model: Node3D) -> void:

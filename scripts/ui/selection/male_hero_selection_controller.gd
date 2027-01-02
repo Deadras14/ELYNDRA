@@ -71,6 +71,7 @@ const LOCKED_LOWER_BONES: Array[String] = [
 	"RightToes",
 ]
 
+var foot_contact: MaleFootContactController = null
 var _hero_root: Node3D = null
 var _skeleton: Skeleton3D = null
 var _anim_player: AnimationPlayer = null
@@ -88,6 +89,12 @@ var _one_shot_timer: float = 0.0
 var _trail_active: bool = false
 
 
+func _ready() -> void:
+	foot_contact = MaleFootContactController.new()
+	foot_contact.name = "MaleFootContactController"
+	add_child(foot_contact)
+
+
 func setup(hero_model: Node3D, sword_node: Node3D = null) -> bool:
 	teardown()
 	if hero_model == null:
@@ -99,6 +106,11 @@ func setup(hero_model: Node3D, sword_node: Node3D = null) -> bool:
 	if _skeleton == null:
 		push_warning("MaleHeroSelectionController: Skeleton3D not found on male hero.")
 		return false
+	if foot_contact == null:
+		foot_contact = MaleFootContactController.new()
+		foot_contact.name = "MaleFootContactController"
+		add_child(foot_contact)
+	foot_contact.bind_skeleton(_skeleton)
 
 	_stop_other_animation_players(hero_model)
 
@@ -282,9 +294,9 @@ func _build_grounded_male_library() -> AnimationLibrary:
 					src_anims[String(a_name)] = src_ap.get_animation(a_name)
 			temp_inst.free()
 
-	# Capture canonical grounded lower-body stance from frame 0 of breathing_idle
 	var ref_anim: Animation = src_anims.get("breathing_idle", null) as Animation
-	var grounded_lower: Dictionary = _capture_grounded_lower_pose(ref_anim)
+	if foot_contact != null:
+		foot_contact.capture_grounded_stance(ref_anim)
 
 	for target_name in REQUIRED_ANIMS:
 		var src_key: String = String(CLIP_SOURCES.get(target_name, "breathing_idle"))
@@ -292,7 +304,8 @@ func _build_grounded_male_library() -> AnimationLibrary:
 		if src_anim == null:
 			continue
 		var dup: Animation = src_anim.duplicate() as Animation
-		_lock_lower_body_tracks(dup, grounded_lower)
+		if foot_contact != null:
+			foot_contact.lock_animation_feet(dup)
 		var is_loop: bool = LOOPING_ANIMS.has(target_name)
 		dup.loop_mode = Animation.LOOP_LINEAR if is_loop else Animation.LOOP_NONE
 

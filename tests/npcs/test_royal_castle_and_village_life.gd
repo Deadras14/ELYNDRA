@@ -130,6 +130,28 @@ func _run_all() -> void:
 		_check(fireplace != null and council_tbl != null and candlestick != null and wall_torch != null, "LastWizard interior fireplace, council table, candlestick, and wall torches placed")
 		_check(fire_vfx != null, "CastleFireVFX flames active inside Royal Castle")
 
+		# Phase 11 Architectural Reconstruction checks
+		var plinth: Node = castle.find_child("CastleFoundationPlinth", true, false)
+		var upper_wall: Node = castle.find_child("UpperNorthWall_0", true, false)
+		var merlon: Node = castle.find_child("MerlonS_0", true, false)
+		var tower_sw: Node = castle.find_child("CastleTowerSW", true, false)
+		var tower_ne: Node = castle.find_child("CastleTowerNE", true, false)
+		var roof_n: Node = castle.find_child("GreatHallRoofNorthSlope", true, false)
+		var gate_crest: Node = castle.find_child("GateRoyalCrestGem", true, false)
+		var grand_door: Node = castle.find_child("GrandDoor_W", true, false)
+		var fountain: Node = castle.find_child("CourtyardRoyalFountainWell", true, false)
+		var stair0: Node = castle.find_child("GrandStair_0", true, false)
+		var planter0: Node = castle.find_child("CourtyardPlanter_0", true, false)
+		var lantern0: Node = castle.find_child("CourtyardLantern_0", true, false)
+		var carpet: Node = castle.find_child("RoyalCarpetBase", true, false)
+		var backdrop: Node = castle.find_child("ThroneTapestry", true, false)
+		var motes: Node = castle.find_child("RoyalHallMagicMotes", true, false)
+		_check(plinth != null and upper_wall != null and merlon != null, "Castle has deep foundation plinth, 2-story walls, and battlements")
+		_check(tower_sw != null and tower_ne != null and roof_n != null, "Castle has 4 corner watchtowers and pitched Great Hall slate roof")
+		_check(gate_crest != null and grand_door != null, "Grand Royal Entrance Gatehouse has carved Royal Crest and medieval oak double doors")
+		_check(fountain != null and stair0 != null and planter0 != null and lantern0 != null, "Grand Royal Courtyard has central fountain, stepped stairs, flower planters, and lanterns")
+		_check(carpet != null and backdrop != null and motes != null, "Royal Throne Hall has emerald-gold carpet, throne backdrop tapestry, and floating magic motes")
+
 	var avonmere: Node3D = world.find_child("AvonmereVillageHouse", true, false) as Node3D
 	var watchtower: Node3D = world.find_child("GraniteLegionWatchtower", true, false) as Node3D
 	var barracks: Node3D = world.find_child("WolfholdRoyalBarracks", true, false) as Node3D

@@ -531,13 +531,23 @@ func _build_landmarks_and_foliage() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4096
 
-	# Natural perimeter ring of trees + boulders (avoids invisible walls)
+	# Natural perimeter ring of trees + boulders (avoids invisible walls & excludes Royal Castle footprint)
 	for k in range(38):
 		var ang: float = (float(k) / 38.0) * TAU + rng.randf_range(-0.06, 0.06)
 		var rad: float = rng.randf_range(33.5, 42.0)
 		var tx: float = cos(ang) * rad
 		var tz: float = sin(ang) * rad
+		if tx > -13.5 and tx < 17.5 and tz > 12.5 and tz < 46.5:
+			continue
 		_place_prop(tree_paths[k % tree_paths.size()], "RimTree_%d" % k, Vector2(tx, tz), rng.randf_range(0.0, 360.0), rng.randf_range(1.05, 1.45), "trunk")
+
+	# Curated trees framing the Royal Castle & Courtyard strictly outside its walls
+	var castle_frame_trees: Array[Vector2] = [
+		Vector2(-14.5, 25.5), Vector2(17.5, 25.0), Vector2(-14.8, 39.0), Vector2(18.0, 38.5),
+	]
+	for cf_idx in range(castle_frame_trees.size()):
+		var cpt: Vector2 = castle_frame_trees[cf_idx]
+		_place_prop(tree_paths[cf_idx % tree_paths.size()], "CastleFrameTree_%d" % cf_idx, cpt, rng.randf_range(0.0, 360.0), rng.randf_range(1.05, 1.28), "trunk")
 
 	# Curated interior framing trees (keeping sightlines & trails clear)
 	var interior_trees: Array[Vector2] = [
@@ -554,7 +564,7 @@ func _build_landmarks_and_foliage() -> void:
 	var boulder_pts: Array[Vector2] = [
 		Vector2(-10.8, 14.0), Vector2(-17.2, 10.5), Vector2(-11.2, -10.5),
 		Vector2(-17.5, -14.0), Vector2(12.0, -16.5), Vector2(24.0, -8.0),
-		Vector2(-29.0, -5.5), Vector2(7.5, 25.5), Vector2(-7.8, 26.0),
+		Vector2(-29.0, -5.5), Vector2(17.5, 25.5), Vector2(-15.5, 26.0),
 	]
 	for b_idx in range(boulder_pts.size()):
 		_place_prop(rock_paths[b_idx % rock_paths.size()], "Rock_%d" % b_idx, boulder_pts[b_idx], rng.randf_range(0.0, 360.0), rng.randf_range(1.1, 1.75), "convex")
@@ -581,7 +591,9 @@ func _build_stylized_grass(rng: RandomNumberGenerator) -> void:
 			break
 		var gx: float = rng.randf_range(-34.0, 34.0)
 		var gz: float = rng.randf_range(-34.0, 32.0)
-		# Keep brook, main trail, spawn clearing, shrine, hollow & watchpost unobstructed
+		# Keep brook, main trail, spawn clearing, shrine, hollow, watchpost & Royal Castle/Courtyard unobstructed
+		if gx > -13.0 and gx < 17.0 and gz > 13.0 and gz < 46.0:
+			continue
 		if absf(gx - _brook_center_x(gz)) < BROOK_HALF_WIDTH + 1.0:
 			continue
 		if absf(gx - _trail_center_x(gz)) < 3.0 and gz > -28.0 and gz < 25.0:
@@ -676,7 +688,7 @@ func _build_sunfall_hamlet_and_boss_sanctum() -> void:
 	_place_prop(bld_dir + "Avonmere_House_II.glb", "AvonmereVillageHouse", Vector2(11.8, 19.6), -42.0, 0.72, "convex")
 	_place_prop(bld_dir + "Granite_Legion_Watchtower_III.glb", "GraniteLegionWatchtower", Vector2(-15.8, 19.8), 35.0, 0.80, "convex")
 	_place_prop(bld_dir + "Wolfhold_Barracks_II.glb", "WolfholdRoyalBarracks", Vector2(-13.8, 29.8), 18.0, 0.56, "convex")
-	_place_prop(ruins_dir + "chateau-well.glb", "ChateauRoyalWell", Vector2(2.0, 23.6), 0.0, 1.35, "convex")
+	_place_prop(ruins_dir + "chateau-well.glb", "ChateauRoyalWell", Vector2(-1.8, 11.2), 0.0, 1.35, "convex")
 	_place_prop(ruins_dir + "forge-medieval.glb", "VillageStoneForge", Vector2(-7.2, 12.2), 25.0, 1.25, "convex")
 	_place_prop(ruins_dir + "medieval-stone-house-ruin.glb", "OutskirtsStoneHouseRuin", Vector2(15.5, 24.5), -30.0, 0.92, "convex")
 	_place_prop(ruins_dir + "medieval-engraved-stone.glb", "ShrineEngravedMonolith", Vector2(-3.2, -16.5), 12.0, 1.85, "convex")
@@ -1924,15 +1936,17 @@ func _setup_quests_and_npcs() -> void:
 		[{"start": 0, "end": 24, "state": "NPC_IDLE", "target": "work"}],
 		[], 6, 22, "res://assets/npcs/rigged/fantasy-queen-character.glb", "QUEEN"
 	)
+	var castle_y: float = _royal_castle.get_floor_y() if _royal_castle != null else _sample_height(throne_xz.x, throne_xz.y)
+	var castle_height_cb := Callable(self, "_sample_castle_or_terrain_height")
 	var queen_npc := QuestNPC.new()
 	queen_npc.name = "lady_seraphina"
 	queen_npc.profile = queen_profile
 	queen_npc.residence_locked = true
 	queen_npc.wander_radius = 0.0
-	queen_npc.position = Vector3(throne_xz.x, _sample_height(throne_xz.x, throne_xz.y), throne_xz.y)
+	queen_npc.position = Vector3(throne_xz.x, castle_y, throne_xz.y)
 	queen_npc.npc_talked.connect(_on_npc_talked)
 	npc_root.add_child(queen_npc)
-	queen_npc.bind_living_world(_time_manager, _player, Callable(self, "_sample_height"))
+	queen_npc.bind_living_world(_time_manager, _player, castle_height_cb)
 	_living_npcs.append(queen_npc)
 
 	_queen_residence = QueenResidenceController.new()
@@ -1953,10 +1967,10 @@ func _setup_quests_and_npcs() -> void:
 	king_npc.profile = king_profile
 	king_npc.residence_locked = true
 	king_npc.wander_radius = 0.0
-	king_npc.position = Vector3(king_xz.x, _sample_height(king_xz.x, king_xz.y), king_xz.y)
+	king_npc.position = Vector3(king_xz.x, castle_y, king_xz.y)
 	king_npc.npc_talked.connect(_on_npc_talked)
 	npc_root.add_child(king_npc)
-	king_npc.bind_living_world(_time_manager, _player, Callable(self, "_sample_height"))
+	king_npc.bind_living_world(_time_manager, _player, castle_height_cb)
 	_living_npcs.append(king_npc)
 
 	# Two Royal Guards stationed at the Royal Castle Entrance & Throne Hall (using animated LastWizard SK_Knight!)
@@ -1992,10 +2006,10 @@ func _setup_quests_and_npcs() -> void:
 		var rg_npc := QuestNPC.new()
 		rg_npc.name = rg_prof.npc_id
 		rg_npc.profile = rg_prof
-		rg_npc.position = Vector3(rpos.x, _sample_height(rpos.x, rpos.y), rpos.y)
+		rg_npc.position = Vector3(rpos.x, castle_y, rpos.y)
 		rg_npc.npc_talked.connect(_on_npc_talked)
 		npc_root.add_child(rg_npc)
-		rg_npc.bind_living_world(_time_manager, _player, Callable(self, "_sample_height"))
+		rg_npc.bind_living_world(_time_manager, _player, castle_height_cb)
 		_living_npcs.append(rg_npc)
 
 		var rg_ctrl := RoyalGuardController.new()
@@ -2003,6 +2017,14 @@ func _setup_quests_and_npcs() -> void:
 		add_child(rg_ctrl)
 		rg_ctrl.setup(rg_npc, castle_center, RoyalCastleBuilder.CASTLE_RADIUS + 1.5)
 		_royal_guards.append(rg_ctrl)
+
+
+func _sample_castle_or_terrain_height(x: float, z: float) -> float:
+	if _royal_castle != null:
+		var c: Vector2 = _royal_castle.get_castle_center_xz()
+		if absf(x - c.x) <= 9.2 and z >= c.y - 17.6 and z <= c.y + 7.2:
+			return _royal_castle.get_floor_y()
+	return _sample_height(x, z)
 
 
 func get_royal_castle() -> RoyalCastleBuilder:

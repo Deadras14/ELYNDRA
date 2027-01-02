@@ -1,0 +1,367 @@
+class_name CharacterProfileStore
+extends Node
+
+## Single authoritative source of truth for ELYNDRA character slots,
+## active character selection, equipment, inventory, and player stats.
+## Persists cleanly to user://elyndra_characters.json (offline single-player).
+
+signal profiles_changed()
+signal active_character_changed(profile: Dictionary)
+signal equipment_changed(profile: Dictionary)
+signal settings_changed()
+
+const SAVE_PATH := "user://elyndra_characters.json"
+const MAX_SLOTS: int = 4
+
+const OUTFIT_TINTS := {
+	"Classic": Color(1.0, 1.0, 1.0, 1.0),
+	"Forest Emerald": Color(0.84, 1.04, 0.88, 1.0),
+	"Royal Cobalt": Color(0.82, 0.90, 1.08, 1.0),
+	"Crimson Dusk": Color(1.08, 0.84, 0.84, 1.0),
+	"Gilded Ivory": Color(1.06, 1.02, 0.88, 1.0),
+}
+
+const RARITY_COLORS := {
+	"Common": Color("#c8cdd2"),
+	"Uncommon": Color("#4ce08a"),
+	"Rare": Color("#5cb8ff"),
+	"Relic": Color("#f5c85b"),
+}
+
+var profiles: Array[Dictionary] = []
+var active_character_id: String = ""
+
+# Global user settings persisted alongside profiles
+var camera_shake_enabled: bool = true
+var audio_muted: bool = false
+var high_quality_graphics: bool = true
+
+
+func _ready() -> void:
+	load_store()
+	if profiles.is_empty():
+		_seed_default_profiles()
+		save_store()
+	if active_character_id.is_empty() or get_profile_by_id(active_character_id).is_empty():
+		active_character_id = str(profiles[0].get("id", ""))
+
+
+func _seed_default_profiles() -> void:
+	profiles.clear()
+	profiles.append(_make_default_profile("char_kaelen", "Kaelen", true, "Classic"))
+	profiles.append(_make_default_profile("char_lyra", "Lyra", false, "Forest Emerald"))
+	active_character_id = "char_kaelen"
+
+
+func _make_default_profile(char_id: String, char_name: String, is_male: bool, tint_name: String) -> Dictionary:
+	return {
+		"id": char_id,
+		"name": char_name,
+		"is_male": is_male,
+		"archetype": "Warden",
+		"outfit_tint": tint_name if OUTFIT_TINTS.has(tint_name) else "Classic",
+		"level": 1,
+		"exp": 20,
+		"exp_max": 100,
+		"base_hp": 100,
+		"base_mp": 100,
+		"base_attack": 16,
+		"base_defense": 8,
+		"base_crit": 10,
+		"equipped": {
+			"weapon": "warden_blade",
+			"armor": "verdant_tunic",
+			"accessory": "amber_charm",
+		},
+		"inventory": _default_starter_inventory(),
+	}
+
+
+func _default_starter_inventory() -> Array[Dictionary]:
+	return [
+		{
+			"id": "warden_blade",
+			"name": "Warden's Iron Blade",
+			"slot": "weapon",
+			"rarity": "Common",
+			"atk": 6,
+			"def": 0,
+			"hp": 0,
+			"crit": 2,
+			"desc": "Balanced steel sword carried by frontier wardens of the Verdant Reach.",
+		},
+		{
+			"id": "oakhaven_longsword",
+			"name": "Oakhaven Runed Blade",
+			"slot": "weapon",
+			"rarity": "Rare",
+			"atk": 12,
+			"def": 2,
+			"hp": 0,
+			"crit": 6,
+			"desc": "Etched with teal runes that hum when channeling Ember Bolt or Frost Pulse.",
+		},
+		{
+			"id": "verdant_tunic",
+			"name": "Verdant Scout Coat",
+			"slot": "armor",
+			"rarity": "Common",
+			"atk": 0,
+			"def": 5,
+			"hp": 10,
+			"crit": 0,
+			"desc": "Layered dark-cloth mantle trimmed with gilded warden piping.",
+		},
+		{
+			"id": "mossguard_brigandine",
+			"name": "Mossguard Brigandine",
+			"slot": "armor",
+			"rarity": "Uncommon",
+			"atk": 0,
+			"def": 10,
+			"hp": 25,
+			"crit": 0,
+			"desc": "Reinforced leather plates woven for enduring ancient forest patrols.",
+		},
+		{
+			"id": "amber_charm",
+			"name": "Amber Hearth Charm",
+			"slot": "accessory",
+			"rarity": "Uncommon",
+			"atk": 2,
+			"def": 2,
+			"hp": 10,
+			"crit": 4,
+			"desc": "Warm resin talisman granting steady focus in combat.",
+		},
+		{
+			"id": "whispering_ring",
+			"name": "Ring of Whispering Brook",
+			"slot": "accessory",
+			"rarity": "Rare",
+			"atk": 4,
+			"def": 4,
+			"hp": 15,
+			"crit": 8,
+			"desc": "Carved river-jade band pulsing with calm restorative energy.",
+		},
+	]
+
+
+func get_active_profile() -> Dictionary:
+	var p: Dictionary = get_profile_by_id(active_character_id)
+	if not p.is_empty():
+		return p
+	if profiles.size() > 0:
+		active_character_id = str(profiles[0].get("id", ""))
+		return profiles[0]
+	return {}
+
+
+func get_profile_by_id(char_id: String) -> Dictionary:
+	for p in profiles:
+		if str(p.get("id", "")) == char_id:
+			return p
+	return {}
+
+
+func get_outfit_tint_color(tint_name: String) -> Color:
+	if OUTFIT_TINTS.has(tint_name):
+		return OUTFIT_TINTS[tint_name] as Color
+	return Color.WHITE
+
+
+func get_rarity_color(rarity: String) -> Color:
+	if RARITY_COLORS.has(rarity):
+		return RARITY_COLORS[rarity] as Color
+	return Color("#c8cdd2")
+
+
+func select_character(char_id: String) -> bool:
+	var p: Dictionary = get_profile_by_id(char_id)
+	if p.is_empty():
+		return false
+	active_character_id = char_id
+	save_store()
+	active_character_changed.emit(p)
+	return true
+
+
+func create_character(char_name: String, is_male: bool, tint_name: String = "Classic") -> Dictionary:
+	if profiles.size() >= MAX_SLOTS:
+		return {}
+	var clean_name: String = char_name.strip_edges()
+	if clean_name.is_empty():
+		clean_name = "Warden %d" % (profiles.size() + 1)
+	if clean_name.length() > 18:
+		clean_name = clean_name.substr(0, 18)
+	var new_id: String = "char_%d_%d" % [Time.get_unix_time_from_system(), profiles.size()]
+	var profile: Dictionary = _make_default_profile(new_id, clean_name, is_male, tint_name)
+	profiles.append(profile)
+	active_character_id = new_id
+	save_store()
+	profiles_changed.emit()
+	active_character_changed.emit(profile)
+	return profile
+
+
+func delete_character(char_id: String) -> bool:
+	if profiles.size() <= 1:
+		return false
+	for i in range(profiles.size()):
+		if str(profiles[i].get("id", "")) == char_id:
+			profiles.remove_at(i)
+			if active_character_id == char_id:
+				active_character_id = str(profiles[0].get("id", ""))
+				active_character_changed.emit(profiles[0])
+			save_store()
+			profiles_changed.emit()
+			return true
+	return false
+
+
+func get_item_by_id(profile: Dictionary, item_id: String) -> Dictionary:
+	var inv: Array = profile.get("inventory", []) as Array
+	for entry in inv:
+		if entry is Dictionary and str((entry as Dictionary).get("id", "")) == item_id:
+			return entry as Dictionary
+	return {}
+
+
+func equip_item(item_id: String) -> bool:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return false
+	var item: Dictionary = get_item_by_id(p, item_id)
+	if item.is_empty():
+		return false
+	var slot_name: String = str(item.get("slot", ""))
+	if slot_name != "weapon" and slot_name != "armor" and slot_name != "accessory":
+		return false
+	var eq: Dictionary = p.get("equipped", {}) as Dictionary
+	eq[slot_name] = item_id
+	p["equipped"] = eq
+	save_store()
+	equipment_changed.emit(p)
+	return true
+
+
+func unequip_slot(slot_name: String) -> bool:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return false
+	var eq: Dictionary = p.get("equipped", {}) as Dictionary
+	if not eq.has(slot_name) or str(eq.get(slot_name, "")).is_empty():
+		return false
+	eq[slot_name] = ""
+	p["equipped"] = eq
+	save_store()
+	equipment_changed.emit(p)
+	return true
+
+
+func add_relic_to_active_inventory(relic_id: String, relic_name: String, relic_desc: String) -> void:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return
+	if not get_item_by_id(p, relic_id).is_empty():
+		return
+	var inv: Array = p.get("inventory", []) as Array
+	inv.append({
+		"id": relic_id,
+		"name": relic_name,
+		"slot": "accessory",
+		"rarity": "Relic",
+		"atk": 6,
+		"def": 6,
+		"hp": 25,
+		"crit": 10,
+		"desc": relic_desc,
+	})
+	p["inventory"] = inv
+	save_store()
+	equipment_changed.emit(p)
+
+
+func get_total_stats(profile: Dictionary = {}) -> Dictionary:
+	var p: Dictionary = profile if not profile.is_empty() else get_active_profile()
+	if p.is_empty():
+		return {"hp": 100, "mp": 100, "atk": 16, "def": 8, "crit": 10, "bonus_hp": 0, "bonus_atk": 0, "bonus_def": 0, "bonus_crit": 0}
+	var b_hp: int = 0
+	var b_atk: int = 0
+	var b_def: int = 0
+	var b_crit: int = 0
+	var eq: Dictionary = p.get("equipped", {}) as Dictionary
+	for slot_name in ["weapon", "armor", "accessory"]:
+		var iid: String = str(eq.get(slot_name, ""))
+		if not iid.is_empty():
+			var item: Dictionary = get_item_by_id(p, iid)
+			if not item.is_empty():
+				b_hp += int(item.get("hp", 0))
+				b_atk += int(item.get("atk", 0))
+				b_def += int(item.get("def", 0))
+				b_crit += int(item.get("crit", 0))
+	return {
+		"hp": int(p.get("base_hp", 100)) + b_hp,
+		"mp": int(p.get("base_mp", 100)),
+		"atk": int(p.get("base_attack", 16)) + b_atk,
+		"def": int(p.get("base_defense", 8)) + b_def,
+		"crit": int(p.get("base_crit", 10)) + b_crit,
+		"bonus_hp": b_hp,
+		"bonus_atk": b_atk,
+		"bonus_def": b_def,
+		"bonus_crit": b_crit,
+	}
+
+
+func apply_settings(shake: bool, muted: bool, high_q: bool) -> void:
+	camera_shake_enabled = shake
+	audio_muted = muted
+	high_quality_graphics = high_q
+	save_store()
+	settings_changed.emit()
+
+
+func save_store() -> void:
+	var payload := {
+		"version": 1,
+		"active_character_id": active_character_id,
+		"profiles": profiles,
+		"settings": {
+			"camera_shake_enabled": camera_shake_enabled,
+			"audio_muted": audio_muted,
+			"high_quality_graphics": high_quality_graphics,
+		},
+	}
+	var f: FileAccess = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_string(JSON.stringify(payload, "\t"))
+	f.close()
+
+
+func load_store() -> void:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return
+	var f: FileAccess = FileAccess.open(SAVE_PATH, FileAccess.READ)
+	if f == null:
+		return
+	var raw: String = f.get_as_text()
+	f.close()
+	var parsed: Variant = JSON.parse_string(raw)
+	if not (parsed is Dictionary):
+		return
+	var data: Dictionary = parsed as Dictionary
+	var loaded_profiles: Variant = data.get("profiles", [])
+	if loaded_profiles is Array and (loaded_profiles as Array).size() > 0:
+		profiles.clear()
+		for entry in (loaded_profiles as Array):
+			if entry is Dictionary:
+				profiles.append(entry as Dictionary)
+	active_character_id = str(data.get("active_character_id", ""))
+	var st: Variant = data.get("settings", {})
+	if st is Dictionary:
+		var sd: Dictionary = st as Dictionary
+		camera_shake_enabled = bool(sd.get("camera_shake_enabled", true))
+		audio_muted = bool(sd.get("audio_muted", false))
+		high_quality_graphics = bool(sd.get("high_quality_graphics", true))

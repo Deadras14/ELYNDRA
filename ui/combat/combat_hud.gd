@@ -34,6 +34,15 @@ var _quest_panel: PanelContainer
 var _quest_body_label: Label
 var _drawer_panel: PanelContainer
 var _drawer_label: Label
+var _drawer_mode: String = ""
+var _inv_grid: GridContainer
+var _inv_equip_lbl: Label
+var _inv_detail_lbl: Label
+var _inv_action_btn: Button
+var _selected_item_id: String = ""
+var _status_panel: PanelContainer
+var _status_body_label: Label
+var _pause_menu_panel: PanelContainer
 var _lore_panel: PanelContainer
 var _lore_title_label: Label
 var _lore_body_label: Label
@@ -175,12 +184,21 @@ func _unhandled_input(event: InputEvent) -> void:
 			set_debug_visible(not _debug_visible)
 		elif event.keycode == KEY_R and _dummy != null and is_instance_valid(_dummy):
 			_dummy.reset_dummy()
-		elif event.keycode == KEY_ESCAPE and is_lore_panel_open():
-			hide_lore_panel()
+		elif event.keycode == KEY_ESCAPE:
+			if is_lore_panel_open():
+				hide_lore_panel()
+			elif _drawer_panel != null and _drawer_panel.visible:
+				_drawer_panel.visible = false
+			elif _status_panel != null and _status_panel.visible:
+				_status_panel.visible = false
+			elif _pause_menu_panel != null:
+				_pause_menu_panel.visible = not _pause_menu_panel.visible
 		elif event.keycode == KEY_I:
 			_toggle_drawer("Inventory")
 		elif event.keycode == KEY_C:
 			_toggle_drawer("Equipment")
+		elif event.keycode == KEY_P:
+			_toggle_status_panel()
 
 
 func set_debug_visible(enabled: bool) -> void:
@@ -402,8 +420,8 @@ func _build_utility_pill() -> void:
 	_utility_row.anchor_top = 0.0
 	_utility_row.anchor_bottom = 0.0
 	_utility_row.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_utility_row.offset_right = -96.0
-	_utility_row.offset_left = -430.0
+	_utility_row.offset_right = -16.0
+	_utility_row.offset_left = -380.0
 	_utility_row.offset_top = 16.0
 	_utility_row.offset_bottom = 48.0
 	_utility_row.alignment = BoxContainer.ALIGNMENT_END
@@ -420,6 +438,19 @@ func _build_utility_pill() -> void:
 	gear_btn.name = "GearButton"
 	gear_btn.pressed.connect(func() -> void: _toggle_drawer("Equipment"))
 	_utility_row.add_child(gear_btn)
+
+	var status_btn: Button = _make_pill_button("Status [P]")
+	status_btn.name = "StatusButton"
+	status_btn.pressed.connect(_toggle_status_panel)
+	_utility_row.add_child(status_btn)
+
+	var menu_btn: Button = _make_pill_button("Menu")
+	menu_btn.name = "SettingsMenuButton"
+	menu_btn.pressed.connect(func() -> void:
+		if _pause_menu_panel != null:
+			_pause_menu_panel.visible = not _pause_menu_panel.visible
+	)
+	_utility_row.add_child(menu_btn)
 
 	_reset_dummy_btn = _make_pill_button("Reset [R]")
 	_reset_dummy_btn.name = "ResetDummyButton"
@@ -606,22 +637,142 @@ func _build_minimap_and_quest() -> void:
 
 
 func _build_drawer_and_notifications() -> void:
+	# Interactive Fantasy Inventory & Equipment Window (connected to CharacterStore)
 	_drawer_panel = PanelContainer.new()
 	_drawer_panel.name = "QuickDrawerPanel"
-	_drawer_panel.anchor_left = 1.0
-	_drawer_panel.anchor_right = 1.0
-	_drawer_panel.offset_left = -280.0
-	_drawer_panel.offset_right = -16.0
-	_drawer_panel.offset_top = 232.0
-	_drawer_panel.offset_bottom = 330.0
+	_drawer_panel.anchor_left = 0.5
+	_drawer_panel.anchor_right = 0.5
+	_drawer_panel.anchor_top = 0.5
+	_drawer_panel.anchor_bottom = 0.5
+	_drawer_panel.offset_left = -220.0
+	_drawer_panel.offset_right = 220.0
+	_drawer_panel.offset_top = -150.0
+	_drawer_panel.offset_bottom = 140.0
 	_drawer_panel.visible = false
-	_drawer_panel.add_theme_stylebox_override("panel", _make_fantasy_panel_style())
+	var inv_style: StyleBoxFlat = _make_fantasy_panel_style(GOLD_BORDER, 12, 2)
+	inv_style.bg_color = Color(0.06, 0.09, 0.12, 0.94)
+	_drawer_panel.add_theme_stylebox_override("panel", inv_style)
 	add_child(_drawer_panel)
 
+	var ivbox := VBoxContainer.new()
+	ivbox.add_theme_constant_override("separation", 6)
+	_drawer_panel.add_child(ivbox)
+
+	var hdr_row := HBoxContainer.new()
+	ivbox.add_child(hdr_row)
 	_drawer_label = Label.new()
-	_drawer_label.add_theme_font_size_override("font_size", 11)
-	_drawer_label.add_theme_color_override("font_color", Color(0.94, 0.92, 0.86))
-	_drawer_panel.add_child(_drawer_label)
+	_drawer_label.text = "INVENTORY & EQUIPMENT"
+	_drawer_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_drawer_label.add_theme_font_size_override("font_size", 13)
+	_drawer_label.add_theme_color_override("font_color", Color("#f4dc96"))
+	hdr_row.add_child(_drawer_label)
+
+	var close_inv: Button = _make_pill_button("✕")
+	close_inv.custom_minimum_size = Vector2(28.0, 24.0)
+	close_inv.pressed.connect(func() -> void: _drawer_panel.visible = false)
+	hdr_row.add_child(close_inv)
+
+	_inv_equip_lbl = Label.new()
+	_inv_equip_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_inv_equip_lbl.add_theme_font_size_override("font_size", 10)
+	_inv_equip_lbl.add_theme_color_override("font_color", Color("#8ff0b8"))
+	ivbox.add_child(_inv_equip_lbl)
+
+	_inv_grid = GridContainer.new()
+	_inv_grid.name = "InventoryGrid"
+	_inv_grid.columns = 4
+	_inv_grid.add_theme_constant_override("h_separation", 6)
+	_inv_grid.add_theme_constant_override("v_separation", 6)
+	ivbox.add_child(_inv_grid)
+
+	_inv_detail_lbl = Label.new()
+	_inv_detail_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_inv_detail_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_inv_detail_lbl.add_theme_font_size_override("font_size", 10)
+	_inv_detail_lbl.add_theme_color_override("font_color", Color(0.92, 0.91, 0.86))
+	ivbox.add_child(_inv_detail_lbl)
+
+	_inv_action_btn = _make_pill_button("Equip Selected")
+	_inv_action_btn.name = "EquipActionButton"
+	_inv_action_btn.visible = false
+	_inv_action_btn.pressed.connect(_on_equip_selected_pressed)
+	ivbox.add_child(_inv_action_btn)
+
+	# Character Status Window ([P])
+	_status_panel = PanelContainer.new()
+	_status_panel.name = "CharacterStatusPanel"
+	_status_panel.anchor_left = 0.5
+	_status_panel.anchor_right = 0.5
+	_status_panel.anchor_top = 0.5
+	_status_panel.anchor_bottom = 0.5
+	_status_panel.offset_left = -180.0
+	_status_panel.offset_right = 180.0
+	_status_panel.offset_top = -135.0
+	_status_panel.offset_bottom = 135.0
+	_status_panel.visible = false
+	_status_panel.add_theme_stylebox_override("panel", inv_style)
+	add_child(_status_panel)
+
+	var svbox := VBoxContainer.new()
+	svbox.add_theme_constant_override("separation", 8)
+	_status_panel.add_child(svbox)
+
+	var shdr := HBoxContainer.new()
+	svbox.add_child(shdr)
+	var stitle := Label.new()
+	stitle.text = "CHARACTER STATUS"
+	stitle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stitle.add_theme_font_size_override("font_size", 13)
+	stitle.add_theme_color_override("font_color", Color("#f4dc96"))
+	shdr.add_child(stitle)
+	var sclose: Button = _make_pill_button("✕")
+	sclose.custom_minimum_size = Vector2(28.0, 24.0)
+	sclose.pressed.connect(func() -> void: _status_panel.visible = false)
+	shdr.add_child(sclose)
+
+	_status_body_label = Label.new()
+	_status_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status_body_label.add_theme_font_size_override("font_size", 11)
+	_status_body_label.add_theme_color_override("font_color", Color(0.92, 0.92, 0.88))
+	svbox.add_child(_status_body_label)
+
+	# In-Game Menu & Settings Overlay
+	_pause_menu_panel = PanelContainer.new()
+	_pause_menu_panel.name = "InGameMenuPanel"
+	_pause_menu_panel.anchor_left = 0.5
+	_pause_menu_panel.anchor_right = 0.5
+	_pause_menu_panel.anchor_top = 0.5
+	_pause_menu_panel.anchor_bottom = 0.5
+	_pause_menu_panel.offset_left = -140.0
+	_pause_menu_panel.offset_right = 140.0
+	_pause_menu_panel.offset_top = -112.0
+	_pause_menu_panel.offset_bottom = 112.0
+	_pause_menu_panel.visible = false
+	_pause_menu_panel.add_theme_stylebox_override("panel", inv_style)
+	add_child(_pause_menu_panel)
+
+	var mvbox := VBoxContainer.new()
+	mvbox.add_theme_constant_override("separation", 8)
+	_pause_menu_panel.add_child(mvbox)
+
+	var mtitle := Label.new()
+	mtitle.text = "ELYNDRA MENU"
+	mtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mtitle.add_theme_font_size_override("font_size", 14)
+	mtitle.add_theme_color_override("font_color", Color("#f4dc96"))
+	mvbox.add_child(mtitle)
+
+	var resume_btn: Button = _make_pill_button("Resume Adventure")
+	resume_btn.pressed.connect(func() -> void: _pause_menu_panel.visible = false)
+	mvbox.add_child(resume_btn)
+
+	var char_btn: Button = _make_pill_button("Character Selection")
+	char_btn.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/ui/character_select.tscn"))
+	mvbox.add_child(char_btn)
+
+	var main_btn: Button = _make_pill_button("Return to Main Menu")
+	main_btn.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/ui/main_menu.tscn"))
+	mvbox.add_child(main_btn)
 
 	_notif_label = Label.new()
 	_notif_label.name = "CombatNotificationLabel"
@@ -642,17 +793,152 @@ func _build_drawer_and_notifications() -> void:
 func _toggle_drawer(mode: String) -> void:
 	if _drawer_panel == null or _drawer_label == null:
 		return
-	var hero_name: String = _player.get_active_hero_name() if _player != null else "Hero"
-	var content: String = ""
-	if mode == "Inventory":
-		content = "INVENTORY [I]\n• Health Potion x3\n• Ancient Rune Shard x1\n• Forest Moss x2"
-	else:
-		content = "EQUIPMENT [C] · %s\n• Weapon: Forgotten Blade\n• Focus: Ember / Frost / Aegis\n• Level %d (EXP %.0f/%.0f)" % [hero_name, _player_level, _player_exp, _player_exp_max]
-	if _drawer_panel.visible and _drawer_label.text.begins_with(mode.to_upper()):
+	if _status_panel != null:
+		_status_panel.visible = false
+	if _drawer_panel.visible and _drawer_mode == mode:
 		_drawer_panel.visible = false
+		_drawer_mode = ""
 	else:
-		_drawer_label.text = content
+		_drawer_mode = mode
+		_drawer_label.text = "%s [%s]" % [mode.to_upper(), "I" if mode == "Inventory" else "C"]
+		_refresh_inventory_ui()
 		_drawer_panel.visible = true
+
+
+func _refresh_inventory_ui() -> void:
+	if _inv_grid == null:
+		return
+	for c in _inv_grid.get_children():
+		c.queue_free()
+	var store: CharacterProfileStore = get_node_or_null("/root/CharacterStore") as CharacterProfileStore
+	if store == null:
+		_inv_equip_lbl.text = "Equipment Store unavailable."
+		return
+	var p: Dictionary = store.get_active_profile()
+	var eq: Dictionary = p.get("equipped", {}) as Dictionary
+	var w_item: Dictionary = store.get_item_by_id(p, str(eq.get("weapon", "")))
+	var a_item: Dictionary = store.get_item_by_id(p, str(eq.get("armor", "")))
+	var acc_item: Dictionary = store.get_item_by_id(p, str(eq.get("accessory", "")))
+	_inv_equip_lbl.text = "Weapon: %s  |  Armor: %s\nAccessory: %s" % [
+		str(w_item.get("name", "None")),
+		str(a_item.get("name", "None")),
+		str(acc_item.get("name", "None")),
+	]
+	var inv: Array = p.get("inventory", []) as Array
+	for entry in inv:
+		if not (entry is Dictionary):
+			continue
+		var item: Dictionary = entry as Dictionary
+		var iid: String = str(item.get("id", ""))
+		var slot: String = str(item.get("slot", ""))
+		var is_eq: bool = str(eq.get(slot, "")) == iid
+		var rarity: String = str(item.get("rarity", "Common"))
+		var ibtn := Button.new()
+		ibtn.name = "InvItem_" + iid
+		ibtn.focus_mode = Control.FOCUS_NONE
+		ibtn.custom_minimum_size = Vector2(96.0, 44.0)
+		ibtn.text = "%s%s" % ["[E] " if is_eq else "", str(item.get("name", "Item")).left(12)]
+		ibtn.add_theme_font_size_override("font_size", 9)
+		ibtn.add_theme_color_override("font_color", store.get_rarity_color(rarity))
+		var bcol: Color = Color("#7cf29c") if iid == _selected_item_id else (GOLD_BORDER if is_eq else Color(0.45, 0.42, 0.34, 0.85))
+		ibtn.add_theme_stylebox_override("normal", _make_fantasy_panel_style(bcol, 6, 2 if (iid == _selected_item_id or is_eq) else 1))
+		ibtn.pressed.connect(func() -> void:
+			_selected_item_id = iid
+			_refresh_inventory_ui()
+		)
+		_inv_grid.add_child(ibtn)
+
+	if not _selected_item_id.is_empty():
+		var sel: Dictionary = store.get_item_by_id(p, _selected_item_id)
+		if not sel.is_empty():
+			var slot_s: String = str(sel.get("slot", ""))
+			var cur_eq: Dictionary = store.get_item_by_id(p, str(eq.get(slot_s, "")))
+			var is_cur: bool = str(eq.get(slot_s, "")) == _selected_item_id
+			var d_atk: int = int(sel.get("atk", 0)) - int(cur_eq.get("atk", 0))
+			var d_def: int = int(sel.get("def", 0)) - int(cur_eq.get("def", 0))
+			var d_hp: int = int(sel.get("hp", 0)) - int(cur_eq.get("hp", 0))
+			_inv_detail_lbl.text = "%s [%s · %s]\n%s\nStats: +%d ATK, +%d DEF, +%d HP, +%d%% CRIT  (vs Equipped: %+d ATK / %+d DEF / %+d HP)" % [
+				str(sel.get("name", "")),
+				str(sel.get("rarity", "Common")),
+				slot_s.capitalize(),
+				str(sel.get("desc", "")),
+				int(sel.get("atk", 0)),
+				int(sel.get("def", 0)),
+				int(sel.get("hp", 0)),
+				int(sel.get("crit", 0)),
+				d_atk, d_def, d_hp,
+			]
+			_inv_action_btn.text = "Unequip" if is_cur else "Equip Item"
+			_inv_action_btn.visible = true
+			return
+	_inv_detail_lbl.text = "Select an item above to view rarity, stats, comparison, and equip."
+	_inv_action_btn.visible = false
+
+
+func _on_equip_selected_pressed() -> void:
+	var store: CharacterProfileStore = get_node_or_null("/root/CharacterStore") as CharacterProfileStore
+	if store == null or _selected_item_id.is_empty():
+		return
+	var p: Dictionary = store.get_active_profile()
+	var sel: Dictionary = store.get_item_by_id(p, _selected_item_id)
+	if sel.is_empty():
+		return
+	var slot_s: String = str(sel.get("slot", ""))
+	var eq: Dictionary = p.get("equipped", {}) as Dictionary
+	if str(eq.get(slot_s, "")) == _selected_item_id:
+		store.unequip_slot(slot_s)
+		show_notification("Unequipped %s" % str(sel.get("name", "")), 1.6)
+	else:
+		store.equip_item(_selected_item_id)
+		show_notification("Equipped %s" % str(sel.get("name", "")), 1.6)
+	_refresh_inventory_ui()
+	_refresh_status_panel()
+
+
+func _toggle_status_panel() -> void:
+	if _status_panel == null:
+		return
+	if _drawer_panel != null:
+		_drawer_panel.visible = false
+	_status_panel.visible = not _status_panel.visible
+	if _status_panel.visible:
+		_refresh_status_panel()
+
+
+func _refresh_status_panel() -> void:
+	if _status_body_label == null:
+		return
+	var store: CharacterProfileStore = get_node_or_null("/root/CharacterStore") as CharacterProfileStore
+	var p: Dictionary = store.get_active_profile() if store != null else {}
+	var stats: Dictionary = store.get_total_stats(p) if store != null else {"hp": 100, "mp": 100, "atk": 16, "def": 8, "crit": 10, "bonus_hp": 0, "bonus_atk": 0, "bonus_def": 0, "bonus_crit": 0}
+	var cur_hp: float = _player_target_hp
+	_status_body_label.text = (
+		"Hero: %s\n"
+		+ "Archetype: %s  |  Level: %d\n"
+		+ "EXP: %.0f / %.0f\n\n"
+		+ "HP: %.0f / %d  (Gear +%d)\n"
+		+ "MP: %.0f / %d\n"
+		+ "Attack: %d  (Gear +%d)\n"
+		+ "Defense: %d  (Gear +%d)\n"
+		+ "Crit Chance: %d%%  (Gear +%d%%)"
+	) % [
+		str(p.get("name", _player.get_active_hero_name() if _player != null else "Kaelen")),
+		str(p.get("archetype", "Warden")),
+		int(p.get("level", _player_level)),
+		_player_exp,
+		_player_exp_max,
+		cur_hp,
+		int(stats.get("hp", 100)),
+		int(stats.get("bonus_hp", 0)),
+		_player_mp,
+		int(stats.get("mp", 100)),
+		int(stats.get("atk", 16)),
+		int(stats.get("bonus_atk", 0)),
+		int(stats.get("def", 8)),
+		int(stats.get("bonus_def", 0)),
+		int(stats.get("crit", 10)),
+		int(stats.get("bonus_crit", 0)),
+	]
 
 
 func show_notification(msg: String, duration: float = 2.2) -> void:
@@ -868,8 +1154,16 @@ func _refresh_debug_text() -> void:
 
 
 func _refresh_hero_name(hero_name: String) -> void:
-	if _player_name_label != null:
-		_player_name_label.text = hero_name if not hero_name.is_empty() else "ELYNDRA"
+	if _player_name_label == null:
+		return
+	var store: CharacterProfileStore = get_node_or_null("/root/CharacterStore") as CharacterProfileStore
+	if store != null:
+		var p: Dictionary = store.get_active_profile()
+		var custom_name: String = str(p.get("name", ""))
+		if not custom_name.is_empty():
+			_player_name_label.text = custom_name
+			return
+	_player_name_label.text = hero_name if not hero_name.is_empty() else "ELYNDRA"
 
 
 func _on_player_health_changed(current: float, maximum: float) -> void:

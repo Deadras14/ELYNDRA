@@ -103,13 +103,27 @@ func _run() -> void:
 	_check(is_equal_approx(spr_btn.modulate.r, 1.0), "ActionSprintBtn restores color when toggled OFF")
 	_check(spr_ring != null and not spr_ring.visible, "ActionSprintBtn hides active ring when OFF")
 
-	# SwapHeroButton
-	var swap_btn: Button = mobile.find_child("SwapHeroButton", true, false) as Button
-	_check(swap_btn != null, "SwapHeroButton found")
-	var hero_before: String = player.get_active_hero_name()
-	swap_btn.pressed.emit()
-	await _step(2)
-	_check(player.get_active_hero_name() != hero_before, "SwapHeroButton swapped hero (%s -> %s)" % [hero_before, player.get_active_hero_name()])
+	# Confirm SwapHeroButton is completely removed from gameplay HUD
+	var swap_btn: Node = mobile.find_child("SwapHeroButton", true, false)
+	_check(swap_btn == null, "SwapHeroButton completely removed from gameplay HUD")
+
+	# Status & Menu buttons in CombatHUD
+	var status_btn: Button = hud.find_child("StatusButton", true, false) as Button
+	var status_panel: Control = hud.find_child("CharacterStatusPanel", true, false) as Control
+	var menu_btn: Button = hud.find_child("SettingsMenuButton", true, false) as Button
+	var menu_panel: Control = hud.find_child("InGameMenuPanel", true, false) as Control
+	_check(status_btn != null and status_panel != null, "StatusButton and CharacterStatusPanel found")
+	_check(menu_btn != null and menu_panel != null, "SettingsMenuButton and InGameMenuPanel found")
+	if status_btn != null and status_panel != null:
+		status_btn.pressed.emit()
+		_check(status_panel.visible, "StatusButton opens CharacterStatusPanel")
+		status_btn.pressed.emit()
+		_check(not status_panel.visible, "StatusButton closes CharacterStatusPanel")
+	if menu_btn != null and menu_panel != null:
+		menu_btn.pressed.emit()
+		_check(menu_panel.visible, "SettingsMenuButton opens InGameMenuPanel")
+		menu_btn.pressed.emit()
+		_check(not menu_panel.visible, "SettingsMenuButton closes InGameMenuPanel")
 
 	# Skill Buttons: Ember, Frost, Aegis
 	for entry in [

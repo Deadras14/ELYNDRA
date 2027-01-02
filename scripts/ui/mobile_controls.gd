@@ -287,14 +287,6 @@ func _build_ui() -> void:
 			_player.trigger_interact()
 	)
 
-	# Compact top-right Swap button aligned with CombatHUD utility pill
-	var hero_btn: Button = _make_pill_button("Swap", Vector2(-86.0, 16.0), Vector2(70.0, 32.0), true)
-	hero_btn.name = "SwapHeroButton"
-	hero_btn.pressed.connect(func() -> void:
-		if _player != null:
-			_player.toggle_character()
-	)
-
 
 func _make_medallion_button(node_name: String, tex_path: String, btn_offset: Vector2, diameter: float, active_tint: Color) -> TextureButton:
 	var btn := TextureButton.new()

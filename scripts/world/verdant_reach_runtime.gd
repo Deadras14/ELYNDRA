@@ -829,6 +829,13 @@ func _on_gate_opened() -> void:
 func _on_relic_collected(relic_id: StringName, relic_name: String) -> void:
 	if not collected_relics.has(relic_id):
 		collected_relics.append(relic_id)
+	var store: CharacterProfileStore = get_node_or_null("/root/CharacterStore") as CharacterProfileStore
+	if store != null:
+		store.add_relic_to_active_inventory(
+			String(relic_id),
+			relic_name,
+			"An ancient gilded relic recovered from the Mossy Hollow of the Verdant Reach."
+		)
 	if _combat_hud != null:
 		_combat_hud.show_notification("RELIC DISCOVERED: %s" % relic_name.to_upper(), 3.0)
 	if _combat_feedback != null and _relic_pickup != null:

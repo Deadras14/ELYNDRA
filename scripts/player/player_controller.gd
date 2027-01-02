@@ -125,7 +125,16 @@ func _ready() -> void:
 	add_child(_abilities)
 	_abilities.setup(self, _visual_root)
 
+	var store: CharacterProfileStore = get_node_or_null("/root/CharacterStore") as CharacterProfileStore
+	if store != null:
+		var prof: Dictionary = store.get_active_profile()
+		if not prof.is_empty():
+			_showing_male = bool(prof.get("is_male", start_with_male))
+		if not store.equipment_changed.is_connected(_on_store_equipment_changed):
+			store.equipment_changed.connect(_on_store_equipment_changed)
+
 	set_character(_showing_male)
+	_apply_store_stats()
 
 
 func _on_combat_attack_started(attack_id: String, _combo_step: int) -> void:
@@ -226,7 +235,12 @@ func set_character(is_male: bool) -> void:
 	_hero_model.name = hero_name
 	_hero_model.position = Vector3.ZERO
 	_visual_root.add_child(_hero_model)
-	ToonShaderApplier.apply_to_node(_hero_model)
+	var accent_tint: Color = Color.WHITE
+	var store: CharacterProfileStore = get_node_or_null("/root/CharacterStore") as CharacterProfileStore
+	if store != null:
+		var prof: Dictionary = store.get_active_profile()
+		accent_tint = store.get_outfit_tint_color(str(prof.get("outfit_tint", "Classic")))
+	ToonShaderApplier.apply_to_node(_hero_model, accent_tint)
 	_ground_hero_model(_hero_model)
 
 	if _anim_controller != null:
@@ -264,6 +278,23 @@ func _compute_min_mesh_y(node: Node, parent_xform: Transform3D) -> float:
 
 func toggle_character() -> void:
 	set_character(not _showing_male)
+
+
+func _on_store_equipment_changed(_profile: Dictionary) -> void:
+	_apply_store_stats()
+
+
+func _apply_store_stats() -> void:
+	var store: CharacterProfileStore = get_node_or_null("/root/CharacterStore") as CharacterProfileStore
+	if store == null or _combat == null or _combat.health == null:
+		return
+	var stats: Dictionary = store.get_total_stats()
+	var new_max: float = float(stats.get("hp", 100))
+	if not is_equal_approx(_combat.health.max_health, new_max):
+		var ratio: float = clampf(_combat.health.current_health / maxf(_combat.health.max_health, 1.0), 0.0, 1.0)
+		_combat.health.max_health = new_max
+		_combat.health.current_health = clampf(new_max * ratio, 1.0, new_max)
+		_combat.health.health_changed.emit(_combat.health.current_health, _combat.health.max_health)
 
 
 func get_active_hero_name() -> String:
@@ -439,8 +470,6 @@ func _unhandled_input(event: InputEvent) -> void:
 				_combat.set_block_held(true)
 			elif event.keycode == KEY_E:
 				_perform_interact()
-			elif event.keycode == KEY_TAB:
-				toggle_character()
 		elif not event.pressed:
 			if event.keycode == KEY_Q and _combat != null:
 				_combat.set_block_held(false)

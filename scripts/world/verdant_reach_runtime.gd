@@ -34,7 +34,7 @@ const WATER_LEVEL: float = -0.30
 const BROOK_HALF_WIDTH: float = 3.2
 
 # Authoritative scene-local session state (no disk save format invented in Phase 6)
-var respawn_position: Vector3 = Vector3(0.0, 0.0, 22.0)
+var respawn_position: Vector3 = Vector3(0.0, 0.0, 4.5)
 var collected_relics: Array[StringName] = []
 var shrine_activated: bool = false
 var gate_opened: bool = false
@@ -1480,8 +1480,8 @@ func _build_interactables() -> void:
 	_ancient_gate.gate_opened.connect(_on_gate_opened)
 	add_child(_ancient_gate)
 
-	# E. Arrival Clearing Waystone (Scene-Local Checkpoint)
-	var cp_pos := Vector2(-3.5, 20.5)
+	# E. Arrival Clearing Waystone (Scene-Local Checkpoint — unobstructed arrival plaza)
+	var cp_pos := Vector2(-3.6, 4.5)
 	var cp_vis: Node3D = _place_prop(FOREST_DIR + "rune_stone.glb", "ArrivalWaystoneModel", cp_pos, 22.0, 0.92, "convex")
 	_weather_stone_materials(cp_vis)
 	var cp_light := OmniLight3D.new()
@@ -1493,7 +1493,7 @@ func _build_interactables() -> void:
 	if cp_vis != null:
 		cp_vis.add_child(cp_light)
 
-	respawn_position = Vector3(0.0, _sample_height(0.0, 22.0) + 0.1, 22.0)
+	respawn_position = Vector3(0.0, _sample_height(0.0, 4.5) + 0.12, 4.5)
 	_waystone_positions["arrival_waystone"] = respawn_position
 	_checkpoint = CheckpointInteractable.new()
 	_checkpoint.name = "ArrivalWaystone"
@@ -1682,6 +1682,7 @@ func _spawn_player_and_hud() -> void:
 	_player.name = "Player"
 	_player.position = respawn_position
 	add_child(_player)
+	_player.initialize_world_camera(0.0)
 
 	if _scout != null:
 		_scout.set_target(_player)
@@ -2303,6 +2304,7 @@ func _respawn_player_at_checkpoint() -> void:
 		return
 	_player.global_position = respawn_position
 	_player.velocity = Vector3.ZERO
+	_player.initialize_world_camera(0.0)
 	var combat: PlayerCombatController = _player.get_combat_controller()
 	if combat != null and combat.health != null:
 		combat.health.reset_full()

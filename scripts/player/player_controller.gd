@@ -9,9 +9,9 @@ signal interacted(target: Node, message: String)
 const HERO_MALE_PATH := "res://assets/characters/male/HERO_MALE_ANIMATED.glb"
 const HERO_FEMALE_PATH := "res://assets/characters/female/HERO_FEMALE_ANIMATED.glb"
 const ToonShaderApplier = preload("res://scripts/apply_toon_shader.gd")
-const DEFAULT_SPRING_LENGTH: float = 4.9
+const DEFAULT_SPRING_LENGTH: float = 4.5
 const DEFAULT_CAMERA_FOV: float = 56.0
-const DEFAULT_PIVOT_Y: float = 1.52
+const DEFAULT_PIVOT_Y: float = 1.62
 
 # === CHARACTER & LOCOMOTION TUNING ===
 @export var start_with_male: bool = true
@@ -49,6 +49,7 @@ const DEFAULT_PIVOT_Y: float = 1.52
 
 # === INTERNAL STATE ===
 var _visual_root: Node3D
+var _cam_ctrl: PlayerCameraController
 var _camera_pivot: Node3D
 var _spring_arm: SpringArm3D
 var _camera: Camera3D
@@ -116,12 +117,12 @@ func _ready() -> void:
 	_showing_male = start_with_male
 
 	_setup_collision()
-	_setup_camera_rig()
-	_setup_interaction_detector()
-
 	_visual_root = Node3D.new()
 	_visual_root.name = "VisualRoot"
 	add_child(_visual_root)
+
+	_setup_camera_rig()
+	_setup_interaction_detector()
 
 	_anim_events = PlayerAnimationEvents.new()
 	_anim_events.name = "AnimationEvents"
@@ -237,54 +238,52 @@ func _setup_collision() -> void:
 
 
 func _setup_camera_rig() -> void:
-	_camera_pivot = Node3D.new()
-	_camera_pivot.name = "CameraPivot"
-	_camera_pivot.position = Vector3(0.0, DEFAULT_PIVOT_Y, 0.0)
-	add_child(_camera_pivot)
+	_cam_ctrl = PlayerCameraController.new()
+	_cam_ctrl.name = "PlayerCameraController"
+	add_child(_cam_ctrl)
+	_cam_ctrl.setup(self, _visual_root)
+	_camera_pivot = _cam_ctrl.get_pivot()
+	_spring_arm = _cam_ctrl.get_spring_arm()
+	_camera = _cam_ctrl.get_camera()
+	_yaw = _cam_ctrl.yaw
+	_pitch = _cam_ctrl.pitch
+	_smooth_yaw = _cam_ctrl.smooth_yaw
+	_smooth_pitch = _cam_ctrl.smooth_pitch
 
-	_spring_arm = SpringArm3D.new()
-	_spring_arm.name = "SpringArm3D"
-	_spring_arm.spring_length = DEFAULT_SPRING_LENGTH
-	_spring_arm.margin = 0.30
-	_spring_arm.collision_mask = 1
-	_spring_arm.add_excluded_object(get_rid())
-	_camera_pivot.add_child(_spring_arm)
 
-	_camera = Camera3D.new()
-	_camera.name = "PlayerCamera"
-	_camera.fov = DEFAULT_CAMERA_FOV
-	_camera.current = true
-	_spring_arm.add_child(_camera)
+func initialize_world_camera(initial_yaw: float = 0.0, initial_pitch: float = PlayerCameraController.DEFAULT_PITCH) -> void:
+	if _cam_ctrl != null:
+		_cam_ctrl.set_visual_root(_visual_root)
+		_cam_ctrl.reset_world_camera(initial_yaw, initial_pitch)
+		_yaw = _cam_ctrl.yaw
+		_pitch = _cam_ctrl.pitch
+		_smooth_yaw = _cam_ctrl.smooth_yaw
+		_smooth_pitch = _cam_ctrl.smooth_pitch
 
-	_smooth_yaw = _yaw
-	_smooth_pitch = _pitch
-	_apply_camera_rotation()
+
+func get_camera_controller() -> PlayerCameraController:
+	return _cam_ctrl
+
+
+func get_camera_diagnostics() -> Dictionary:
+	return _cam_ctrl.get_diagnostics() if _cam_ctrl != null else {}
 
 
 func exclude_camera_collider(body_rid: RID) -> void:
-	if _spring_arm != null and body_rid.is_valid():
+	if _cam_ctrl != null:
+		_cam_ctrl.exclude_collider(body_rid)
+	elif _spring_arm != null and body_rid.is_valid():
 		_spring_arm.add_excluded_object(body_rid)
 
 
 func request_camera_effect(fov_delta: float, length_delta: float, duration: float) -> void:
-	## Single-source temporary camera effect controller.
-	## Cancels any prior effect immediately (no accumulation / no tween fighting)
-	## and automatically restores default FOV and spring length when duration ends.
-	_cam_effect_fov_delta = clampf(fov_delta, -4.0, 8.0)
-	_cam_effect_len_delta = clampf(length_delta, -0.5, 1.8)
-	_cam_effect_duration = maxf(duration, 0.05)
-	_cam_effect_timer = _cam_effect_duration
+	if _cam_ctrl != null:
+		_cam_ctrl.request_effect(fov_delta, length_delta, duration)
 
 
 func reset_camera_effects() -> void:
-	_cam_effect_fov_delta = 0.0
-	_cam_effect_len_delta = 0.0
-	_cam_effect_timer = 0.0
-	_cam_effect_duration = 0.0
-	if _camera != null:
-		_camera.fov = DEFAULT_CAMERA_FOV
-	if _spring_arm != null:
-		_spring_arm.spring_length = DEFAULT_SPRING_LENGTH
+	if _cam_ctrl != null:
+		_cam_ctrl.reset_effects()
 
 
 func _setup_interaction_detector() -> void:
@@ -532,9 +531,14 @@ func set_touch_move(move_vec: Vector2) -> void:
 
 
 func add_touch_look(delta: Vector2) -> void:
-	_yaw -= delta.x * 0.004
-	_pitch = clampf(_pitch - delta.y * 0.004, -1.1, 0.45)
-	_apply_camera_rotation()
+	if _cam_ctrl != null:
+		_cam_ctrl.add_look_input(-delta.x * 0.004, -delta.y * 0.004)
+		_yaw = _cam_ctrl.yaw
+		_pitch = _cam_ctrl.pitch
+	else:
+		_yaw -= delta.x * 0.004
+		_pitch = clampf(_pitch - delta.y * 0.004, -0.95, 0.65)
+		_apply_camera_rotation()
 
 
 func set_touch_sprint(active: bool) -> void:
@@ -712,9 +716,14 @@ func _exit_tree() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
-		_yaw -= event.relative.x * 0.004
-		_pitch = clampf(_pitch - event.relative.y * 0.004, -1.1, 0.45)
-		_apply_camera_rotation()
+		if _cam_ctrl != null:
+			_cam_ctrl.add_look_input(-event.relative.x * 0.004, -event.relative.y * 0.004)
+			_yaw = _cam_ctrl.yaw
+			_pitch = _cam_ctrl.pitch
+		else:
+			_yaw -= event.relative.x * 0.004
+			_pitch = clampf(_pitch - event.relative.y * 0.004, -0.95, 0.65)
+			_apply_camera_rotation()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if _combat != null and (_traversal == null or not _traversal.is_active()):
 			if Input.is_key_pressed(KEY_SHIFT):
@@ -797,13 +806,20 @@ func _physics_process(delta: float) -> void:
 			if to_t.length() > 0.25:
 				var desired_cam_yaw: float = atan2(-to_t.x, -to_t.z)
 				_yaw = lerp_angle(_yaw, desired_cam_yaw, clampf(delta * 7.5, 0.0, 1.0))
+				if _cam_ctrl != null:
+					_cam_ctrl.yaw = _yaw
 				if _visual_root != null and (_combat == null or not _combat.is_movement_restricted()):
 					_visual_root.rotation.y = lerp_angle(_visual_root.rotation.y, atan2(to_t.x, to_t.z), clampf(delta * 10.0, 0.0, 1.0))
-	var cam_t: float = clampf(16.0 * delta, 0.0, 1.0)
-	_smooth_yaw = lerp_angle(_smooth_yaw, _yaw, cam_t)
-	_smooth_pitch = lerpf(_smooth_pitch, _pitch, cam_t)
-	_apply_camera_rotation()
-	_update_traversal_camera_framing(delta)
+	if _cam_ctrl != null:
+		_cam_ctrl.update_camera(delta, _is_crouching, _traversal)
+		_smooth_yaw = _cam_ctrl.smooth_yaw
+		_smooth_pitch = _cam_ctrl.smooth_pitch
+	else:
+		var cam_t: float = clampf(16.0 * delta, 0.0, 1.0)
+		_smooth_yaw = lerp_angle(_smooth_yaw, _yaw, cam_t)
+		_smooth_pitch = lerpf(_smooth_pitch, _pitch, cam_t)
+		_apply_camera_rotation()
+		_update_traversal_camera_framing(delta)
 	var on_floor: bool = is_on_floor()
 	var input_vec: Vector2 = _get_combined_move_input()
 	var is_sprinting: bool = Input.is_key_pressed(KEY_SHIFT) or _touch_sprint

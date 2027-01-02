@@ -3,7 +3,7 @@
 | Category | Feature | Status | Verified Scene / Test |
 |---|---|---|---|
 | Core | Main Menu, 3D CharSelect, 3D Loading Screen (100% finish) | Working | `main_menu.tscn`, `loading_screen.tscn` |
-| Movement | Walk / Run / Sprint / Jump / Roll-Land / Dodge | Working | `verdant_reach.tscn` |
+| Movement | Walk / Run / Sprint / Jump / Roll-Land / Dodge + `PlayerCameraController` (`4.5m` third-person follow, `SphereShape3D` collision, close-up visibility fade, world-entry reset) | Working | `test_third_person_camera.gd` (29/29), `verdant_reach.tscn` |
 | Movement | Crouch, Stealth, Stamina & 4-Way Directional Dodge | Working | `test_phase1_advanced_movement.gd` |
 | Traversal | Climbing (Stamina), Ledge Hang + Shimmy, Mantle & 3D Glider | Working | `test_phase7_traversal.gd` (33/33), `test_phase2_advanced_traversal.gd` (33/33) |
 | Traversal | Gameplay Water Swimming, Diving & Underwater FX (`WaterVolume3D`) | Working | `test_phase2_advanced_traversal.gd` (33/33), Crystal Pool in `verdant_reach.tscn` |

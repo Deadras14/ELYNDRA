@@ -15,17 +15,43 @@ var _status_label: Label
 var _message_label: Label
 var _interact_btn: Button
 var _sprint_btn: Button
+var _action_buttons: Array[Button] = []
 var _message_timer := 0.0
 var _sprint_toggled := false
 
 
 func bind_player(player: PlayerController) -> void:
+	if _player != null and is_instance_valid(_player):
+		if _player.state_changed.is_connected(_on_status_updated):
+			_player.state_changed.disconnect(_on_status_updated)
+		if _player.hero_changed.is_connected(_on_status_updated):
+			_player.hero_changed.disconnect(_on_status_updated)
+		if _player.interaction_target_changed.is_connected(_on_interaction_target_changed):
+			_player.interaction_target_changed.disconnect(_on_interaction_target_changed)
+		if _player.interacted.is_connected(_on_interacted):
+			_player.interacted.disconnect(_on_interacted)
 	_player = player
-	_player.state_changed.connect(_on_status_updated)
-	_player.hero_changed.connect(_on_status_updated)
-	_player.interaction_target_changed.connect(_on_interaction_target_changed)
-	_player.interacted.connect(_on_interacted)
+	if _player != null:
+		if not _player.state_changed.is_connected(_on_status_updated):
+			_player.state_changed.connect(_on_status_updated)
+		if not _player.hero_changed.is_connected(_on_status_updated):
+			_player.hero_changed.connect(_on_status_updated)
+		if not _player.interaction_target_changed.is_connected(_on_interaction_target_changed):
+			_player.interaction_target_changed.connect(_on_interaction_target_changed)
+		if not _player.interacted.is_connected(_on_interacted):
+			_player.interacted.connect(_on_interacted)
 	_refresh_status()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_joystick_touch_id = -1
+		_look_touch_id = -1
+		if _joystick_knob != null and _joystick_bg != null and _player != null:
+			_reset_joystick()
+		if _sprint_btn != null and _sprint_btn.button_pressed:
+			_sprint_btn.button_pressed = false
+		_sprint_toggled = false
 
 
 func _ready() -> void:
@@ -55,12 +81,44 @@ func _build_ui() -> void:
 	hud_panel.add_theme_stylebox_override("panel", hud_style)
 	add_child(hud_panel)
 
+	var hud_row := HBoxContainer.new()
+	hud_row.add_theme_constant_override("separation", 10)
+	hud_panel.add_child(hud_row)
+
+	var logo_tex: Texture2D = load("res://assets/ui/elyndra_logo.png") as Texture2D
+	if logo_tex != null:
+		var logo_rect := TextureRect.new()
+		logo_rect.texture = logo_tex
+		logo_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		logo_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		logo_rect.custom_minimum_size = Vector2(44.0, 44.0)
+		hud_row.add_child(logo_rect)
+
 	_status_label = Label.new()
 	_status_label.text = "ELYNDRA"
 	_status_label.add_theme_constant_override("outline_size", 3)
 	_status_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	_status_label.add_theme_color_override("font_color", Color.WHITE)
-	hud_panel.add_child(_status_label)
+	hud_row.add_child(_status_label)
+
+	# Subtle bottom-center developer attribution
+	var credit_label := Label.new()
+	credit_label.name = "DeveloperCredit"
+	credit_label.text = "ELYNDRA · Developed by Ralph Emerson Almarez"
+	credit_label.anchor_left = 0.5
+	credit_label.anchor_right = 0.5
+	credit_label.anchor_top = 1.0
+	credit_label.anchor_bottom = 1.0
+	credit_label.offset_left = -220.0
+	credit_label.offset_right = 220.0
+	credit_label.offset_top = -24.0
+	credit_label.offset_bottom = -6.0
+	credit_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	credit_label.add_theme_font_size_override("font_size", 11)
+	credit_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 0.72))
+	credit_label.add_theme_constant_override("outline_size", 2)
+	credit_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.8))
+	add_child(credit_label)
 
 	# Context feedback banner (top-center)
 	_message_label = Label.new()
@@ -125,14 +183,19 @@ func _build_ui() -> void:
 	_interact_btn.offset_bottom = -124.0
 	_interact_btn.custom_minimum_size = Vector2(180.0, 48.0)
 	_interact_btn.visible = false
+	_interact_btn.focus_mode = Control.FOCUS_NONE
 	_interact_btn.pressed.connect(func():
 		if _player != null:
 			_player.trigger_interact()
 	)
 	add_child(_interact_btn)
+	_action_buttons.append(_interact_btn)
 
-	var dodge_btn := _make_action_button("Dodge", Vector2(-336.0, -108.0), Vector2(96.0, 72.0))
-	dodge_btn.pressed.connect(func():
+	# Trigger on button_down (fresh press) so hold never repeats and release never
+	# adds a second dodge; the same trigger_dodge() entry point as desktop Ctrl/C.
+	var dodge_btn: Button = _make_action_button("Dodge", Vector2(-336.0, -108.0), Vector2(96.0, 72.0))
+	dodge_btn.focus_mode = Control.FOCUS_NONE
+	dodge_btn.button_down.connect(func() -> void:
 		if _player != null:
 			_player.trigger_dodge()
 	)
@@ -144,19 +207,27 @@ func _build_ui() -> void:
 	)
 
 
-func _make_action_button(label_text: String, offset: Vector2, btn_size: Vector2, top_right := false) -> Button:
+func _make_action_button(label_text: String, btn_offset: Vector2, btn_size: Vector2, top_right := false) -> Button:
 	var btn := Button.new()
 	btn.text = label_text
 	btn.anchor_left = 1.0
 	btn.anchor_right = 1.0
 	btn.anchor_top = 0.0 if top_right else 1.0
 	btn.anchor_bottom = 0.0 if top_right else 1.0
-	btn.offset_left = offset.x
-	btn.offset_top = offset.y
-	btn.offset_right = offset.x + btn_size.x
-	btn.offset_bottom = offset.y + btn_size.y
+	btn.offset_left = btn_offset.x
+	btn.offset_top = btn_offset.y
+	btn.offset_right = btn_offset.x + btn_size.x
+	btn.offset_bottom = btn_offset.y + btn_size.y
 	add_child(btn)
+	_action_buttons.append(btn)
 	return btn
+
+
+func _is_touch_on_action_button(touch_pos: Vector2) -> bool:
+	for btn in _action_buttons:
+		if btn != null and btn.visible and btn.get_global_rect().has_point(touch_pos):
+			return true
+	return false
 
 
 func _input(event: InputEvent) -> void:
@@ -166,12 +237,12 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		var e := event as InputEventScreenTouch
 		var stick_rect := _joystick_bg.get_global_rect()
-		if e.pressed:
+		if e.pressed and not e.canceled:
 			if stick_rect.has_point(e.position) and _joystick_touch_id == -1:
 				_joystick_touch_id = e.index
 				_joystick_center = stick_rect.get_center()
 				_update_joystick(e.position)
-			elif _look_touch_id == -1 and e.position.x > get_viewport().get_visible_rect().size.x * 0.4:
+			elif _look_touch_id == -1 and not _is_touch_on_action_button(e.position) and e.position.x > get_viewport().get_visible_rect().size.x * 0.4:
 				_look_touch_id = e.index
 				_last_look_pos = e.position
 		else:
@@ -191,10 +262,10 @@ func _input(event: InputEvent) -> void:
 
 
 func _update_joystick(touch_pos: Vector2) -> void:
-	var offset := (touch_pos - _joystick_center).limit_length(_joystick_radius)
-	var half_knob := _joystick_knob.size * 0.5
-	_joystick_knob.position = (_joystick_bg.size * 0.5) + offset - half_knob
-	var norm := offset / _joystick_radius
+	var stick_offset: Vector2 = (touch_pos - _joystick_center).limit_length(_joystick_radius)
+	var half_knob: Vector2 = _joystick_knob.size * 0.5
+	_joystick_knob.position = (_joystick_bg.size * 0.5) + stick_offset - half_knob
+	var norm: Vector2 = stick_offset / _joystick_radius
 	if norm.length() < 0.12:
 		norm = Vector2.ZERO
 	_player.set_touch_move(norm)

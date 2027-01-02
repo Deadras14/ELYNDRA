@@ -10,19 +10,38 @@ const HERO_MALE_PATH := "res://assets/characters/male/HERO_MALE_ANIMATED.glb"
 const HERO_FEMALE_PATH := "res://assets/characters/female/HERO_FEMALE_ANIMATED.glb"
 const ToonShaderApplier = preload("res://scripts/apply_toon_shader.gd")
 
-@export var walk_speed := 2.4
-@export var run_speed := 5.2
-@export var sprint_speed := 8.2
-@export var acceleration := 14.0
-@export var air_acceleration := 6.0
-@export var turn_speed := 12.0
-@export var jump_velocity := 6.4
-@export var gravity_scale := 1.0
-@export var mouse_sensitivity := 0.004
-@export var touch_look_sensitivity := 0.006
-@export var start_with_male := true
+# === CHARACTER & LOCOMOTION TUNING ===
+@export var start_with_male: bool = true
+@export var foot_ground_offset: float = 0.0
+@export var walk_speed: float = 2.6
+@export var run_speed: float = 5.4
+@export var sprint_speed: float = 8.2
+@export var ground_acceleration: float = 28.0
+@export var ground_deceleration: float = 32.0
+@export var turn_speed: float = 12.0
 
-var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
+# === JUMP FEEL TUNING (Zelda BotW-style crisp arc) ===
+@export var jump_velocity: float = 8.2
+@export var rise_gravity: float = 22.0
+@export var apex_gravity_mult: float = 0.75
+@export var fall_gravity_mult: float = 1.55
+@export var release_gravity_mult: float = 2.6
+@export var air_acceleration: float = 10.0
+@export var coyote_time: float = 0.12
+@export var jump_buffer_time: float = 0.14
+@export var roll_land_fall_speed: float = -11.0
+@export var roll_land_air_time: float = 0.45
+@export var roll_land_speed: float = 8.5
+@export var roll_land_duration: float = 0.32
+
+# === DODGE FEEL TUNING ===
+@export var dodge_duration: float = 0.34
+@export var dodge_recovery: float = 0.08
+@export var dodge_peak_speed: float = 15.0
+@export var dodge_cooldown: float = 0.35
+@export var dodge_anim_speed: float = 1.5
+
+# === INTERNAL STATE ===
 var _visual_root: Node3D
 var _camera_pivot: Node3D
 var _spring_arm: SpringArm3D
@@ -32,29 +51,40 @@ var _interact_area: Area3D
 var _hero_model: Node3D
 var _anim_controller: PlayerAnimationController
 var _anim_events: PlayerAnimationEvents
+var _combat: PlayerCombatController
 
-var _showing_male := true
-var _current_state := "idle"
-var _yaw := 0.0
-var _pitch := -0.28
-var _coyote_timer := 0.0
-var _jump_buffer_timer := 0.0
-var _land_timer := 0.0
-var _was_on_floor := true
+var _showing_male: bool = true
+var _current_state: String = "idle"
+var _yaw: float = 0.0
+var _pitch: float = -0.28
+var _coyote_timer: float = 0.0
+var _jump_buffer_timer: float = 0.0
+var _jump_held: bool = false
+var _land_timer: float = 0.0
+var _air_time: float = 0.0
+var _peak_fall_speed: float = 0.0
+var _roll_land_timer: float = 0.0
+var _roll_land_dir: Vector3 = Vector3.ZERO
+var _was_on_floor: bool = true
+var _spawn_settle_frames: int = 4
 
-# Mobile / touch input state
-var _touch_move := Vector2.ZERO
-var _touch_sprint := false
-var _touch_jump_queued := false
-var _touch_interact_queued := false
-var _dodge_cooldown := 0.0
-var _dodge_dir_world := Vector3.ZERO
+var _is_dodging_active: bool = false
+var _dodge_t: float = 0.0
+var _dodge_active_duration: float = 0.63
+var _dodge_cooldown_timer: float = 0.0
+var _dodge_dir_world: Vector3 = Vector3.ZERO
 var _current_interactable: Node = null
+
+# === MOBILE / TOUCH INPUT STATE ===
+var _touch_move: Vector2 = Vector2.ZERO
+var _touch_sprint: bool = false
 
 
 func _ready() -> void:
 	collision_layer = 1
 	collision_mask = 1
+	floor_snap_length = 0.25
+	floor_max_angle = deg_to_rad(50.0)
 	_showing_male = start_with_male
 
 	_setup_collision()
@@ -76,6 +106,11 @@ func _ready() -> void:
 	_anim_controller.sprint_speed_point = sprint_speed
 	add_child(_anim_controller)
 
+	_combat = PlayerCombatController.new()
+	_combat.name = "PlayerCombatController"
+	add_child(_combat)
+	_combat.setup(self, _visual_root)
+
 	set_character(_showing_male)
 
 
@@ -86,7 +121,7 @@ func _setup_collision() -> void:
 	capsule.radius = 0.35
 	capsule.height = 1.75
 	col.shape = capsule
-	col.position = Vector3(0.0, 0.875, 0.0)
+	col.position = Vector3(0.0, capsule.height * 0.5, 0.0)
 	add_child(col)
 
 
@@ -122,7 +157,7 @@ func _setup_interaction_detector() -> void:
 	_interact_area.monitorable = false
 	var shape := CollisionShape3D.new()
 	var sphere := SphereShape3D.new()
-	sphere.radius = 2.6
+	sphere.radius = 1.5
 	shape.shape = sphere
 	shape.position = Vector3(0.0, 1.0, 0.0)
 	_interact_area.add_child(shape)
@@ -132,6 +167,7 @@ func _setup_interaction_detector() -> void:
 
 
 func set_character(is_male: bool) -> void:
+	_cancel_dodge(true)
 	_showing_male = is_male
 	if _anim_controller != null:
 		_anim_controller.teardown()
@@ -140,8 +176,8 @@ func set_character(is_male: bool) -> void:
 		_hero_model.queue_free()
 		_hero_model = null
 
-	var path := HERO_MALE_PATH if is_male else HERO_FEMALE_PATH
-	var hero_name := "HERO_MALE" if is_male else "HERO_FEMALE"
+	var path: String = HERO_MALE_PATH if is_male else HERO_FEMALE_PATH
+	var hero_name: String = "HERO_MALE" if is_male else "HERO_FEMALE"
 	var scene := load(path) as PackedScene
 	if scene == null:
 		push_error("PlayerController: failed to load %s" % path)
@@ -161,21 +197,29 @@ func set_character(is_male: bool) -> void:
 
 
 func _ground_hero_model(model: Node3D) -> void:
-	# Ensure the hero's feet stand cleanly on y = 0 inside CharacterBody3D
-	var min_y := _compute_min_mesh_y(model)
-	if is_finite(min_y) and absf(min_y) > 0.001:
-		model.position.y -= min_y
+	var min_y: float = _compute_min_mesh_y(model, Transform3D.IDENTITY)
+	if is_finite(min_y):
+		model.position.y = -min_y + foot_ground_offset
+	else:
+		model.position.y = foot_ground_offset
 
 
-func _compute_min_mesh_y(node: Node) -> float:
-	var best := INF
+func _compute_min_mesh_y(node: Node, parent_xform: Transform3D) -> float:
+	var current_xform: Transform3D = parent_xform
+	if node is Node3D:
+		current_xform = parent_xform * (node as Node3D).transform
+	var best: float = 1e+64
 	if node is MeshInstance3D:
-		var mi := node as MeshInstance3D
+		var mi: MeshInstance3D = node as MeshInstance3D
 		if mi.mesh != null:
-			var aabb := mi.mesh.get_aabb()
-			best = minf(best, aabb.position.y)
+			var aabb: AABB = mi.mesh.get_aabb()
+			for ix in [0.0, 1.0]:
+				for iy in [0.0, 1.0]:
+					for iz in [0.0, 1.0]:
+						var corner: Vector3 = aabb.position + Vector3(aabb.size.x * ix, aabb.size.y * iy, aabb.size.z * iz)
+						best = minf(best, (current_xform * corner).y)
 	for child in node.get_children():
-		best = minf(best, _compute_min_mesh_y(child))
+		best = minf(best, _compute_min_mesh_y(child, current_xform))
 	return best
 
 
@@ -199,13 +243,17 @@ func get_animation_controller() -> PlayerAnimationController:
 	return _anim_controller
 
 
+func get_combat_controller() -> PlayerCombatController:
+	return _combat
+
+
 func set_touch_move(move_vec: Vector2) -> void:
 	_touch_move = move_vec.limit_length(1.0)
 
 
 func add_touch_look(delta: Vector2) -> void:
-	_yaw -= delta.x * touch_look_sensitivity
-	_pitch = clamp(_pitch - delta.y * touch_look_sensitivity, -1.1, 0.45)
+	_yaw -= delta.x * 0.004
+	_pitch = clampf(_pitch - delta.y * 0.004, -1.1, 0.45)
 	_apply_camera_rotation()
 
 
@@ -214,45 +262,132 @@ func set_touch_sprint(active: bool) -> void:
 
 
 func trigger_jump() -> void:
-	_touch_jump_queued = true
+	_jump_buffer_timer = jump_buffer_time
+	_jump_held = true
+
+
+func release_jump() -> void:
+	_jump_held = false
 
 
 func trigger_interact() -> void:
-	_touch_interact_queued = true
+	_perform_interact()
 
 
 func trigger_dodge() -> void:
-	if _dodge_cooldown > 0.0 or not is_on_floor():
+	# One fresh press starts one dodge. Inputs during active or cooldown are ignored.
+	if _is_dodging_active or _dodge_cooldown_timer > 0.0 or not is_on_floor():
 		return
-	var input_vec := _get_combined_move_input()
-	var dir_label := "forward"
-	if absf(input_vec.x) > absf(input_vec.y) and absf(input_vec.x) > 0.2:
-		dir_label = "left" if input_vec.x < 0.0 else "right"
-	var move_dir := _camera_relative_direction(input_vec)
+	var input_vec: Vector2 = _get_combined_move_input()
+	var move_dir: Vector3 = _camera_relative_direction(input_vec)
 	if move_dir.length() < 0.05:
+		# Idle dodge moves along the character's current facing.
 		move_dir = _visual_root.global_basis.z
 		move_dir.y = 0.0
 		move_dir = move_dir.normalized()
-	_dodge_dir_world = move_dir
-	_dodge_cooldown = 0.65
+
+	# Choose the dodge clip relative to the character's current facing.
+	# Lateral clips are true side quick-steps; forward/back/diagonal use the forward clip.
+	var local_move: Vector3 = _visual_root.global_basis.inverse() * move_dir
+	local_move.y = 0.0
+	var dodge_dir_label: String = "forward"
+	if absf(local_move.x) > absf(local_move.z) + 0.05:
+		dodge_dir_label = "left" if local_move.x < 0.0 else "right"
+
+	_dodge_dir_world = move_dir.normalized()
+	_is_dodging_active = true
+	_dodge_t = 0.0
+	_dodge_cooldown_timer = 0.0
+
+	# The forward clip is aligned with the travel direction; lateral clips keep
+	# the current facing and translate sideways.
+	if dodge_dir_label == "forward":
+		_visual_root.rotation.y = atan2(_dodge_dir_world.x, _dodge_dir_world.z)
+
+	# Fast, punchy combat dodge burst with short recovery window.
+	_dodge_active_duration = maxf(dodge_duration, 0.05)
+
+	if _combat != null:
+		_combat.notify_dodge_started(_dodge_active_duration)
 	if _anim_controller != null:
-		_anim_controller.trigger_dodge(dir_label)
+		_anim_controller.trigger_dodge(dodge_dir_label, _dodge_active_duration + dodge_recovery, dodge_anim_speed)
+	_update_locomotion_state(input_vec, Input.is_key_pressed(KEY_SHIFT) or _touch_sprint, Input.is_key_pressed(KEY_ALT))
+
+
+func _end_dodge() -> void:
+	if not _is_dodging_active:
+		return
+	_is_dodging_active = false
+	_dodge_t = 0.0
+	_dodge_dir_world = Vector3.ZERO
+	_dodge_cooldown_timer = dodge_cooldown
+	if _combat != null:
+		_combat.notify_dodge_ended()
+	if _anim_controller != null:
+		_anim_controller.cancel_dodge()
+
+
+func _cancel_dodge(reset_cooldown: bool = false) -> void:
+	_is_dodging_active = false
+	_dodge_t = 0.0
+	_dodge_dir_world = Vector3.ZERO
+	if reset_cooldown:
+		_dodge_cooldown_timer = 0.0
+	if _combat != null:
+		_combat.interrupt()
+	if _anim_controller != null:
+		_anim_controller.cancel_dodge()
+	if _current_state == "dodge":
+		_current_state = "idle"
+		state_changed.emit("idle")
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_touch_move = Vector2.ZERO
+		_touch_sprint = false
+		_cancel_dodge(true)
+
+
+func _exit_tree() -> void:
+	_touch_move = Vector2.ZERO
+	_touch_sprint = false
+	_cancel_dodge(true)
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
-		_yaw -= event.relative.x * mouse_sensitivity
-		_pitch = clamp(_pitch - event.relative.y * mouse_sensitivity, -1.1, 0.45)
+		_yaw -= event.relative.x * 0.004
+		_pitch = clampf(_pitch - event.relative.y * 0.004, -1.1, 0.45)
 		_apply_camera_rotation()
-	elif event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_SPACE:
-			_jump_buffer_timer = 0.14
-		elif event.keycode == KEY_CTRL:
-			trigger_dodge()
-		elif event.keycode == KEY_E:
-			_perform_interact()
-		elif event.keycode == KEY_TAB:
-			toggle_character()
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if _combat != null:
+			if Input.is_key_pressed(KEY_SHIFT):
+				_combat.request_heavy_attack()
+			else:
+				_combat.request_light_attack()
+	elif event is InputEventKey:
+		if event.pressed and not event.echo:
+			if event.keycode == KEY_SPACE:
+				_jump_buffer_timer = jump_buffer_time
+				_jump_held = true
+			elif event.keycode == KEY_CTRL or event.keycode == KEY_C:
+				trigger_dodge()
+			elif event.keycode == KEY_J and _combat != null:
+				_combat.request_light_attack()
+			elif event.keycode == KEY_K and _combat != null:
+				_combat.request_heavy_attack()
+			elif event.keycode == KEY_Q and _combat != null:
+				_combat.set_block_held(true)
+			elif event.keycode == KEY_E:
+				_perform_interact()
+			elif event.keycode == KEY_TAB:
+				toggle_character()
+		elif not event.pressed:
+			if event.keycode == KEY_Q and _combat != null:
+				_combat.set_block_held(false)
+			elif event.keycode == KEY_SPACE:
+				_jump_held = false
 
 
 func _apply_camera_rotation() -> void:
@@ -261,51 +396,68 @@ func _apply_camera_rotation() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	var on_floor := is_on_floor()
+	var on_floor: bool = is_on_floor()
+	var input_vec: Vector2 = _get_combined_move_input()
+	var is_sprinting: bool = Input.is_key_pressed(KEY_SHIFT) or _touch_sprint
+	var is_walking: bool = Input.is_key_pressed(KEY_ALT)
+
+	if _spawn_settle_frames > 0:
+		_spawn_settle_frames -= 1
+		on_floor = true
+		_was_on_floor = true
+		velocity.y = minf(velocity.y, 0.0)
+		_air_time = 0.0
+		_peak_fall_speed = 0.0
 
 	if on_floor:
-		_coyote_timer = 0.12
-		if not _was_on_floor and velocity.y <= 0.0:
-			_land_timer = 0.22
+		_coyote_timer = coyote_time
 	else:
-		_coyote_timer = max(_coyote_timer - delta, 0.0)
+		_coyote_timer = maxf(_coyote_timer - delta, 0.0)
+		_air_time += delta
+		_peak_fall_speed = minf(_peak_fall_speed, velocity.y)
 
-	if _touch_jump_queued:
-		_jump_buffer_timer = 0.14
-		_touch_jump_queued = false
-	else:
-		_jump_buffer_timer = max(_jump_buffer_timer - delta, 0.0)
-
-	if _touch_interact_queued:
-		_touch_interact_queued = false
-		_perform_interact()
-
+	if _jump_buffer_timer > 0.0:
+		_jump_buffer_timer = maxf(_jump_buffer_timer - delta, 0.0)
 	if _land_timer > 0.0:
-		_land_timer = max(_land_timer - delta, 0.0)
-	if _dodge_cooldown > 0.0:
-		_dodge_cooldown = max(_dodge_cooldown - delta, 0.0)
+		_land_timer = maxf(_land_timer - delta, 0.0)
+	if _roll_land_timer > 0.0:
+		_roll_land_timer = maxf(_roll_land_timer - delta, 0.0)
+	if not _is_dodging_active and _dodge_cooldown_timer > 0.0:
+		_dodge_cooldown_timer = maxf(_dodge_cooldown_timer - delta, 0.0)
 
-	if not on_floor:
-		velocity.y -= _gravity * gravity_scale * delta
-
-	if _jump_buffer_timer > 0.0 and _coyote_timer > 0.0:
+	# --- JUMP EXECUTION ---
+	if _jump_buffer_timer > 0.0 and _coyote_timer > 0.0 and not _is_dodging_active:
 		velocity.y = jump_velocity
 		_jump_buffer_timer = 0.0
 		_coyote_timer = 0.0
 		_land_timer = 0.0
-		on_floor = false
+		_roll_land_timer = 0.0
+		_air_time = 0.0
+		_peak_fall_speed = 0.0
 
-	var input_vec := _get_combined_move_input()
-	var move_dir := _camera_relative_direction(input_vec)
-	var is_sprinting := _touch_sprint or Input.is_key_pressed(KEY_SHIFT)
-	var is_walking := Input.is_key_pressed(KEY_ALT) or (input_vec.length() > 0.05 and input_vec.length() < 0.55)
-
-	var dodging := _anim_controller != null and _anim_controller.is_dodging()
-	var target_vel := Vector3.ZERO
-	if dodging:
-		target_vel = _dodge_dir_world * (sprint_speed * 1.15)
+	# --- DODGE / ROLL-LAND / NORMAL LOCOMOTION ---
+	var fall_grav: float = rise_gravity * fall_gravity_mult
+	if _is_dodging_active:
+		_dodge_t += delta
+		var t: float = clampf(_dodge_t / maxf(_dodge_active_duration, 0.01), 0.0, 1.0)
+		var speed_mult: float = 1.0
+		if t > 0.70:
+			var tail: float = clampf((t - 0.70) / 0.30, 0.0, 1.0)
+			speed_mult = (1.0 - tail) * (1.0 - tail)
+		var dodge_speed: float = dodge_peak_speed * speed_mult
+		velocity.x = _dodge_dir_world.x * dodge_speed
+		velocity.z = _dodge_dir_world.z * dodge_speed
+		if not on_floor:
+			velocity.y -= fall_grav * delta
+		if t >= 1.0:
+			_end_dodge()
+	elif _roll_land_timer > 0.0:
+		velocity.x = _roll_land_dir.x * roll_land_speed
+		velocity.z = _roll_land_dir.z * roll_land_speed
+		_visual_root.rotation.y = lerp_angle(_visual_root.rotation.y, atan2(_roll_land_dir.x, _roll_land_dir.z), turn_speed * delta)
 	else:
-		var target_speed := 0.0
+		var move_dir: Vector3 = _camera_relative_direction(input_vec)
+		var target_speed: float = 0.0
 		if move_dir.length() > 0.01:
 			if is_sprinting:
 				target_speed = sprint_speed
@@ -313,26 +465,67 @@ func _physics_process(delta: float) -> void:
 				target_speed = walk_speed
 			else:
 				target_speed = run_speed
-		target_vel = move_dir * target_speed
 
-	var accel := (acceleration * 1.8) if dodging else (acceleration if on_floor else air_acceleration)
-	velocity.x = move_toward(velocity.x, target_vel.x, accel * delta)
-	velocity.z = move_toward(velocity.z, target_vel.z, accel * delta)
+			if _combat != null:
+				if _combat.is_movement_restricted():
+					target_speed *= 0.25
+				elif _combat.is_blocking():
+					target_speed *= 0.45
 
-	if move_dir.length() > 0.05 and _visual_root != null:
-		var target_yaw := atan2(move_dir.x, move_dir.z)
-		_visual_root.rotation.y = lerp_angle(_visual_root.rotation.y, target_yaw, turn_speed * delta)
+			var target_yaw: float = atan2(move_dir.x, move_dir.z)
+			_visual_root.rotation.y = lerp_angle(_visual_root.rotation.y, target_yaw, turn_speed * delta)
+
+		var target_vel_x: float = move_dir.x * target_speed
+		var target_vel_z: float = move_dir.z * target_speed
+		var rate: float = ground_acceleration if target_speed > 0.0 else ground_deceleration
+		if not on_floor:
+			rate = air_acceleration
+
+		velocity.x = move_toward(velocity.x, target_vel_x, rate * delta)
+		velocity.z = move_toward(velocity.z, target_vel_z, rate * delta)
+
+		if not on_floor:
+			var grav_mult: float = 1.0
+			if absf(velocity.y) < 1.5:
+				grav_mult = apex_gravity_mult
+			elif velocity.y < 0.0:
+				grav_mult = fall_gravity_mult
+			elif not _jump_held:
+				grav_mult = release_gravity_mult
+			velocity.y -= rise_gravity * grav_mult * delta
 
 	move_and_slide()
-	var grounded_now := is_on_floor()
-	_was_on_floor = grounded_now
+	var grounded_now: bool = is_on_floor()
+	if _spawn_settle_frames > 0:
+		_was_on_floor = true
+	else:
+		if grounded_now and not _was_on_floor:
+			var do_roll: bool = (_peak_fall_speed < roll_land_fall_speed) or (_air_time > roll_land_air_time and is_sprinting and input_vec.length() > 0.25)
+			if do_roll:
+				_roll_land_timer = roll_land_duration
+				var roll_dir: Vector3 = _camera_relative_direction(input_vec)
+				if roll_dir.length() > 0.05:
+					_roll_land_dir = roll_dir.normalized()
+				else:
+					_roll_land_dir = _visual_root.global_basis.z.normalized()
+				_land_timer = roll_land_duration
+				if _anim_controller != null:
+					_anim_controller.notify_land(true)
+			else:
+				_land_timer = 0.22
+				if _anim_controller != null:
+					_anim_controller.notify_land(false)
+			_air_time = 0.0
+			_peak_fall_speed = 0.0
+		_was_on_floor = grounded_now
 
-	var horiz_speed := Vector2(velocity.x, velocity.z).length()
+	var horiz_speed: float = Vector2(velocity.x, velocity.z).length()
 	if _anim_controller != null:
-		_anim_controller.update_locomotion(delta, horiz_speed, velocity.y, grounded_now)
+		_anim_controller.update_locomotion(delta, horiz_speed, velocity.y, true if _spawn_settle_frames > 0 else grounded_now)
 
 	_update_locomotion_state(input_vec, is_sprinting, is_walking)
-	_refresh_interactable()
+	if _interact_area != null and _interact_area.get_overlapping_areas().size() > 1:
+		_refresh_interactable()
 
 
 func _get_combined_move_input() -> Vector2:
@@ -354,16 +547,18 @@ func _camera_relative_direction(input_vec: Vector2) -> Vector3:
 	if input_vec.length() < 0.01:
 		return Vector3.ZERO
 	var cam_basis := Basis(Vector3.UP, _yaw)
-	var right := cam_basis.x
-	var back := cam_basis.z
-	var dir := (right * input_vec.x) + (back * input_vec.y)
+	var right: Vector3 = cam_basis.x
+	var back: Vector3 = cam_basis.z
+	var dir: Vector3 = (right * input_vec.x) + (back * input_vec.y)
 	dir.y = 0.0
 	return dir.normalized()
 
 
 func _update_locomotion_state(input_vec: Vector2, is_sprinting: bool, is_walking: bool) -> void:
-	var next_state := "idle"
-	if not is_on_floor():
+	var next_state: String = "idle"
+	if _is_dodging_active:
+		next_state = "dodge"
+	elif not is_on_floor():
 		next_state = "jump" if velocity.y > 0.5 else "fall"
 	elif _land_timer > 0.0:
 		next_state = "land"
@@ -386,16 +581,16 @@ func _on_interact_area_changed(_area: Area3D) -> void:
 
 func _refresh_interactable() -> void:
 	var closest: Node = null
-	var closest_dist := INF
+	var closest_dist: float = 1e+64
 	for area in _interact_area.get_overlapping_areas():
 		if area.is_in_group("interactable"):
-			var d := global_position.distance_to(area.global_position)
+			var d: float = global_position.distance_to(area.global_position)
 			if d < closest_dist:
 				closest_dist = d
 				closest = area
 	if closest != _current_interactable:
 		_current_interactable = closest
-		var prompt := ""
+		var prompt: String = ""
 		if _current_interactable != null and _current_interactable.has_method("get_interaction_prompt"):
 			prompt = str(_current_interactable.get_interaction_prompt())
 		interaction_target_changed.emit(prompt)
@@ -406,7 +601,7 @@ func _perform_interact() -> void:
 		return
 	if _anim_events != null:
 		_anim_events.trigger_interact_contact()
-	var msg := ""
+	var msg: String = ""
 	if _current_interactable.has_method("interact"):
 		msg = str(_current_interactable.interact(self))
 	interacted.emit(_current_interactable, msg)

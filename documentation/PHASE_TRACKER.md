@@ -49,5 +49,19 @@
   - `tests/player/test_animation_assets.gd` — **PASS** (14/14 clips verified on both GLBs)
   - `documentation/ANIMATION_LIBRARY.md` & finalized `documentation/PHASE3_ANIMATION_REPORT.md`
 
-## Phase 4: Next Phase
+## Phase 4: Combat Foundation, Forest Scout AI, Feedback & Tests
+- **Status:** ✅ COMPLETE (stopped before Phase 5)
+- **Deliverables:**
+  - **Phase 4A (Combat Core):** `combat/components/health_component.gd`, `hurtbox_component.gd`, `hitbox_component.gd`, `combat/data/damage_info.gd`, `attack_definition.gd`, `combat/player/player_combat_controller.gd`
+  - **Phase 4B (Forest Scout & 9-State AI):**
+    - Blender 5.3.1 asset `blender/scripts/enemies/build_forest_scout.py` → `assets/enemies/forest_scout/FOREST_SCOUT.glb` (13 bones, 7 NLA animations)
+    - `combat/enemies/enemy_base.gd`, `enemy_state.gd`, `enemy_state_machine.gd` + 9 states in `combat/enemies/enemy_states/`
+    - `scenes/enemies/forest_scout.tscn`, `scenes/combat/combat_test_arena.tscn`, `scenes/combat/combat_test_arena.gd`, `ui/combat/combat_hud.gd`
+  - **Phase 4C (Feedback, Tests & Docs):**
+    - `combat/feedback/combat_feedback.gd` — hit-stop (`0.04s`/`0.08s`, `ignore_time_scale` + `_busy` guard), `FastNoiseLite` trauma camera shake (with `camera_shake_enabled` toggle), bounded self-cleaning impact puffs (`MAX_ACTIVE_PUFFS = 6`), and 7 combat audio event hook signals
+    - `tests/combat/test_phase4_combat.gd` — **PASS (0 failure(s))** across Health/Damage, Hitbox/Hurtbox, Player Combat (`HERO_MALE` & `HERO_FEMALE`), Forest Scout 9-state AI, and 4-enemy stress + hit-stop recovery
+    - `documentation/COMBAT_SYSTEM_SPEC.md` — architecture, InputMap, collision layers/masks, attack data, cancel rules, and Mermaid AI state diagram
+  - **Also completed in this cycle:** Mixamo batch import & `SkeletonProfileHumanoid` retargeting (`assets/animations/mixamo/ELYNDRA_MIXAMO_LIB.glb`, 10 clips wired, 0.000m Hips XZ drift) + dodge/jump sync polish + prop convex/trunk collisions
+
+## Phase 5: Next Phase
 - **Status:** PLANNED — Not started

@@ -8,24 +8,30 @@ extends Node
 
 signal animation_state_changed(state_name: String)
 
+const MIXAMO_LIB_PATH: String = "res://assets/animations/mixamo/ELYNDRA_MIXAMO_LIB.glb"
+
 const CLIP_CANDIDATES := {
-	"idle": ["Idle", "ANIM_IDLE_RELAXED"],
-	"walk": ["Walk", "ANIM_WALK_FORWARD"],
-	"run": ["Run", "ANIM_RUN_FORWARD"],
-	"sprint": ["Sprint", "ANIM_SPRINT_FORWARD"],
-	"jump": ["Jump", "ANIM_JUMP_START"],
-	"fall": ["Fall", "ANIM_FALL_LOOP"],
-	"land": ["ANIM_LAND_SOFT", "Land"],
-	"dodge_fwd": ["ANIM_DODGE_FORWARD"],
+	"idle": ["mixamo/breathing_idle", "Idle", "ANIM_IDLE_RELAXED"],
+	"walk": ["mixamo/walking", "Walk", "ANIM_WALK_FORWARD"],
+	"run": ["mixamo/running", "Run", "ANIM_RUN_FORWARD"],
+	"sprint": ["mixamo/fast_run", "Sprint", "ANIM_SPRINT_FORWARD"],
+	"jump": ["mixamo/jumping_up", "Jump", "ANIM_JUMP_START"],
+	"fall": ["mixamo/falling_idle", "Fall", "ANIM_FALL_LOOP"],
+	"land": ["mixamo/falling_to_landing", "ANIM_LAND_SOFT", "Land"],
+	"land_roll": ["mixamo/falling_to_roll", "ANIM_DODGE_FORWARD"],
+	"dodge_fwd": ["ANIM_DODGE_FORWARD", "mixamo/falling_to_roll"],
 	"dodge_left": ["ANIM_DODGE_LEFT"],
 	"dodge_right": ["ANIM_DODGE_RIGHT"],
+	"standing_jump_mixamo": ["mixamo/standing_jump"],
+	"crouch_idle": ["mixamo/crouching_idle"],
+	"crouch_walk": ["mixamo/crouched_walking"],
 	"climb_idle": ["ANIM_CLIMB_IDLE"],
 	"climb_up": ["ANIM_CLIMB_UP"],
 	"swim_idle": ["ANIM_SWIM_IDLE"],
 	"swim_fwd": ["ANIM_SWIM_FORWARD"],
 }
 
-const LOOPING_KEYS := ["idle", "walk", "run", "sprint", "fall", "climb_idle", "climb_up", "swim_idle", "swim_fwd"]
+const LOOPING_KEYS := ["idle", "walk", "run", "sprint", "fall", "crouch_idle", "crouch_walk", "climb_idle", "climb_up", "swim_idle", "swim_fwd"]
 
 @export var walk_speed_point := 2.4
 @export var run_speed_point := 5.2
@@ -42,7 +48,9 @@ var _current_sm_state := "Locomotion"
 var _smoothed_speed := 0.0
 var _phase_clock := 0.0
 var _was_grounded := true
+var _jump_timer := 0.0
 var _land_timer := 0.0
+var _land_is_roll := false
 var _dodge_timer := 0.0
 var _prototype_state := ""
 
@@ -58,10 +66,16 @@ func setup(hero_root: Node, events_node: PlayerAnimationEvents = null) -> bool:
 		push_warning("PlayerAnimationController: no AnimationPlayer found under %s" % hero_root.name)
 		return false
 
+	_attach_mixamo_library()
 	_resolve_clips()
 	if not _resolved_clips.has("idle"):
 		push_warning("PlayerAnimationController: missing idle clip on %s" % hero_root.name)
 		return false
+
+	if _resolved_clips.has("land"):
+		_plant_clip_feet(hero_root, _resolved_clips["land"] as StringName)
+	if _resolved_clips.has("land_roll"):
+		_plant_clip_feet(hero_root, _resolved_clips["land_roll"] as StringName)
 
 	for key in CLIP_CANDIDATES.keys():
 		if _resolved_clips.has(key):
@@ -86,32 +100,59 @@ func teardown() -> void:
 	_smoothed_speed = 0.0
 	_phase_clock = 0.0
 	_was_grounded = true
+	_jump_timer = 0.0
 	_land_timer = 0.0
+	_land_is_roll = false
 	_dodge_timer = 0.0
 	_prototype_state = ""
 	_current_sm_state = "Locomotion"
 
 
-func trigger_dodge(direction: String = "forward") -> bool:
-	var target := "DodgeForward"
-	var clip_key := "dodge_fwd"
+func _dodge_clip_key(direction: String) -> String:
 	if direction == "left" and _resolved_clips.has("dodge_left"):
-		target = "DodgeLeft"
-		clip_key = "dodge_left"
-	elif direction == "right" and _resolved_clips.has("dodge_right"):
-		target = "DodgeRight"
-		clip_key = "dodge_right"
-	elif not _resolved_clips.has("dodge_fwd"):
+		return "dodge_left"
+	if direction == "right" and _resolved_clips.has("dodge_right"):
+		return "dodge_right"
+	return "dodge_fwd" if _resolved_clips.has("dodge_fwd") else ""
+
+
+func get_dodge_clip_duration(direction: String) -> float:
+	var clip_key: String = _dodge_clip_key(direction)
+	if clip_key.is_empty() or anim_player == null:
+		return 0.0
+	var anim: Animation = anim_player.get_animation(_resolved_clips[clip_key])
+	if anim == null:
+		return 0.0
+	return maxf(anim.length, 0.05)
+
+
+func trigger_dodge(direction: String = "forward", duration_override: float = -1.0, speed_scale: float = 1.5) -> bool:
+	var clip_key: String = _dodge_clip_key(direction)
+	if clip_key.is_empty():
 		return false
+	var target: String = "DodgeForward"
+	if clip_key == "dodge_left":
+		target = "DodgeLeft"
+	elif clip_key == "dodge_right":
+		target = "DodgeRight"
 
 	_prototype_state = ""
-	var dur := 0.55
-	var anim := anim_player.get_animation(_resolved_clips[clip_key]) if anim_player != null else null
-	if anim != null:
-		dur = maxf(anim.length, 0.3)
+	if anim_tree != null:
+		anim_tree.set("parameters/%s/time_scale/scale" % target, maxf(speed_scale, 0.25))
+	var dur: float = get_dodge_clip_duration(direction) / maxf(speed_scale, 0.25)
+	if dur <= 0.0:
+		dur = 0.55 / maxf(speed_scale, 0.25)
+	if duration_override > 0.0:
+		dur = maxf(duration_override, 0.05)
 	_dodge_timer = dur
 	_travel(target)
 	return true
+
+
+func cancel_dodge() -> void:
+	_dodge_timer = 0.0
+	if _current_sm_state.begins_with("Dodge"):
+		_travel("Locomotion")
 
 
 ## Animation-only prototype preview states: "ClimbIdle", "ClimbUp", "SwimIdle", "SwimForward", or "" to clear.
@@ -125,6 +166,22 @@ func is_dodging() -> bool:
 	return _dodge_timer > 0.0
 
 
+func notify_land(use_roll: bool) -> void:
+	if _dodge_timer > 0.0:
+		return
+	_land_is_roll = use_roll
+	if use_roll and _resolved_clips.has("land_roll"):
+		_land_timer = 0.42
+		if anim_tree != null:
+			anim_tree.set("parameters/LandRoll/time_scale/scale", 2.2)
+		_travel("LandRoll")
+	elif _resolved_clips.has("land"):
+		_land_timer = 0.36
+		if anim_tree != null:
+			anim_tree.set("parameters/Land/time_scale/scale", 1.6)
+		_travel("Land")
+
+
 func update_locomotion(delta: float, horizontal_speed: float, vertical_velocity: float, is_on_floor: bool) -> void:
 	if anim_tree == null or _playback == null:
 		return
@@ -134,14 +191,14 @@ func update_locomotion(delta: float, horizontal_speed: float, vertical_velocity:
 
 	if _dodge_timer > 0.0:
 		_dodge_timer = maxf(_dodge_timer - delta, 0.0)
+	if _jump_timer > 0.0:
+		_jump_timer = maxf(_jump_timer - delta, 0.0)
 	if _land_timer > 0.0:
 		_land_timer = maxf(_land_timer - delta, 0.0)
 
-	# Auto Fall -> Land -> Grounded transition on floor contact
-	if is_on_floor and not _was_grounded and _resolved_clips.has("land") and _dodge_timer <= 0.0:
-		var land_anim := anim_player.get_animation(_resolved_clips["land"])
-		_land_timer = land_anim.length if land_anim != null else 0.40
-		_travel("Land")
+	# Auto soft landing fallback if notify_land() wasn't already called this frame
+	if is_on_floor and not _was_grounded and _land_timer <= 0.0 and _dodge_timer <= 0.0:
+		notify_land(false)
 
 	_was_grounded = is_on_floor
 
@@ -152,18 +209,29 @@ func update_locomotion(delta: float, horizontal_speed: float, vertical_velocity:
 		target_state = _current_sm_state
 	elif is_on_floor:
 		if _land_timer > 0.0:
-			target_state = "Land"
+			# Soft landing cancels immediately on movement input; roll landing holds briefly
+			if not _land_is_roll and horizontal_speed > 0.5:
+				_land_timer = 0.0
+				target_state = "Locomotion"
+			else:
+				target_state = "LandRoll" if _land_is_roll else "Land"
 		else:
 			target_state = "Locomotion"
 	else:
-		if _current_sm_state == "Locomotion" or _current_sm_state == "Land":
-			target_state = "Jump" if vertical_velocity > 0.6 else "Fall"
-		elif _current_sm_state == "Jump" and vertical_velocity < -0.4:
+		if _current_sm_state == "Locomotion" or _current_sm_state == "Land" or _current_sm_state == "LandRoll":
+			target_state = "Jump" if vertical_velocity > 0.5 else "Fall"
+		elif _current_sm_state == "Jump" and (vertical_velocity <= 0.5 or _jump_timer <= 0.0):
 			target_state = "Fall"
 		elif _current_sm_state == "Fall" and vertical_velocity > 1.2:
 			target_state = "Jump"
 
 	if target_state != _current_sm_state:
+		if target_state == "Jump":
+			var j_anim: Animation = anim_player.get_animation(_resolved_clips["jump"]) if _resolved_clips.has("jump") else null
+			var j_len: float = j_anim.length if j_anim != null else 0.23
+			_jump_timer = j_len / 1.25
+			if anim_tree != null:
+				anim_tree.set("parameters/Jump/time_scale/scale", 1.25)
 		_travel(target_state)
 
 	var cycle_duration := _estimate_cycle_duration(horizontal_speed)
@@ -199,6 +267,188 @@ func _estimate_cycle_duration(speed: float) -> float:
 	return 0.57
 
 
+func _attach_mixamo_library() -> void:
+	if anim_player == null:
+		return
+	var mixamo_scene: PackedScene = load(MIXAMO_LIB_PATH) as PackedScene
+	if mixamo_scene == null:
+		push_warning("PlayerAnimationController: could not load %s" % MIXAMO_LIB_PATH)
+		return
+	var temp_inst: Node = mixamo_scene.instantiate()
+	var src_ap: AnimationPlayer = _find_animation_player(temp_inst)
+	if src_ap == null:
+		temp_inst.free()
+		return
+	var lib := AnimationLibrary.new()
+	for anim_name in src_ap.get_animation_list():
+		var src_anim: Animation = src_ap.get_animation(anim_name)
+		if src_anim != null:
+			var dup: Animation = src_anim.duplicate() as Animation
+			_strip_horizontal_root_motion(dup)
+			if String(anim_name) in ["jumping_up", "falling_idle", "falling_to_landing"]:
+				_remove_hips_yaw(dup)
+			if String(anim_name) == "falling_to_landing" and dup.length > 0.6:
+				# Trim early tucked airborne frames so landing starts right at foot contact
+				dup = _slice_animation(dup, 0.26, dup.length)
+			lib.add_animation(StringName(anim_name), dup)
+			if String(anim_name) == "standing_jump" and dup.length > 1.2:
+				_remove_hips_yaw(dup)
+				var takeoff: Animation = _slice_animation(dup, 0.55, 1.10)
+				var air_hold: Animation = _slice_animation(dup, 0.85, 1.05)
+				air_hold.loop_mode = Animation.LOOP_LINEAR
+				var land_slice: Animation = _slice_animation(dup, 1.10, 1.85)
+				lib.add_animation(&"standing_jump_takeoff", takeoff)
+				lib.add_animation(&"standing_jump_air", air_hold)
+				lib.add_animation(&"standing_jump_land", land_slice)
+	temp_inst.free()
+	if anim_player.has_animation_library(&"mixamo"):
+		anim_player.remove_animation_library(&"mixamo")
+	anim_player.add_animation_library(&"mixamo", lib)
+
+
+func _remove_hips_yaw(anim: Animation) -> void:
+	for t in range(anim.get_track_count()):
+		if anim.track_get_type(t) != Animation.TYPE_ROTATION_3D:
+			continue
+		if not String(anim.track_get_path(t)).ends_with(":Hips"):
+			continue
+		var kc: int = anim.track_get_key_count(t)
+		for k in range(kc):
+			var q: Quaternion = anim.track_get_key_value(t, k) as Quaternion
+			var euler: Vector3 = q.get_euler()
+			euler.y = 0.0
+			anim.track_set_key_value(t, k, Quaternion.from_euler(euler).normalized())
+
+
+func _slice_animation(src: Animation, start_t: float, end_t: float) -> Animation:
+	var out := Animation.new()
+	out.length = maxf(end_t - start_t, 0.05)
+	out.loop_mode = Animation.LOOP_NONE
+	for t in range(src.get_track_count()):
+		var track_type: Animation.TrackType = src.track_get_type(t)
+		if track_type != Animation.TYPE_POSITION_3D and track_type != Animation.TYPE_ROTATION_3D and track_type != Animation.TYPE_SCALE_3D:
+			continue
+		var new_t: int = out.add_track(track_type)
+		out.track_set_path(new_t, src.track_get_path(t))
+		out.track_set_interpolation_type(new_t, src.track_get_interpolation_type(t))
+		var kc: int = src.track_get_key_count(t)
+		var inserted: int = 0
+		for k in range(kc):
+			var kt: float = src.track_get_key_time(t, k)
+			if kt >= start_t - 0.001 and kt <= end_t + 0.001:
+				var rel_t: float = clampf(kt - start_t, 0.0, out.length)
+				if track_type == Animation.TYPE_POSITION_3D:
+					out.position_track_insert_key(new_t, rel_t, src.track_get_key_value(t, k) as Vector3)
+				elif track_type == Animation.TYPE_ROTATION_3D:
+					out.rotation_track_insert_key(new_t, rel_t, src.track_get_key_value(t, k) as Quaternion)
+				elif track_type == Animation.TYPE_SCALE_3D:
+					out.scale_track_insert_key(new_t, rel_t, src.track_get_key_value(t, k) as Vector3)
+				inserted += 1
+		if inserted == 0 and kc > 0:
+			if track_type == Animation.TYPE_POSITION_3D:
+				out.position_track_insert_key(new_t, 0.0, src.position_track_interpolate(t, start_t))
+			elif track_type == Animation.TYPE_ROTATION_3D:
+				out.rotation_track_insert_key(new_t, 0.0, src.rotation_track_interpolate(t, start_t))
+			elif track_type == Animation.TYPE_SCALE_3D:
+				out.scale_track_insert_key(new_t, 0.0, src.scale_track_interpolate(t, start_t))
+	return out
+
+
+func _plant_clip_feet(hero_root: Node, clip_name: StringName) -> void:
+	if anim_player == null or not anim_player.has_animation(clip_name):
+		return
+	var skel: Skeleton3D = _find_skeleton(hero_root)
+	if skel == null:
+		return
+	var lf: int = skel.find_bone("LeftFoot")
+	var rf: int = skel.find_bone("RightFoot")
+	var lt: int = skel.find_bone("LeftToes")
+	var rt: int = skel.find_bone("RightToes")
+	var hips_idx: int = skel.find_bone("Hips")
+	if lf < 0 or rf < 0 or hips_idx < 0:
+		return
+
+	var anim: Animation = anim_player.get_animation(clip_name)
+	var hips_track: int = -1
+	for t in range(anim.get_track_count()):
+		if anim.track_get_type(t) == Animation.TYPE_POSITION_3D and String(anim.track_get_path(t)).ends_with(":Hips"):
+			hips_track = t
+			break
+	if hips_track < 0:
+		return
+
+	var kc: int = anim.track_get_key_count(hips_track)
+	if kc <= 0:
+		return
+
+	# Use Idle standing toe/foot height as the true ground reference so boot soles
+	# never sink beneath the path surface during landing.
+	var use_toes: bool = lt >= 0 and rt >= 0
+	var ref_clip: StringName = _resolved_clips.get("idle", clip_name) as StringName
+	anim_player.play(ref_clip)
+	anim_player.seek(0.0, true)
+	anim_player.advance(0.0)
+	var target_y: float = _lowest_foot_or_toe_y(skel, lf, rf, lt, rt, use_toes) + 0.005
+
+	# Compute exact world-space vertical adjustment at each Hips keyframe
+	anim_player.play(clip_name)
+	var deltas: Array[float] = []
+	for k in range(kc):
+		var kt: float = anim.track_get_key_time(hips_track, k)
+		anim_player.seek(kt, true)
+		anim_player.advance(0.0)
+		var min_y: float = _lowest_foot_or_toe_y(skel, lf, rf, lt, rt, use_toes)
+		deltas.append(target_y - min_y)
+	anim_player.stop()
+
+	var mscale: float = maxf(skel.motion_scale, 0.001)
+	for k in range(kc):
+		var p: Vector3 = anim.track_get_key_value(hips_track, k) as Vector3
+		anim.track_set_key_value(hips_track, k, Vector3(p.x, p.y + (deltas[k] / mscale), p.z))
+
+
+func _lowest_foot_or_toe_y(skel: Skeleton3D, lf: int, rf: int, lt: int, rt: int, use_toes: bool) -> float:
+	var best: float = minf(skel.get_bone_global_pose(lf).origin.y, skel.get_bone_global_pose(rf).origin.y)
+	if use_toes:
+		best = minf(best, minf(skel.get_bone_global_pose(lt).origin.y, skel.get_bone_global_pose(rt).origin.y))
+	return best
+
+
+func _find_skeleton(node: Node) -> Skeleton3D:
+	if node is Skeleton3D:
+		return node as Skeleton3D
+	for child in node.get_children():
+		var found: Skeleton3D = _find_skeleton(child)
+		if found != null:
+			return found
+	return null
+
+
+func _strip_horizontal_root_motion(anim: Animation) -> void:
+	for t in range(anim.get_track_count()):
+		if anim.track_get_type(t) != Animation.TYPE_POSITION_3D:
+			continue
+		var path_str: String = String(anim.track_get_path(t))
+		if not path_str.ends_with(":Hips"):
+			continue
+		var key_count: int = anim.track_get_key_count(t)
+		if key_count <= 0:
+			continue
+		var base_pos: Vector3 = anim.track_get_key_value(t, 0) as Vector3
+		var max_y: float = -1e+6
+		for k in range(key_count):
+			var pk: Vector3 = anim.track_get_key_value(t, k) as Vector3
+			max_y = maxf(max_y, pk.y)
+		# Rebase floating Mixamo clips (e.g., falling_to_roll / falling_to_landing)
+		# whose baked Hips.y starts above standing height (~0.99m)
+		var y_offset: float = 0.0
+		if max_y > 1.25:
+			y_offset = base_pos.y - 0.99
+		for k in range(key_count):
+			var p: Vector3 = anim.track_get_key_value(t, k) as Vector3
+			anim.track_set_key_value(t, k, Vector3(base_pos.x, p.y - y_offset, base_pos.z))
+
+
 func _resolve_clips() -> void:
 	_resolved_clips.clear()
 	var available := anim_player.get_animation_list()
@@ -215,6 +465,20 @@ func _add_anim_state(sm: AnimationNodeStateMachine, state_name: StringName, clip
 	var node := AnimationNodeAnimation.new()
 	node.animation = _resolved_clips[clip_key]
 	sm.add_node(state_name, node, pos)
+
+
+func _add_scaled_anim_state(sm: AnimationNodeStateMachine, state_name: StringName, clip_key: String, pos: Vector2) -> void:
+	if not _resolved_clips.has(clip_key):
+		return
+	var bt := AnimationNodeBlendTree.new()
+	var anim_node := AnimationNodeAnimation.new()
+	anim_node.animation = _resolved_clips[clip_key]
+	var ts_node := AnimationNodeTimeScale.new()
+	bt.add_node(&"clip", anim_node, Vector2(-180.0, 0.0))
+	bt.add_node(&"time_scale", ts_node, Vector2(40.0, 0.0))
+	bt.connect_node(&"time_scale", 0, &"clip")
+	bt.connect_node(&"output", 0, &"time_scale")
+	sm.add_node(state_name, bt, pos)
 
 
 func _build_animation_tree() -> void:
@@ -242,13 +506,16 @@ func _build_animation_tree() -> void:
 
 	sm.add_node(&"Locomotion", bs, Vector2(0.0, 0.0))
 
-	_add_anim_state(sm, &"Jump", "jump", Vector2(200.0, -90.0))
+	_add_scaled_anim_state(sm, &"Jump", "jump", Vector2(200.0, -90.0))
 	_add_anim_state(sm, &"Fall", "fall", Vector2(200.0, 0.0))
-	_add_anim_state(sm, &"Land", "land", Vector2(200.0, 90.0))
-	_add_anim_state(sm, &"DodgeForward", "dodge_fwd", Vector2(-220.0, -80.0))
-	_add_anim_state(sm, &"DodgeLeft", "dodge_left", Vector2(-220.0, 0.0))
-	_add_anim_state(sm, &"DodgeRight", "dodge_right", Vector2(-220.0, 80.0))
+	_add_scaled_anim_state(sm, &"Land", "land", Vector2(200.0, 90.0))
+	_add_scaled_anim_state(sm, &"LandRoll", "land_roll", Vector2(200.0, 180.0))
+	_add_scaled_anim_state(sm, &"DodgeForward", "dodge_fwd", Vector2(-220.0, -80.0))
+	_add_scaled_anim_state(sm, &"DodgeLeft", "dodge_left", Vector2(-220.0, 0.0))
+	_add_scaled_anim_state(sm, &"DodgeRight", "dodge_right", Vector2(-220.0, 80.0))
 	# Previewable animation-only prototype states
+	_add_anim_state(sm, &"CrouchIdle", "crouch_idle", Vector2(-220.0, 170.0))
+	_add_anim_state(sm, &"CrouchWalk", "crouch_walk", Vector2(-220.0, 250.0))
 	_add_anim_state(sm, &"ClimbIdle", "climb_idle", Vector2(420.0, -80.0))
 	_add_anim_state(sm, &"ClimbUp", "climb_up", Vector2(420.0, 0.0))
 	_add_anim_state(sm, &"SwimIdle", "swim_idle", Vector2(420.0, 90.0))
@@ -265,9 +532,20 @@ func _build_animation_tree() -> void:
 		for to_s in states:
 			if to_s == &"Start" or to_s == &"End" or from_s == to_s:
 				continue
-			var tr := AnimationNodeStateMachineTransition.new()
-			tr.xfade_time = 0.08 if String(to_s).begins_with("Dodge") else 0.14
-			sm.add_transition(from_s, to_s, tr)
+			var transition := AnimationNodeStateMachineTransition.new()
+			if String(to_s).begins_with("Dodge"):
+				transition.xfade_time = 0.08
+			elif to_s == &"Jump":
+				transition.xfade_time = 0.06
+			elif to_s == &"Fall":
+				transition.xfade_time = 0.12
+			elif to_s == &"Land" or to_s == &"LandRoll":
+				transition.xfade_time = 0.08
+			elif to_s == &"Locomotion":
+				transition.xfade_time = 0.15
+			else:
+				transition.xfade_time = 0.14
+			sm.add_transition(from_s, to_s, transition)
 
 	anim_tree = AnimationTree.new()
 	anim_tree.name = "HeroAnimationTree"

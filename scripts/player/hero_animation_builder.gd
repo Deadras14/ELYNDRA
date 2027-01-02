@@ -33,9 +33,9 @@ static func create_state_machine_tree(anim_player: AnimationPlayer) -> Animation
 		for to_state in states:
 			if from_state == to_state:
 				continue
-			var tr := AnimationNodeStateMachineTransition.new()
-			tr.xfade_time = 0.12
-			sm.add_transition(from_state, to_state, tr)
+			var transition := AnimationNodeStateMachineTransition.new()
+			transition.xfade_time = 0.12
+			sm.add_transition(from_state, to_state, transition)
 
 	var tree := AnimationTree.new()
 	tree.name = "AnimationTree"

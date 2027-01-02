@@ -231,18 +231,97 @@ func _place_model(full_path: String, node_name: String, pos_xz: Vector2, yaw_deg
 	add_child(inst)
 
 	if add_trunk_col:
-		var body := StaticBody3D.new()
-		body.name = node_name + "_Col"
-		body.collision_layer = 1
-		body.position = Vector3(pos_xz.x, y + 1.4, pos_xz.y)
-		var col := CollisionShape3D.new()
-		var cyl := CylinderShape3D.new()
-		cyl.radius = col_radius * scl
-		cyl.height = 2.8
-		col.shape = cyl
-		body.add_child(col)
-		add_child(body)
+		_add_static_collision(inst, node_name, col_radius * scl)
 	return inst
+
+
+func _add_static_collision(node: Node3D, node_name: String, _trunk_radius: float = 0.45) -> void:
+	if node_name.begins_with("Rock_") or node_name == "RuneStone":
+		_add_mesh_convex_collisions_recursive(node)
+		return
+
+	# Trees: trunk cylinder collider at base (radius = 0.45, height = 3.0) so canopies never snag
+	var body_cyl := StaticBody3D.new()
+	body_cyl.name = node_name + "_Col"
+	body_cyl.collision_layer = 1
+	body_cyl.collision_mask = 0
+	body_cyl.position = Vector3(0.0, 1.5, 0.0)
+	var col := CollisionShape3D.new()
+	var cyl := CylinderShape3D.new()
+	cyl.radius = 0.45
+	cyl.height = 3.0
+	col.shape = cyl
+	body_cyl.add_child(col)
+	node.add_child(body_cyl)
+
+
+func _add_mesh_convex_collisions_recursive(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.mesh != null:
+			mi.create_convex_collision(true, false)
+			for child in mi.get_children():
+				if child is StaticBody3D:
+					var sb: StaticBody3D = child as StaticBody3D
+					sb.collision_layer = 1
+					sb.collision_mask = 0
+	for child in node.get_children():
+		_add_mesh_convex_collisions_recursive(child)
+
+
+func _style_rune_stone(rune_node: Node3D) -> void:
+	if rune_node == null:
+		return
+	var stone_noise := FastNoiseLite.new()
+	stone_noise.seed = 707
+	stone_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	stone_noise.frequency = 0.08
+	stone_noise.fractal_octaves = 3
+
+	var ramp := Gradient.new()
+	ramp.colors = PackedColorArray([Color("#2d3c33"), Color("#4d5d53"), Color("#6b7a6f")])
+	var stone_tex := NoiseTexture2D.new()
+	stone_tex.width = 256
+	stone_tex.height = 256
+	stone_tex.seamless = true
+	stone_tex.noise = stone_noise
+	stone_tex.color_ramp = ramp
+
+	var stone_mat := StandardMaterial3D.new()
+	stone_mat.albedo_texture = stone_tex
+	stone_mat.albedo_color = Color("#d8e4dc")
+	stone_mat.roughness = 0.88
+	stone_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+	stone_mat.specular_mode = BaseMaterial3D.SPECULAR_TOON
+	stone_mat.emission_enabled = true
+	stone_mat.emission = Color("#4ce0d2")
+	stone_mat.emission_energy_multiplier = 0.18
+
+	var rune_mat := StandardMaterial3D.new()
+	rune_mat.albedo_color = Color("#4ce0d2")
+	rune_mat.roughness = 0.35
+	rune_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+	rune_mat.emission_enabled = true
+	rune_mat.emission = Color("#4ce0d2")
+	rune_mat.emission_energy_multiplier = 2.2
+
+	_apply_rune_stone_materials(rune_node, stone_mat, rune_mat)
+
+
+func _apply_rune_stone_materials(node: Node, stone_mat: StandardMaterial3D, rune_mat: StandardMaterial3D) -> void:
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.mesh != null:
+			for i in range(mi.mesh.get_surface_count()):
+				var src_mat: Material = mi.get_active_material(i)
+				var is_rune_glow: bool = false
+				if src_mat is StandardMaterial3D and (src_mat as StandardMaterial3D).emission_enabled:
+					is_rune_glow = true
+				elif mi.name.to_lower().contains("rune") or mi.name.to_lower().contains("glow"):
+					is_rune_glow = true
+				mi.set_surface_override_material(i, rune_mat if is_rune_glow else stone_mat)
+	for child in node.get_children():
+		_apply_rune_stone_materials(child, stone_mat, rune_mat)
 
 
 func _tune_nature_materials(node: Node) -> void:
@@ -264,7 +343,8 @@ func _tune_nature_materials(node: Node) -> void:
 
 func _populate_nature_assets() -> void:
 	# Glowing Rune Stone focal point of the clearing
-	_place_model(FOREST_DIR + "rune_stone.glb", "RuneStone", Vector2(2.6, -6.2), -24.0, 1.05, true, 0.55)
+	var rune_stone: Node3D = _place_model(FOREST_DIR + "rune_stone.glb", "RuneStone", Vector2(2.6, -6.2), -24.0, 1.05, true, 0.55)
+	_style_rune_stone(rune_stone)
 	_place_model(FOREST_DIR + "stone_gateway.glb", "StoneGateway", Vector2(0.0, -13.5), 0.0, 1.05, false)
 	_add_box_col("GatewayPillarL", Vector2(-2.2, -13.5), Vector3(1.0, 3.8, 1.0))
 	_add_box_col("GatewayPillarR", Vector2(2.2, -13.5), Vector3(1.0, 3.8, 1.0))
@@ -391,10 +471,10 @@ func _scatter_grass_multimesh(filename: String, node_name: String, target_count:
 			continue
 		if Vector2(x, z).distance_to(rune_pos) < 1.5:
 			continue
-		var y := _sample_height(x, z)
-		var scl := rng.randf_range(0.22, 0.38)
-		var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * scl)
-		transforms.append(Transform3D(basis, Vector3(x, y, z)))
+		var y: float = _sample_height(x, z)
+		var scl: float = rng.randf_range(0.22, 0.38)
+		var inst_basis: Basis = Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * scl)
+		transforms.append(Transform3D(inst_basis, Vector3(x, y, z)))
 
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -463,7 +543,7 @@ func _add_interactable(node_name: String, pos_xz: Vector2, prompt: String, desc:
 	area.description = desc
 	var col := CollisionShape3D.new()
 	var sphere := SphereShape3D.new()
-	sphere.radius = 2.0
+	sphere.radius = 1.0
 	col.shape = sphere
 	area.add_child(col)
 	add_child(area)
@@ -476,7 +556,7 @@ func _spawn_player_and_hud() -> void:
 		return
 	var player := player_scene.instantiate() as PlayerController
 	player.name = "Player"
-	player.position = Vector3(0.0, _sample_height(0.0, 3.6) + 0.05, 3.6)
+	player.position = Vector3(0.0, _sample_height(0.0, 3.6), 3.6)
 	add_child(player)
 
 	var hud := MobileControls.new()

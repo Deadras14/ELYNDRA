@@ -11,10 +11,13 @@ config_version=5
 [application]
 
 config/name="ELYNDRA"
+config/description="ELYNDRA — Offline stylized fantasy action-RPG by Ralph Emerson Almarez"
+config/icon="res://assets/ui/elyndra_logo.png"
 run/main_scene="res://scenes/world/forest_movement_test.tscn"
 config/features=PackedStringArray("4.8")
 
 [project]
 
 name="ELYNDRA"
+developer="Ralph Emerson Almarez"
 engine_version="4.8"

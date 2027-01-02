@@ -11,6 +11,9 @@ user://
 # Blender backup files
 *.blend1
 
+# Local pre-edit backups
+.backups/
+
 # Logs
 logs/
 

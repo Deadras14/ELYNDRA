@@ -121,9 +121,9 @@ def push_to_nla(arm, act):
 def build_land_soft(arm):
     act = start_action(arm, "ANIM_LAND_SOFT")
     for f, dz, spine_x, hip_x, knee_x, arm_drop, elbow in [
-        (1, -0.02, 8.0, -14.0, 22.0, 74.0, 22.0),
-        (5, -0.18, 22.0, -34.0, 62.0, 64.0, 42.0),
-        (13, 0.0, 3.0, -4.0, 8.0, 77.0, 15.0),
+        (1,  0.00,  8.0, -14.0, 22.0, 74.0, 22.0),
+        (5, -0.09, 20.0, -30.0, 58.0, 64.0, 42.0),
+        (13, 0.00,  3.0,  -4.0,  8.0, 77.0, 15.0),
     ]:
         key_bone_loc_armature(arm, "J_Bip_C_Hips", f, 0.0, 0.0, dz)
         key_armature_rot(arm, "J_Bip_C_Spine", f, world_rx=deg(spine_x))
@@ -141,48 +141,72 @@ def build_land_soft(arm):
 
 
 def build_dodge_forward(arm):
+    """Sleek AAA MMORPG forward evade dash: tight arms, dynamic back-view trail leg, grounded."""
     act = start_action(arm, "ANIM_DODGE_FORWARD")
-    for f, dz, spine_x, lh, lk, rh, rk, arm_x, elbow in [
-        (1, -0.05, 14.0, -24.0, 42.0, 16.0, 32.0, -20.0, 58.0),
-        (6, -0.22, 34.0, -48.0, 82.0, 28.0, 56.0, -45.0, 88.0),
-        (14, -0.10, 18.0, -26.0, 46.0, 12.0, 28.0, -18.0, 62.0),
-        (19, 0.0, 4.0, -4.0, 4.0, 8.0, 8.0, 0.0, 18.0),
-    ]:
+    # (frame, dz, hip_rz, sp_x, sp_z, ch_x, hd_x, lh, lk, lf, rh, rk, rf, arm_drop, la_x, ra_x, le, re, fcurl)
+    poses = [
+        # f1: Explosive launch drive
+        (1,  -0.05,  -8.0, 20.0,  -8.0,  8.0, -16.0, -26.0, 36.0,  -6.0,  28.0, 18.0, 24.0, 76.0,  24.0, -38.0, 68.0, 74.0, 66.0),
+        # f5: Peak MMORPG dash — arms tight, strong trailing leg sweep
+        (5,  -0.14, -12.0, 38.0, -14.0, 12.0, -28.0, -44.0, 64.0,   8.0,  38.0, 52.0, 30.0, 78.0,  34.0, -44.0, 76.0, 92.0, 70.0),
+        # f10: Mid-dash sustain glide
+        (10, -0.11,  -6.0, 32.0,  -8.0, 10.0, -22.0, -36.0, 48.0,   2.0,  18.0, 40.0, 22.0, 76.0,  18.0, -28.0, 66.0, 76.0, 64.0),
+        # f15: Crisp combat brake settle
+        (15, -0.05,  -2.0, 14.0,  -2.0,  4.0, -10.0, -18.0, 26.0,  -4.0,  10.0, 18.0,  6.0, 76.0,  -6.0,   6.0, 36.0, 36.0, 48.0),
+        # f19: Clean upright ready stance
+        (19,  0.00,   0.0,  4.0,   0.0,  0.0,  -2.0,  -4.0,  8.0,   0.0,   4.0,  8.0,  0.0, 78.0,   0.0,   0.0, 18.0, 18.0, 42.0),
+    ]
+    for f, dz, hip_rz, sp_x, sp_z, ch_x, hd_x, lh, lk, lf, rh, rk, rf, arm_drop, la_x, ra_x, le, re, fcurl in poses:
         key_bone_loc_armature(arm, "J_Bip_C_Hips", f, 0.0, 0.0, dz)
-        key_armature_rot(arm, "J_Bip_C_Spine", f, world_rx=deg(spine_x))
-        key_armature_rot(arm, "J_Bip_C_Head", f, world_rx=-deg(spine_x * 0.5))
+        key_armature_rot(arm, "J_Bip_C_Hips", f, world_rx=deg(sp_x * 0.18), world_rz=deg(hip_rz))
+        key_armature_rot(arm, "J_Bip_C_Spine", f, world_rx=deg(sp_x), world_rz=deg(sp_z))
+        key_armature_rot(arm, "J_Bip_C_Chest", f, world_rx=deg(ch_x), world_rz=-deg(sp_z * 0.35))
+        key_armature_rot(arm, "J_Bip_C_Head", f, world_rx=deg(hd_x))
         key_armature_rot(arm, "J_Bip_L_UpperLeg", f, world_rx=deg(lh))
         key_armature_rot(arm, "J_Bip_L_LowerLeg", f, world_rx=deg(lk))
+        key_armature_rot(arm, "J_Bip_L_Foot", f, world_rx=deg(lf))
         key_armature_rot(arm, "J_Bip_R_UpperLeg", f, world_rx=deg(rh))
         key_armature_rot(arm, "J_Bip_R_LowerLeg", f, world_rx=deg(rk))
-        key_armature_rot(arm, "J_Bip_L_UpperArm", f, world_rx=deg(arm_x), world_ry=deg(74.0))
-        key_armature_rot(arm, "J_Bip_R_UpperArm", f, world_rx=deg(arm_x), world_ry=-deg(74.0))
-        key_armature_rot(arm, "J_Bip_L_LowerArm", f, world_rx=-deg(elbow))
-        key_armature_rot(arm, "J_Bip_R_LowerArm", f, world_rx=-deg(elbow))
-        key_fingers(arm, f, 62.0, 34.0)
+        key_armature_rot(arm, "J_Bip_R_Foot", f, world_rx=deg(rf))
+        key_armature_rot(arm, "J_Bip_L_UpperArm", f, world_rx=deg(la_x), world_ry=deg(arm_drop))
+        key_armature_rot(arm, "J_Bip_R_UpperArm", f, world_rx=deg(ra_x), world_ry=-deg(arm_drop))
+        key_armature_rot(arm, "J_Bip_L_LowerArm", f, world_rx=-deg(le), world_ry=deg(30.0))
+        key_armature_rot(arm, "J_Bip_R_LowerArm", f, world_rx=-deg(re), world_ry=-deg(30.0))
+        key_fingers(arm, f, fcurl, fcurl * 0.55)
     push_to_nla(arm, act)
 
 
 def build_dodge_lateral(arm, name, side_sign):
-    # side_sign: +1 for LEFT (+X), -1 for RIGHT (-X)
+    """Crisp grounded Action-RPG lateral quick-step evade. side_sign: +1 for LEFT (+X), -1 for RIGHT (-X)."""
     act = start_action(arm, name)
-    for f, dz, lean_y, hip_y, knee in [
-        (1, -0.04, 0.0, 0.0, 22.0),
-        (5, -0.14, side_sign * 16.0, side_sign * 20.0, 48.0),
-        (11, -0.08, side_sign * 10.0, side_sign * 12.0, 32.0),
-        (15, 0.0, 0.0, 0.0, 8.0),
-    ]:
+    poses = [
+        # (frame, dz, sp_x, lean_y, sp_z, lead_hip_y, trail_hip_y, lead_knee, trail_knee, arm_drop, elbow, fcurl)
+        (1,  -0.04, 10.0, side_sign *  6.0, -side_sign *  6.0, side_sign * 10.0, -side_sign *  8.0, 22.0, 18.0, 74.0, 48.0, 52.0),
+        (4,  -0.12, 16.0, side_sign * 22.0, -side_sign * 14.0, side_sign * 26.0, -side_sign * 14.0, 44.0, 22.0, 70.0, 72.0, 64.0),
+        (8,  -0.09, 14.0, side_sign * 16.0, -side_sign * 10.0, side_sign * 20.0, -side_sign * 10.0, 36.0, 26.0, 72.0, 62.0, 56.0),
+        (12, -0.04,  8.0, side_sign *  6.0, -side_sign *  4.0, side_sign *  8.0, -side_sign *  6.0, 18.0, 14.0, 75.0, 34.0, 40.0),
+        (15,  0.00,  3.0, 0.0, 0.0, 0.0, 0.0, 8.0, 8.0, 78.0, 18.0, 26.0),
+    ]
+    for f, dz, sp_x, lean_y, sp_z, lead_hy, trail_hy, lead_k, trail_k, arm_drop, elbow, fcurl in poses:
         key_bone_loc_armature(arm, "J_Bip_C_Hips", f, 0.0, 0.0, dz)
-        key_armature_rot(arm, "J_Bip_C_Spine", f, world_rx=deg(10.0), world_ry=deg(lean_y))
-        key_armature_rot(arm, "J_Bip_L_UpperLeg", f, world_rx=-deg(14.0), world_ry=deg(hip_y))
-        key_armature_rot(arm, "J_Bip_R_UpperLeg", f, world_rx=-deg(14.0), world_ry=-deg(hip_y * 0.6))
-        key_armature_rot(arm, "J_Bip_L_LowerLeg", f, world_rx=deg(knee))
-        key_armature_rot(arm, "J_Bip_R_LowerLeg", f, world_rx=deg(knee))
-        key_armature_rot(arm, "J_Bip_L_UpperArm", f, world_rx=-deg(16.0), world_ry=deg(68.0))
-        key_armature_rot(arm, "J_Bip_R_UpperArm", f, world_rx=-deg(16.0), world_ry=-deg(68.0))
-        key_armature_rot(arm, "J_Bip_L_LowerArm", f, world_rx=-deg(58.0))
-        key_armature_rot(arm, "J_Bip_R_LowerArm", f, world_rx=-deg(58.0))
-        key_fingers(arm, f, 55.0, 30.0)
+        key_armature_rot(arm, "J_Bip_C_Spine", f, world_rx=deg(sp_x), world_ry=deg(lean_y), world_rz=deg(sp_z))
+        key_armature_rot(arm, "J_Bip_C_Chest", f, world_rx=deg(sp_x * 0.25), world_rz=-deg(sp_z * 0.3))
+        key_armature_rot(arm, "J_Bip_C_Head", f, world_rx=-deg(sp_x * 0.55))
+        if side_sign > 0.0:
+            key_armature_rot(arm, "J_Bip_L_UpperLeg", f, world_rx=-deg(22.0), world_ry=deg(lead_hy))
+            key_armature_rot(arm, "J_Bip_R_UpperLeg", f, world_rx=-deg(10.0), world_ry=deg(trail_hy))
+            key_armature_rot(arm, "J_Bip_L_LowerLeg", f, world_rx=deg(lead_k))
+            key_armature_rot(arm, "J_Bip_R_LowerLeg", f, world_rx=deg(trail_k))
+        else:
+            key_armature_rot(arm, "J_Bip_R_UpperLeg", f, world_rx=-deg(22.0), world_ry=deg(lead_hy))
+            key_armature_rot(arm, "J_Bip_L_UpperLeg", f, world_rx=-deg(10.0), world_ry=deg(trail_hy))
+            key_armature_rot(arm, "J_Bip_R_LowerLeg", f, world_rx=deg(lead_k))
+            key_armature_rot(arm, "J_Bip_L_LowerLeg", f, world_rx=deg(trail_k))
+        key_armature_rot(arm, "J_Bip_L_UpperArm", f, world_rx=-deg(24.0), world_ry=deg(arm_drop))
+        key_armature_rot(arm, "J_Bip_R_UpperArm", f, world_rx=-deg(24.0), world_ry=-deg(arm_drop))
+        key_armature_rot(arm, "J_Bip_L_LowerArm", f, world_rx=-deg(elbow), world_ry=deg(26.0))
+        key_armature_rot(arm, "J_Bip_R_LowerArm", f, world_rx=-deg(elbow), world_ry=-deg(26.0))
+        key_fingers(arm, f, fcurl, fcurl * 0.55)
     push_to_nla(arm, act)
 
 

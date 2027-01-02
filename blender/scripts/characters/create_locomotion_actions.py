@@ -228,40 +228,60 @@ def build_locomotion(
 
 
 def build_jump(arm):
+    """AAA MMORPG jump: tucked arms (no wide flare), bent elbows, dynamic back-view silhouette."""
     act = start_action(arm, "Jump")
-    for f, dz, lh, lk, rh, rk, arm_drop, arm_x, elbow, fcurl in [
-        (1, -0.05, -18.0, 35.0, -18.0, 35.0, 72.0, 14.0, 42.0, 50.0),
-        (7, 0.06, -34.0, 65.0, 15.0, 30.0, 56.0, -28.0, 58.0, 58.0),
-        (16, 0.03, -26.0, 52.0, 10.0, 25.0, 62.0, -18.0, 48.0, 48.0),
-    ]:
+    # (frame, dz, spine_x, chest_x, head_x, lh, lk, lf, rh, rk, rf, arm_drop, la_x, ra_x, le, re, fcurl)
+    poses = [
+        # f1: Athletic crouch coil, arms tucked close behind hips
+        (1,  -0.08, 16.0,  6.0, -14.0, -32.0, 56.0, -14.0, -28.0, 52.0, -12.0, 74.0,  26.0,  20.0, 62.0, 58.0, 62.0),
+        # f4: Snappy takeoff — lead knee high, trail leg extending cleanly, both arms lifting high
+        (4,   0.04,  6.0, -5.0,  -4.0, -52.0, 86.0,  24.0,  18.0, 22.0,  34.0, 62.0, -64.0, -54.0, 82.0, 78.0, 68.0),
+        # f9: Clean MMORPG airborne apex (both arms clearly raised)
+        (9,   0.07,  9.0, -3.0,  -6.0, -44.0, 82.0,  26.0,  14.0, 56.0,  28.0, 58.0, -50.0, -44.0, 70.0, 66.0, 58.0),
+        # f13: Smooth descent ease
+        (13,  0.03,  7.0, -1.0,  -5.0, -32.0, 64.0,  18.0,  12.0, 42.0,  20.0, 57.0, -48.0, -44.0, 60.0, 58.0, 48.0),
+        # f16: Seamless match into Fall opening pose
+        (16,  0.00,  6.0, -2.0,  -4.0, -26.0, 56.0,  14.0,  10.0, 34.0,  16.0, 48.0, -64.0, -62.0, 54.0, 54.0, 42.0),
+    ]
+    for f, dz, sp_x, ch_x, hd_x, lh, lk, lf, rh, rk, rf, arm_drop, la_x, ra_x, le, re, fcurl in poses:
         key_bone_loc_armature(arm, "J_Bip_C_Hips", f, 0.0, 0.0, dz)
-        key_armature_rot(arm, "J_Bip_C_Spine", f, world_rx=deg(8.0))
+        key_armature_rot(arm, "J_Bip_C_Hips", f, world_rx=deg(sp_x * 0.22))
+        key_armature_rot(arm, "J_Bip_C_Spine", f, world_rx=deg(sp_x))
+        key_armature_rot(arm, "J_Bip_C_Chest", f, world_rx=deg(ch_x))
+        key_armature_rot(arm, "J_Bip_C_Head", f, world_rx=deg(hd_x))
         key_armature_rot(arm, "J_Bip_L_UpperLeg", f, world_rx=deg(lh))
         key_armature_rot(arm, "J_Bip_L_LowerLeg", f, world_rx=deg(lk))
+        key_armature_rot(arm, "J_Bip_L_Foot", f, world_rx=deg(lf))
         key_armature_rot(arm, "J_Bip_R_UpperLeg", f, world_rx=deg(rh))
         key_armature_rot(arm, "J_Bip_R_LowerLeg", f, world_rx=deg(rk))
-        key_armature_rot(arm, "J_Bip_L_UpperArm", f, world_rx=deg(arm_x), world_ry=deg(arm_drop))
-        key_armature_rot(arm, "J_Bip_R_UpperArm", f, world_rx=deg(arm_x), world_ry=-deg(arm_drop))
-        key_armature_rot(arm, "J_Bip_L_LowerArm", f, world_rx=-deg(elbow), world_ry=deg(25.0))
-        key_armature_rot(arm, "J_Bip_R_LowerArm", f, world_rx=-deg(elbow), world_ry=-deg(25.0))
-        key_fingers(arm, f, curl_deg=fcurl, thumb_curl_deg=fcurl * 0.55)
+        key_armature_rot(arm, "J_Bip_R_Foot", f, world_rx=deg(rf))
+        key_armature_rot(arm, "J_Bip_L_UpperArm", f, world_rx=deg(la_x), world_ry=deg(arm_drop))
+        key_armature_rot(arm, "J_Bip_R_UpperArm", f, world_rx=deg(ra_x), world_ry=-deg(arm_drop))
+        key_armature_rot(arm, "J_Bip_L_LowerArm", f, world_rx=-deg(le), world_ry=deg(34.0))
+        key_armature_rot(arm, "J_Bip_R_LowerArm", f, world_rx=-deg(re), world_ry=-deg(34.0))
+        key_fingers(arm, f, curl_deg=fcurl, thumb_curl_deg=fcurl * 0.58)
     push_to_nla(arm, act)
 
 
 def build_fall(arm):
+    """Tucked AAA MMORPG mid-air fall pose: arms close to torso, bent elbows, curled hands."""
     act = start_action(arm, "Fall")
-    for f, sway in [(1, -3.0), (13, 3.0), (25, -3.0)]:
+    for f, sway in [(1, -2.5), (13, 2.5), (25, -2.5)]:
         key_bone_loc_armature(arm, "J_Bip_C_Hips", f, 0.0, 0.0, 0.0)
         key_armature_rot(arm, "J_Bip_C_Spine", f, world_rx=deg(6.0))
-        key_armature_rot(arm, "J_Bip_L_UpperLeg", f, world_rx=-deg(20.0 + sway))
-        key_armature_rot(arm, "J_Bip_L_LowerLeg", f, world_rx=deg(38.0))
+        key_armature_rot(arm, "J_Bip_C_Chest", f, world_rx=deg(-2.0))
+        key_armature_rot(arm, "J_Bip_C_Head", f, world_rx=deg(-4.0))
+        key_armature_rot(arm, "J_Bip_L_UpperLeg", f, world_rx=-deg(26.0 + sway))
+        key_armature_rot(arm, "J_Bip_L_LowerLeg", f, world_rx=deg(56.0))
+        key_armature_rot(arm, "J_Bip_L_Foot", f, world_rx=deg(14.0))
         key_armature_rot(arm, "J_Bip_R_UpperLeg", f, world_rx=deg(10.0 - sway))
-        key_armature_rot(arm, "J_Bip_R_LowerLeg", f, world_rx=deg(22.0))
-        key_armature_rot(arm, "J_Bip_L_UpperArm", f, world_rx=-deg(8.0), world_ry=deg(56.0 - sway))
-        key_armature_rot(arm, "J_Bip_R_UpperArm", f, world_rx=-deg(8.0), world_ry=-deg(56.0 - sway))
-        key_armature_rot(arm, "J_Bip_L_LowerArm", f, world_rx=-deg(28.0))
-        key_armature_rot(arm, "J_Bip_R_LowerArm", f, world_rx=-deg(28.0))
-        key_fingers(arm, f, curl_deg=28.0, thumb_curl_deg=16.0)
+        key_armature_rot(arm, "J_Bip_R_LowerLeg", f, world_rx=deg(34.0))
+        key_armature_rot(arm, "J_Bip_R_Foot", f, world_rx=deg(16.0))
+        key_armature_rot(arm, "J_Bip_L_UpperArm", f, world_rx=-deg(64.0 + sway * 0.4), world_ry=deg(48.0 - sway * 0.6))
+        key_armature_rot(arm, "J_Bip_R_UpperArm", f, world_rx=-deg(62.0 - sway * 0.4), world_ry=-deg(48.0 - sway * 0.6))
+        key_armature_rot(arm, "J_Bip_L_LowerArm", f, world_rx=-deg(54.0), world_ry=deg(26.0))
+        key_armature_rot(arm, "J_Bip_R_LowerArm", f, world_rx=-deg(54.0), world_ry=-deg(26.0))
+        key_fingers(arm, f, curl_deg=42.0, thumb_curl_deg=24.0)
     push_to_nla(arm, act)
 
 
@@ -295,32 +315,32 @@ def process_character(cfg):
     build_idle(arm)
     build_locomotion(
         arm, "Walk", end_frame=29,
-        leg_fwd_deg=22.0, leg_back_deg=18.0,
-        knee_front_deg=12.0, knee_back_deg=40.0,
-        arm_drop_deg=78.0, arm_fwd_deg=20.0, arm_back_deg=15.0,
-        elbow_fwd_deg=25.0, elbow_back_deg=15.0,
-        forearm_twist_deg=0.0, wrist_lag_deg=5.0,
-        finger_curl_deg=26.0, thumb_curl_deg=15.0,
+        leg_fwd_deg=24.0, leg_back_deg=18.0,
+        knee_front_deg=12.0, knee_back_deg=42.0,
+        arm_drop_deg=78.0, arm_fwd_deg=26.0, arm_back_deg=20.0,
+        elbow_fwd_deg=26.0, elbow_back_deg=16.0,
+        forearm_twist_deg=24.0, wrist_lag_deg=4.0,
+        finger_curl_deg=42.0, thumb_curl_deg=24.0,
         bob_m=0.03, lean_fwd_deg=3.0, twist_deg=5.0,
     )
     build_locomotion(
         arm, "Run", end_frame=21,
-        leg_fwd_deg=36.0, leg_back_deg=28.0,
-        knee_front_deg=28.0, knee_back_deg=68.0,
-        arm_drop_deg=79.0, arm_fwd_deg=38.0, arm_back_deg=30.0,
-        elbow_fwd_deg=86.0, elbow_back_deg=80.0,
+        leg_fwd_deg=38.0, leg_back_deg=30.0,
+        knee_front_deg=28.0, knee_back_deg=70.0,
+        arm_drop_deg=79.0, arm_fwd_deg=44.0, arm_back_deg=36.0,
+        elbow_fwd_deg=90.0, elbow_back_deg=84.0,
         forearm_twist_deg=42.0, wrist_lag_deg=7.0,
-        finger_curl_deg=58.0, thumb_curl_deg=32.0,
+        finger_curl_deg=60.0, thumb_curl_deg=34.0,
         bob_m=0.045, lean_fwd_deg=12.0, twist_deg=7.0,
     )
     build_locomotion(
         arm, "Sprint", end_frame=17,
-        leg_fwd_deg=44.0, leg_back_deg=34.0,
-        knee_front_deg=34.0, knee_back_deg=80.0,
-        arm_drop_deg=79.0, arm_fwd_deg=48.0, arm_back_deg=38.0,
-        elbow_fwd_deg=92.0, elbow_back_deg=84.0,
+        leg_fwd_deg=46.0, leg_back_deg=36.0,
+        knee_front_deg=34.0, knee_back_deg=82.0,
+        arm_drop_deg=79.0, arm_fwd_deg=54.0, arm_back_deg=44.0,
+        elbow_fwd_deg=95.0, elbow_back_deg=88.0,
         forearm_twist_deg=48.0, wrist_lag_deg=8.0,
-        finger_curl_deg=68.0, thumb_curl_deg=38.0,
+        finger_curl_deg=70.0, thumb_curl_deg=40.0,
         bob_m=0.055, lean_fwd_deg=17.0, twist_deg=9.0,
     )
     build_jump(arm)

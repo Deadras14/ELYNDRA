@@ -7,7 +7,7 @@ extends Node3D
 
 const WORLD_SCENE_PATH := "res://scenes/world/verdant_reach.tscn"
 const CHAR_SELECT_SCENE_PATH := "res://scenes/ui/character_select.tscn"
-const LOGO_PATH := "res://assets/ui/elyndra_logo.png"
+const LOGO_MAIN_PATH := "res://assets/ui/branding/elyndra_logo_main.png"
 const RUINS_DIR := "res://assets/models/ruins/mossback_ruins/"
 const NATURE_DIR := "res://assets/environments/stylized_nature/"
 const FOREST_DIR := "res://assets/environments/forgotten_forest/"
@@ -30,6 +30,7 @@ var _time: float = 0.0
 
 var _ui_layer: CanvasLayer
 var _menu_card: PanelContainer
+var _enter_btn: Button
 var _active_hero_lbl: Label
 var _settings_panel: PanelContainer
 var _credits_panel: PanelContainer
@@ -348,46 +349,16 @@ func _build_menu_ui() -> void:
 	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
 	_menu_card.add_child(vbox)
 
-	# Framed Logo + Title Header
-	var header := HBoxContainer.new()
-	header.alignment = BoxContainer.ALIGNMENT_CENTER
-	header.add_theme_constant_override("separation", 10)
-	vbox.add_child(header)
-
-	var logo_tex: Texture2D = load(LOGO_PATH) as Texture2D
+	# High-resolution transparent ELYNDRA Main Logo
+	var logo_tex: Texture2D = load(LOGO_MAIN_PATH) as Texture2D
 	if logo_tex != null:
-		var logo_frame := PanelContainer.new()
-		var lf_style := StyleBoxFlat.new()
-		lf_style.bg_color = Color(0.04, 0.07, 0.09, 0.92)
-		lf_style.border_color = Color("#e8c878")
-		lf_style.set_border_width_all(2)
-		lf_style.set_corner_radius_all(10)
-		lf_style.set_content_margin_all(3)
-		logo_frame.add_theme_stylebox_override("panel", lf_style)
 		var logo := TextureRect.new()
 		logo.name = "ElyndraLogo"
 		logo.texture = logo_tex
 		logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		logo.custom_minimum_size = Vector2(52.0, 52.0)
-		logo_frame.add_child(logo)
-		header.add_child(logo_frame)
-
-	var title_box := VBoxContainer.new()
-	title_box.add_theme_constant_override("separation", 1)
-	header.add_child(title_box)
-
-	var title_lbl := Label.new()
-	title_lbl.text = "ELYNDRA"
-	title_lbl.add_theme_font_size_override("font_size", 25)
-	title_lbl.add_theme_color_override("font_color", Color("#f6dc96"))
-	title_box.add_child(title_lbl)
-
-	var sub_lbl := Label.new()
-	sub_lbl.text = "Echoes of the Forgotten Realm"
-	sub_lbl.add_theme_font_size_override("font_size", 10)
-	sub_lbl.add_theme_color_override("font_color", Color(0.82, 0.88, 0.84))
-	title_box.add_child(sub_lbl)
+		logo.custom_minimum_size = Vector2(248.0, 96.0)
+		vbox.add_child(logo)
 
 	_active_hero_lbl = Label.new()
 	_active_hero_lbl.name = "ActiveHeroSummary"
@@ -396,9 +367,9 @@ func _build_menu_ui() -> void:
 	_active_hero_lbl.add_theme_color_override("font_color", Color("#8ff0b8"))
 	vbox.add_child(_active_hero_lbl)
 
-	var enter_btn: Button = _make_menu_button("EnterWorldButton", "Enter World", true)
-	enter_btn.pressed.connect(_on_enter_world)
-	vbox.add_child(enter_btn)
+	_enter_btn = _make_menu_button("EnterWorldButton", "Enter World", true)
+	_enter_btn.pressed.connect(_on_enter_world)
+	vbox.add_child(_enter_btn)
 
 	var char_btn: Button = _make_menu_button("CharacterSelectButton", "Character Selection")
 	char_btn.pressed.connect(_on_character_select)
@@ -552,15 +523,28 @@ func _refresh_active_hero_label() -> void:
 	if store == null:
 		_active_hero_lbl.text = "Warden Ready"
 		return
+	if not store.has_valid_active_character():
+		_active_hero_lbl.text = "No adventurers found · Create a Hero"
+		_active_hero_lbl.add_theme_color_override("font_color", Color("#f2c17e"))
+		if _enter_btn != null:
+			_enter_btn.disabled = true
+		return
 	var p: Dictionary = store.get_active_profile()
 	_active_hero_lbl.text = "Active: %s · Lv.%d %s" % [
 		str(p.get("name", "Kaelen")),
 		int(p.get("level", 1)),
 		str(p.get("archetype", "Warden")),
 	]
+	_active_hero_lbl.add_theme_color_override("font_color", Color("#8ff0b8"))
+	if _enter_btn != null:
+		_enter_btn.disabled = false
 
 
 func _on_enter_world() -> void:
+	var store: CharacterProfileStore = _get_store()
+	if store != null and not store.has_valid_active_character():
+		get_tree().change_scene_to_file(CHAR_SELECT_SCENE_PATH)
+		return
 	get_tree().change_scene_to_file(WORLD_SCENE_PATH)
 
 

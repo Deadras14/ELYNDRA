@@ -314,7 +314,7 @@ func _build_player_bar() -> void:
 	row.add_theme_constant_override("separation", 10)
 	_player_bar_panel.add_child(row)
 
-	var logo_tex: Texture2D = load("res://assets/ui/elyndra_logo.png") as Texture2D
+	var logo_tex: Texture2D = load("res://assets/ui/branding/elyndra_hud_emblem.png") as Texture2D
 	if logo_tex != null:
 		var badge := TextureRect.new()
 		badge.texture = logo_tex

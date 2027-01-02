@@ -30,6 +30,7 @@ const RARITY_COLORS := {
 
 var profiles: Array[Dictionary] = []
 var active_character_id: String = ""
+var _has_save_file: bool = false
 
 # Global user settings persisted alongside profiles
 var camera_shake_enabled: bool = true
@@ -39,11 +40,17 @@ var high_quality_graphics: bool = true
 
 func _ready() -> void:
 	load_store()
-	if profiles.is_empty():
+	if not _has_save_file and profiles.is_empty():
 		_seed_default_profiles()
 		save_store()
-	if active_character_id.is_empty() or get_profile_by_id(active_character_id).is_empty():
+	if profiles.is_empty():
+		active_character_id = ""
+	elif active_character_id.is_empty() or get_profile_by_id(active_character_id).is_empty():
 		active_character_id = str(profiles[0].get("id", ""))
+
+
+func has_valid_active_character() -> bool:
+	return not active_character_id.is_empty() and not get_profile_by_id(active_character_id).is_empty()
 
 
 func _seed_default_profiles() -> void:
@@ -236,12 +243,15 @@ func create_character(char_name: String, is_male: bool, tint_name: String = "Cla
 
 
 func delete_character(char_id: String) -> bool:
-	if profiles.size() <= 1:
+	if char_id.is_empty():
 		return false
 	for i in range(profiles.size()):
 		if str(profiles[i].get("id", "")) == char_id:
 			profiles.remove_at(i)
-			if active_character_id == char_id:
+			if profiles.is_empty():
+				active_character_id = ""
+				active_character_changed.emit({})
+			elif active_character_id == char_id:
 				active_character_id = str(profiles[0].get("id", ""))
 				active_character_changed.emit(profiles[0])
 			save_store()
@@ -368,10 +378,12 @@ func save_store() -> void:
 		return
 	f.store_string(JSON.stringify(payload, "\t"))
 	f.close()
+	_has_save_file = true
 
 
 func load_store() -> void:
 	if not FileAccess.file_exists(SAVE_PATH):
+		_has_save_file = false
 		return
 	var f: FileAccess = FileAccess.open(SAVE_PATH, FileAccess.READ)
 	if f == null:
@@ -381,14 +393,19 @@ func load_store() -> void:
 	var parsed: Variant = JSON.parse_string(raw)
 	if not (parsed is Dictionary):
 		return
+	_has_save_file = true
 	var data: Dictionary = parsed as Dictionary
 	var loaded_profiles: Variant = data.get("profiles", [])
-	if loaded_profiles is Array and (loaded_profiles as Array).size() > 0:
-		profiles.clear()
+	profiles.clear()
+	if loaded_profiles is Array:
 		for entry in (loaded_profiles as Array):
 			if entry is Dictionary:
 				profiles.append(entry as Dictionary)
 	active_character_id = str(data.get("active_character_id", ""))
+	if profiles.is_empty():
+		active_character_id = ""
+	elif get_profile_by_id(active_character_id).is_empty():
+		active_character_id = str(profiles[0].get("id", ""))
 	var st: Variant = data.get("settings", {})
 	if st is Dictionary:
 		var sd: Dictionary = st as Dictionary

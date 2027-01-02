@@ -11,7 +11,8 @@ const WORLD_SCENE_PATH := "res://scenes/world/verdant_reach.tscn"
 const MAIN_MENU_SCENE_PATH := "res://scenes/ui/main_menu.tscn"
 const HERO_MALE_PATH := "res://assets/characters/male/HERO_MALE_ANIMATED.glb"
 const HERO_FEMALE_PATH := "res://assets/characters/female/HERO_FEMALE_ANIMATED.glb"
-const LOGO_PATH := "res://assets/ui/elyndra_logo.png"
+const LOGO_HEADER_PATH := "res://assets/ui/branding/elyndra_logo_charselect.png"
+const HUD_EMBLEM_PATH := "res://assets/ui/branding/elyndra_hud_emblem.png"
 const RUINS_DIR := "res://assets/models/ruins/mossback_ruins/"
 const NATURE_DIR := "res://assets/environments/stylized_nature/"
 const FOREST_DIR := "res://assets/environments/forgotten_forest/"
@@ -30,6 +31,11 @@ var _preview_pivot: Node3D
 var _preview_model: Node3D
 var _anim_ctrl: PlayerAnimationController
 var _camera: Camera3D
+var _selection_ring: MeshInstance3D
+var _selection_ring_mat: StandardMaterial3D
+var _selection_light: OmniLight3D
+var _selection_particles: GPUParticles3D
+var _select_sfx_player: AudioStreamPlayer
 var _motes_mm: MultiMeshInstance3D
 var _mote_origins: Array[Vector3] = []
 var _mote_phases: Array[float] = []
@@ -57,6 +63,8 @@ var _detail_stats: Label
 var _detail_weapon_lbl: Label
 var _detail_armor_lbl: Label
 var _detail_acc_lbl: Label
+var _enter_world_btn: Button
+var _empty_roster_panel: PanelContainer
 
 var _create_panel: PanelContainer
 var _create_name_input: LineEdit
@@ -94,8 +102,10 @@ func _init_noise() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	if _anim_ctrl != null:
+	if _anim_ctrl != null and _preview_model != null and is_instance_valid(_preview_model):
 		_anim_ctrl.update_locomotion(delta, 0.0, 0.0, true)
+		_preview_model.position.x = 0.0
+		_preview_model.position.z = 0.0
 	if _preview_pivot != null:
 		_preview_pivot.rotation.y = lerp_angle(_preview_pivot.rotation.y, _target_yaw, clampf(12.0 * delta, 0.0, 1.0))
 	if _motes_mm != null and _motes_mm.multimesh != null:
@@ -108,7 +118,7 @@ func _process(delta: float) -> void:
 
 
 func _is_point_over_ui(pos: Vector2) -> bool:
-	for panel in [_left_panel, _detail_panel, _create_panel, _confirm_delete_panel, _rot_row]:
+	for panel in [_left_panel, _detail_panel, _create_panel, _confirm_delete_panel, _empty_roster_panel, _rot_row]:
 		if panel != null and panel.visible and panel.get_global_rect().has_point(pos):
 			return true
 	return false
@@ -243,6 +253,7 @@ func _build_3d_stage() -> void:
 
 	_build_stage_grass()
 	_build_stage_motes()
+	_build_selection_vfx_and_sfx()
 
 	_preview_pivot = Node3D.new()
 	_preview_pivot.name = "HeroPreviewPivot"
@@ -328,6 +339,134 @@ func _build_stage_motes() -> void:
 	add_child(_motes_mm)
 
 
+func _build_selection_vfx_and_sfx() -> void:
+	# Magical circular platform selection ring
+	_selection_ring = MeshInstance3D.new()
+	_selection_ring.name = "SelectionMagicRing"
+	var torus := TorusMesh.new()
+	torus.inner_radius = 1.04
+	torus.outer_radius = 1.24
+	torus.rings = 24
+	torus.ring_segments = 12
+	_selection_ring.mesh = torus
+	_selection_ring_mat = StandardMaterial3D.new()
+	_selection_ring_mat.albedo_color = Color(0.95, 0.82, 0.42, 0.0)
+	_selection_ring_mat.emission_enabled = true
+	_selection_ring_mat.emission = Color(0.42, 0.94, 0.86)
+	_selection_ring_mat.emission_energy_multiplier = 2.4
+	_selection_ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_selection_ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_selection_ring.material_override = _selection_ring_mat
+	_selection_ring.position = Vector3(0.0, 0.30, 0.0)
+	_selection_ring.visible = false
+	add_child(_selection_ring)
+
+	# Warm golden selection light flash
+	_selection_light = OmniLight3D.new()
+	_selection_light.name = "SelectionFlashLight"
+	_selection_light.light_color = Color("#ffd97d")
+	_selection_light.light_energy = 0.0
+	_selection_light.omni_range = 6.0
+	_selection_light.position = Vector3(0.0, 1.4, 0.8)
+	add_child(_selection_light)
+
+	# Mobile-safe controlled magical particle burst (24 particles, one-shot)
+	_selection_particles = GPUParticles3D.new()
+	_selection_particles.name = "SelectionMagicParticles"
+	_selection_particles.amount = 24
+	_selection_particles.lifetime = 0.85
+	_selection_particles.one_shot = true
+	_selection_particles.explosiveness = 0.82
+	_selection_particles.emitting = false
+	_selection_particles.position = Vector3(0.0, 0.35, 0.0)
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING
+	pm.emission_ring_radius = 1.15
+	pm.emission_ring_inner_radius = 0.85
+	pm.emission_ring_height = 0.12
+	pm.direction = Vector3(0.0, 1.0, 0.0)
+	pm.spread = 18.0
+	pm.initial_velocity_min = 1.2
+	pm.initial_velocity_max = 2.4
+	pm.gravity = Vector3(0.0, -0.3, 0.0)
+	pm.scale_min = 0.5
+	pm.scale_max = 1.1
+	pm.color = Color(0.98, 0.88, 0.50, 0.90)
+	_selection_particles.process_material = pm
+	var pmesh := SphereMesh.new()
+	pmesh.radius = 0.032
+	pmesh.height = 0.064
+	pmesh.radial_segments = 6
+	pmesh.rings = 4
+	var pmat := StandardMaterial3D.new()
+	pmat.albedo_color = Color(0.98, 0.90, 0.56, 0.9)
+	pmat.emission_enabled = true
+	pmat.emission = Color(0.45, 0.94, 0.86)
+	pmat.emission_energy_multiplier = 2.0
+	pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pmesh.material = pmat
+	_selection_particles.draw_pass_1 = pmesh
+	add_child(_selection_particles)
+
+	# Procedural crystalline selection chime SFX (auto-muted headless or when muted in settings)
+	_select_sfx_player = AudioStreamPlayer.new()
+	_select_sfx_player.name = "SelectionChimePlayer"
+	_select_sfx_player.stream = _build_selection_chime_wav()
+	_select_sfx_player.volume_db = -10.0
+	add_child(_select_sfx_player)
+
+
+func _build_selection_chime_wav() -> AudioStreamWAV:
+	var sample_rate: int = 22050
+	var dur: float = 0.32
+	var count: int = int(float(sample_rate) * dur)
+	var data := PackedByteArray()
+	data.resize(count * 2)
+	for i in range(count):
+		var t: float = float(i) / float(sample_rate)
+		var env_amp: float = exp(-t * 8.5) * minf(t * 45.0, 1.0)
+		var sig: float = (sin(TAU * 523.25 * t) * 0.55 + sin(TAU * 783.99 * t) * 0.35 + sin(TAU * 1046.5 * t) * 0.20) * env_amp * 0.45
+		var s16: int = clampi(int(sig * 32767.0), -32768, 32767)
+		data[i * 2] = s16 & 0xFF
+		data[i * 2 + 1] = (s16 >> 8) & 0xFF
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = sample_rate
+	wav.stereo = false
+	wav.data = data
+	return wav
+
+
+func _trigger_selection_effects() -> void:
+	if _selection_ring != null and _selection_ring_mat != null:
+		_selection_ring.visible = true
+		_selection_ring.scale = Vector3(0.75, 1.0, 0.75)
+		_selection_ring_mat.albedo_color.a = 0.88
+		var rtw: Tween = create_tween()
+		rtw.set_parallel(true)
+		rtw.tween_property(_selection_ring, "scale", Vector3(1.38, 1.0, 1.38), 0.65).set_ease(Tween.EASE_OUT)
+		rtw.tween_property(_selection_ring_mat, "albedo_color:a", 0.0, 0.65)
+		rtw.chain().tween_callback(func() -> void:
+			if _selection_ring != null:
+				_selection_ring.visible = false
+		)
+	if _selection_light != null:
+		_selection_light.light_energy = 2.6
+		var ltw: Tween = create_tween()
+		ltw.tween_property(_selection_light, "light_energy", 0.0, 0.55).set_ease(Tween.EASE_OUT)
+	if _selection_particles != null:
+		_selection_particles.restart()
+		_selection_particles.emitting = true
+	if _detail_panel != null and _detail_panel.visible:
+		_detail_panel.modulate = Color(1.0, 1.0, 1.0, 0.45)
+		var dtw: Tween = create_tween()
+		dtw.tween_property(_detail_panel, "modulate:a", 1.0, 0.25).set_ease(Tween.EASE_OUT)
+	var store: CharacterProfileStore = _get_store()
+	var is_muted: bool = store.audio_muted if store != null else false
+	if _select_sfx_player != null and not is_muted and DisplayServer.get_name() != "headless":
+		_select_sfx_player.play()
+
+
 func _find_first_mesh(node: Node) -> Mesh:
 	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
 		return (node as MeshInstance3D).mesh
@@ -402,20 +541,22 @@ func _build_ui() -> void:
 	_ui_layer.name = "CharacterSelectUI"
 	add_child(_ui_layer)
 
-	var title := Label.new()
-	title.text = "CHARACTER SELECTION"
-	title.anchor_left = 0.5
-	title.anchor_right = 0.5
-	title.offset_left = -160.0
-	title.offset_right = 160.0
-	title.offset_top = 12.0
-	title.offset_bottom = 38.0
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 17)
-	title.add_theme_color_override("font_color", Color("#f4dc96"))
-	title.add_theme_constant_override("outline_size", 3)
-	title.add_theme_color_override("font_outline_color", Color(0.04, 0.06, 0.08, 0.9))
-	_ui_layer.add_child(title)
+	# Official Character Selection Logo Header
+	var hdr_logo_tex: Texture2D = load(LOGO_HEADER_PATH) as Texture2D
+	if hdr_logo_tex != null:
+		var logo_hdr := TextureRect.new()
+		logo_hdr.name = "CharSelectLogo"
+		logo_hdr.texture = hdr_logo_tex
+		logo_hdr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		logo_hdr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		logo_hdr.anchor_left = 0.5
+		logo_hdr.anchor_right = 0.5
+		logo_hdr.offset_left = -135.0
+		logo_hdr.offset_right = 135.0
+		logo_hdr.offset_top = 4.0
+		logo_hdr.offset_bottom = 66.0
+		logo_hdr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_ui_layer.add_child(logo_hdr)
 
 	# Left Panel: Character Roster Cards
 	_left_panel = PanelContainer.new()
@@ -571,12 +712,62 @@ func _build_ui() -> void:
 	_detail_acc_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	rvbox.add_child(_detail_acc_lbl)
 
-	var enter_btn: Button = _make_button("EnterWorldFromSelectBtn", "Enter World", true)
-	enter_btn.pressed.connect(func() -> void: get_tree().change_scene_to_file(WORLD_SCENE_PATH))
-	rvbox.add_child(enter_btn)
+	_enter_world_btn = _make_button("EnterWorldFromSelectBtn", "Enter World", true)
+	_enter_world_btn.pressed.connect(_on_enter_world_pressed)
+	rvbox.add_child(_enter_world_btn)
 
+	_build_empty_roster_panel()
 	_build_create_panel()
 	_build_delete_confirm_modal()
+
+
+func _build_empty_roster_panel() -> void:
+	_empty_roster_panel = PanelContainer.new()
+	_empty_roster_panel.name = "EmptyRosterPanel"
+	_empty_roster_panel.anchor_left = 0.5
+	_empty_roster_panel.anchor_right = 0.5
+	_empty_roster_panel.anchor_top = 0.5
+	_empty_roster_panel.anchor_bottom = 0.5
+	_empty_roster_panel.offset_left = -175.0
+	_empty_roster_panel.offset_right = 175.0
+	_empty_roster_panel.offset_top = -95.0
+	_empty_roster_panel.offset_bottom = 95.0
+	_empty_roster_panel.visible = false
+	_empty_roster_panel.add_theme_stylebox_override("panel", _make_panel_style(GOLD_BORDER, 14, 2))
+	_ui_layer.add_child(_empty_roster_panel)
+
+	var evbox := VBoxContainer.new()
+	evbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	evbox.add_theme_constant_override("separation", 10)
+	_empty_roster_panel.add_child(evbox)
+
+	var title_l := Label.new()
+	title_l.text = "No adventurers found"
+	title_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_l.add_theme_font_size_override("font_size", 18)
+	title_l.add_theme_color_override("font_color", Color("#f6dc96"))
+	evbox.add_child(title_l)
+
+	var sub_l := Label.new()
+	sub_l.text = "Your journey begins with a new hero."
+	sub_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sub_l.add_theme_font_size_override("font_size", 12)
+	sub_l.add_theme_color_override("font_color", Color(0.86, 0.90, 0.88))
+	evbox.add_child(sub_l)
+
+	var empty_create_btn: Button = _make_button("EmptyCreateCharacterBtn", "+ Create Character", true)
+	empty_create_btn.custom_minimum_size = Vector2(210.0, 38.0)
+	empty_create_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	empty_create_btn.pressed.connect(_open_create_mode)
+	evbox.add_child(empty_create_btn)
+
+
+func _on_enter_world_pressed() -> void:
+	var store: CharacterProfileStore = _get_store()
+	if store == null or not store.has_valid_active_character():
+		return
+	get_tree().change_scene_to_file(WORLD_SCENE_PATH)
 
 
 func _build_create_panel() -> void:
@@ -705,7 +896,7 @@ func _refresh_slot_list() -> void:
 	if store == null:
 		return
 	var active_id: String = store.active_character_id
-	var emblem_tex: Texture2D = load(LOGO_PATH) as Texture2D
+	var emblem_tex: Texture2D = load(HUD_EMBLEM_PATH) as Texture2D
 	for p in store.profiles:
 		var cid: String = str(p.get("id", ""))
 		var is_sel: bool = cid == active_id
@@ -781,24 +972,44 @@ func _refresh_slot_list() -> void:
 			store.select_character(cid)
 			_target_yaw = 0.0
 			_refresh_slot_list()
-			_load_active_preview()
+			_load_active_preview(true)
 		)
 		_slot_list_box.add_child(card_btn)
 
+	var is_empty: bool = store.profiles.is_empty()
 	_create_btn.disabled = store.profiles.size() >= CharacterProfileStore.MAX_SLOTS
-	_delete_btn.disabled = store.profiles.size() <= 1
+	_delete_btn.disabled = is_empty
+	if _enter_world_btn != null:
+		_enter_world_btn.disabled = not store.has_valid_active_character()
+	if _empty_roster_panel != null and not _create_panel.visible:
+		_empty_roster_panel.visible = is_empty
+	if _detail_panel != null and not _create_panel.visible:
+		_detail_panel.visible = not is_empty
+	if _rot_row != null:
+		_rot_row.visible = not is_empty or _create_panel.visible
 
 
-func _load_active_preview() -> void:
+func _clear_preview_model() -> void:
+	if _anim_ctrl != null:
+		_anim_ctrl.teardown()
+	if _preview_model != null:
+		_preview_pivot.remove_child(_preview_model)
+		_preview_model.queue_free()
+		_preview_model = null
+
+
+func _load_active_preview(play_effects: bool = false) -> void:
 	var store: CharacterProfileStore = _get_store()
-	if store == null:
+	if store == null or not store.has_valid_active_character():
+		_clear_preview_model()
 		return
 	var p: Dictionary = store.get_active_profile()
 	if p.is_empty():
+		_clear_preview_model()
 		return
 	var is_male: bool = bool(p.get("is_male", true))
 	var tint_name: String = str(p.get("outfit_tint", "Classic"))
-	_preview_hero_model(is_male, tint_name)
+	_preview_hero_model(is_male, tint_name, play_effects)
 
 	var stats: Dictionary = store.get_total_stats(p)
 	var hp_val: int = int(stats.get("hp", 100))
@@ -834,13 +1045,8 @@ func _load_active_preview() -> void:
 	_detail_acc_lbl.add_theme_color_override("font_color", store.get_rarity_color(str(acc_item.get("rarity", "Common"))))
 
 
-func _preview_hero_model(is_male: bool, tint_name: String) -> void:
-	if _anim_ctrl != null:
-		_anim_ctrl.teardown()
-	if _preview_model != null:
-		_preview_pivot.remove_child(_preview_model)
-		_preview_model.queue_free()
-		_preview_model = null
+func _preview_hero_model(is_male: bool, tint_name: String, play_intro: bool = false) -> void:
+	_clear_preview_model()
 
 	var path: String = HERO_MALE_PATH if is_male else HERO_FEMALE_PATH
 	var scene: PackedScene = load(path) as PackedScene
@@ -852,24 +1058,68 @@ func _preview_hero_model(is_male: bool, tint_name: String) -> void:
 	var store: CharacterProfileStore = _get_store()
 	var tint_col: Color = store.get_outfit_tint_color(tint_name) if store != null else Color.WHITE
 	ToonShaderApplier.apply_to_node(_preview_model, tint_col)
+	_ground_preview_model(_preview_model)
 	if _anim_ctrl != null:
 		_anim_ctrl.setup(_preview_model, null)
+		if play_intro:
+			_anim_ctrl.trigger_combat_action("power_up", 0.65, 1.45)
+	if play_intro:
+		_trigger_selection_effects()
+
+
+func _ground_preview_model(model: Node3D) -> void:
+	var min_y: float = _compute_min_mesh_y(model, Transform3D.IDENTITY)
+	if is_finite(min_y):
+		model.position = Vector3(0.0, -min_y, 0.0)
+	else:
+		model.position = Vector3.ZERO
+
+
+func _compute_min_mesh_y(node: Node, parent_xform: Transform3D) -> float:
+	var cur: Transform3D = parent_xform
+	if node is Node3D:
+		cur = parent_xform * (node as Node3D).transform
+	var best: float = 1e+64
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.mesh != null:
+			var aabb: AABB = mi.mesh.get_aabb()
+			for ix in [0.0, 1.0]:
+				for iy in [0.0, 1.0]:
+					for iz in [0.0, 1.0]:
+						var corner: Vector3 = aabb.position + Vector3(aabb.size.x * ix, aabb.size.y * iy, aabb.size.z * iz)
+						best = minf(best, (cur * corner).y)
+	for c in node.get_children():
+		best = minf(best, _compute_min_mesh_y(c, cur))
+	return best
 
 
 func _open_create_mode() -> void:
 	_detail_panel.visible = false
+	if _empty_roster_panel != null:
+		_empty_roster_panel.visible = false
 	_create_panel.visible = true
+	if _rot_row != null:
+		_rot_row.visible = true
 	_create_name_input.text = ""
 	_create_is_male = true
 	_create_tint_name = "Classic"
 	_tint_label.text = "Outfit Style: Classic"
 	_target_yaw = 0.0
-	_preview_hero_model(_create_is_male, _create_tint_name)
+	_preview_hero_model(_create_is_male, _create_tint_name, false)
 
 
 func _close_create_mode() -> void:
 	_create_panel.visible = false
-	_detail_panel.visible = true
+	var store: CharacterProfileStore = _get_store()
+	var is_empty: bool = store == null or store.profiles.is_empty()
+	_detail_panel.visible = not is_empty
+	if _empty_roster_panel != null:
+		_empty_roster_panel.visible = is_empty
+	if _rot_row != null:
+		_rot_row.visible = not is_empty
+	if is_empty:
+		_clear_preview_model()
 
 
 func _cycle_create_tint() -> void:
@@ -889,14 +1139,16 @@ func _confirm_create_character() -> void:
 	if not created.is_empty():
 		_close_create_mode()
 		_refresh_slot_list()
-		_load_active_preview()
+		_load_active_preview(true)
 
 
 func _request_delete_selected() -> void:
 	var store: CharacterProfileStore = _get_store()
-	if store == null or store.profiles.size() <= 1:
+	if store == null or store.profiles.is_empty():
 		return
 	var p: Dictionary = store.get_active_profile()
+	if p.is_empty():
+		return
 	_pending_delete_id = str(p.get("id", ""))
 	_confirm_delete_label.text = "Delete hero \"%s\"?\nThis action cannot be undone." % str(p.get("name", ""))
 	_confirm_delete_panel.visible = true
@@ -909,4 +1161,4 @@ func _confirm_delete_character() -> void:
 		store.delete_character(_pending_delete_id)
 		_pending_delete_id = ""
 		_refresh_slot_list()
-		_load_active_preview()
+		_load_active_preview(false)

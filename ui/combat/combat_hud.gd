@@ -43,6 +43,7 @@ var _selected_item_id: String = ""
 var _status_panel: PanelContainer
 var _status_body_label: Label
 var _pause_menu_panel: PanelContainer
+var _adventure_menu: AdventurePauseMenu
 var _lore_panel: PanelContainer
 var _lore_title_label: Label
 var _lore_body_label: Label
@@ -102,6 +103,8 @@ func bind_actors(player_node: PlayerController, enemy_node: EnemyBase, dummy_nod
 	_enemy = enemy_node
 	_dummy = dummy_node
 	if _player != null:
+		if _adventure_menu != null:
+			_adventure_menu.bind_player(_player)
 		_refresh_hero_name(_player.get_active_hero_name())
 		if not _player.hero_changed.is_connected(_refresh_hero_name):
 			_player.hero_changed.connect(_refresh_hero_name)
@@ -187,12 +190,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.keycode == KEY_ESCAPE:
 			if is_lore_panel_open():
 				hide_lore_panel()
+			elif _adventure_menu != null and _adventure_menu.visible:
+				_adventure_menu.close_menu()
 			elif _drawer_panel != null and _drawer_panel.visible:
 				_drawer_panel.visible = false
 			elif _status_panel != null and _status_panel.visible:
 				_status_panel.visible = false
-			elif _pause_menu_panel != null:
-				_pause_menu_panel.visible = not _pause_menu_panel.visible
+			elif _adventure_menu != null:
+				_adventure_menu.open_tab("Map")
+		elif event.keycode == KEY_M:
+			open_adventure_menu("Map")
+		elif event.keycode == KEY_J:
+			open_adventure_menu("Journal")
 		elif event.keycode == KEY_I:
 			_toggle_drawer("Inventory")
 		elif event.keycode == KEY_C:
@@ -447,7 +456,12 @@ func _build_utility_pill() -> void:
 	var menu_btn: Button = _make_pill_button("Menu")
 	menu_btn.name = "SettingsMenuButton"
 	menu_btn.pressed.connect(func() -> void:
-		if _pause_menu_panel != null:
+		if _adventure_menu != null:
+			if _adventure_menu.visible:
+				_adventure_menu.close_menu()
+			else:
+				_adventure_menu.open_tab("Map")
+		elif _pause_menu_panel != null:
 			_pause_menu_panel.visible = not _pause_menu_panel.visible
 	)
 	_utility_row.add_child(menu_btn)
@@ -773,6 +787,12 @@ func _build_drawer_and_notifications() -> void:
 	var main_btn: Button = _make_pill_button("Return to Main Menu")
 	main_btn.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/ui/main_menu.tscn"))
 	mvbox.add_child(main_btn)
+
+	# Full-screen Zelda-inspired Adventure Pause Menu (Map, Inventory, Journal, Status, Abilities, System)
+	_adventure_menu = AdventurePauseMenu.new()
+	_adventure_menu.z_index = 40
+	_adventure_menu.game_saved.connect(func() -> void: show_notification("ADVENTURE SAVED!", 2.2))
+	add_child(_adventure_menu)
 
 	_notif_label = Label.new()
 	_notif_label.name = "CombatNotificationLabel"
@@ -1373,6 +1393,15 @@ func show_region_banner(region_name: String, subtitle: String = "") -> void:
 		if _region_banner_panel != null:
 			_region_banner_panel.visible = false
 	)
+
+
+func get_adventure_menu() -> AdventurePauseMenu:
+	return _adventure_menu
+
+
+func open_adventure_menu(tab_name: String = "Map") -> void:
+	if _adventure_menu != null:
+		_adventure_menu.open_tab(tab_name)
 
 
 func set_quest_text(text: String) -> void:

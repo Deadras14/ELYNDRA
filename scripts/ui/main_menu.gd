@@ -32,6 +32,7 @@ var _ui_layer: CanvasLayer
 var _menu_card: PanelContainer
 var _enter_btn: Button
 var _active_hero_lbl: Label
+var _ambient_player: AudioStreamPlayer
 var _settings_panel: PanelContainer
 var _credits_panel: PanelContainer
 var _shake_check: CheckButton
@@ -43,6 +44,7 @@ func _ready() -> void:
 	_init_noise()
 	_build_3d_backdrop()
 	_build_menu_ui()
+	_build_ambient_audio()
 	_refresh_active_hero_label()
 	_animate_menu_entrance()
 
@@ -367,11 +369,11 @@ func _build_menu_ui() -> void:
 	_active_hero_lbl.add_theme_color_override("font_color", Color("#8ff0b8"))
 	vbox.add_child(_active_hero_lbl)
 
-	_enter_btn = _make_menu_button("EnterWorldButton", "Enter World", true)
+	_enter_btn = _make_menu_button("EnterWorldButton", "Continue Adventure", true)
 	_enter_btn.pressed.connect(_on_enter_world)
 	vbox.add_child(_enter_btn)
 
-	var char_btn: Button = _make_menu_button("CharacterSelectButton", "Character Selection")
+	var char_btn: Button = _make_menu_button("CharacterSelectButton", "New Adventure / Heroes")
 	char_btn.pressed.connect(_on_character_select)
 	vbox.add_child(char_btn)
 
@@ -463,9 +465,55 @@ func _build_settings_modal() -> void:
 		var st: CharacterProfileStore = _get_store()
 		if st != null:
 			st.apply_settings(_shake_check.button_pressed, _mute_check.button_pressed, _quality_check.button_pressed)
+		_sync_ambient_audio()
 		_settings_panel.visible = false
 	)
 	vbox.add_child(save_btn)
+
+
+func _build_ambient_audio() -> void:
+	_ambient_player = AudioStreamPlayer.new()
+	_ambient_player.name = "TitleAmbientMusic"
+	_ambient_player.volume_db = -16.0
+	var sr: int = 22050
+	var dur: float = 3.0
+	var n: int = int(float(sr) * dur)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	for i in range(n):
+		var t: float = float(i) / float(sr)
+		var env_loop: float = sin(PI * (t / dur))
+		var chord: float = (
+			sin(TAU * 220.0 * t) * 0.35
+			+ sin(TAU * 261.63 * t) * 0.25
+			+ sin(TAU * 329.63 * t) * 0.22
+			+ sin(TAU * 392.0 * t) * 0.14
+		) * (0.45 + 0.55 * env_loop) * 0.30
+		var s16: int = clampi(int(chord * 32767.0), -32768, 32767)
+		data[i * 2] = s16 & 0xFF
+		data[i * 2 + 1] = (s16 >> 8) & 0xFF
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = sr
+	wav.stereo = false
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_begin = 0
+	wav.loop_end = n
+	wav.data = data
+	_ambient_player.stream = wav
+	add_child(_ambient_player)
+	_sync_ambient_audio()
+
+
+func _sync_ambient_audio() -> void:
+	if _ambient_player == null:
+		return
+	var st: CharacterProfileStore = _get_store()
+	var muted: bool = st.audio_muted if st != null else false
+	if muted or DisplayServer.get_name() == "headless":
+		_ambient_player.stop()
+	elif not _ambient_player.playing:
+		_ambient_player.play()
 
 
 func _build_credits_modal() -> void:
@@ -530,10 +578,11 @@ func _refresh_active_hero_label() -> void:
 			_enter_btn.disabled = true
 		return
 	var p: Dictionary = store.get_active_profile()
-	_active_hero_lbl.text = "Active: %s · Lv.%d %s" % [
+	_active_hero_lbl.text = "%s · Lv.%d %s\n%s" % [
 		str(p.get("name", "Kaelen")),
 		int(p.get("level", 1)),
 		str(p.get("archetype", "Warden")),
+		store.get_saved_progress_summary(p),
 	]
 	_active_hero_lbl.add_theme_color_override("font_color", Color("#8ff0b8"))
 	if _enter_btn != null:

@@ -111,9 +111,9 @@ func _run() -> void:
 	var status_btn: Button = hud.find_child("StatusButton", true, false) as Button
 	var status_panel: Control = hud.find_child("CharacterStatusPanel", true, false) as Control
 	var menu_btn: Button = hud.find_child("SettingsMenuButton", true, false) as Button
-	var menu_panel: Control = hud.find_child("InGameMenuPanel", true, false) as Control
+	var menu_panel: Control = hud.find_child("AdventurePauseMenu", true, false) as Control
 	_check(status_btn != null and status_panel != null, "StatusButton and CharacterStatusPanel found")
-	_check(menu_btn != null and menu_panel != null, "SettingsMenuButton and InGameMenuPanel found")
+	_check(menu_btn != null and menu_panel != null, "SettingsMenuButton and AdventurePauseMenu found")
 	if status_btn != null and status_panel != null:
 		status_btn.pressed.emit()
 		_check(status_panel.visible, "StatusButton opens CharacterStatusPanel")
@@ -121,9 +121,9 @@ func _run() -> void:
 		_check(not status_panel.visible, "StatusButton closes CharacterStatusPanel")
 	if menu_btn != null and menu_panel != null:
 		menu_btn.pressed.emit()
-		_check(menu_panel.visible, "SettingsMenuButton opens InGameMenuPanel")
+		_check(menu_panel.visible, "SettingsMenuButton opens AdventurePauseMenu")
 		menu_btn.pressed.emit()
-		_check(not menu_panel.visible, "SettingsMenuButton closes InGameMenuPanel")
+		_check(not menu_panel.visible, "SettingsMenuButton closes AdventurePauseMenu")
 
 	# Skill Buttons: Ember, Frost, Aegis
 	for entry in [

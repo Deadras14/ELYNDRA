@@ -8,6 +8,7 @@ extends Node
 signal profiles_changed()
 signal active_character_changed(profile: Dictionary)
 signal equipment_changed(profile: Dictionary)
+signal world_progress_changed(profile: Dictionary)
 signal settings_changed()
 
 const SAVE_PATH := "user://elyndra_characters.json"
@@ -26,6 +27,47 @@ const RARITY_COLORS := {
 	"Uncommon": Color("#4ce08a"),
 	"Rare": Color("#5cb8ff"),
 	"Relic": Color("#f5c85b"),
+}
+
+const VERDANT_LOCATIONS := {
+	"arrival_clearing": {
+		"name": "Arrival Clearing",
+		"type": "waystone",
+		"pos": Vector2(0.0, 22.0),
+		"desc": "Sunlit southern clearing where travelers enter the Verdant Reach.",
+		"waystone_id": "arrival_waystone",
+	},
+	"whispering_brook": {
+		"name": "Whispering Brook",
+		"type": "landmark",
+		"pos": Vector2(-14.0, -4.0),
+		"desc": "Shallow crystal stream crossed by mossy stepping stones.",
+	},
+	"mossy_hollow": {
+		"name": "Mossy Hollow",
+		"type": "landmark",
+		"pos": Vector2(-24.0, -4.0),
+		"desc": "Secluded western grove hiding the ancient Sunleaf Sigil.",
+	},
+	"sunken_watchpost": {
+		"name": "Sunken Watchpost",
+		"type": "encounter",
+		"pos": Vector2(16.0, -2.0),
+		"desc": "Ruined eastern outpost patrolled by a vigilant Forest Scout.",
+	},
+	"forgotten_shrine": {
+		"name": "Forgotten Shrine",
+		"type": "shrine",
+		"pos": Vector2(0.0, -21.5),
+		"desc": "Elevated northern terrace housing the dormant Shrine Seal.",
+		"waystone_id": "shrine_waystone",
+	},
+	"sanctum_overlook": {
+		"name": "Sanctum Overlook",
+		"type": "shrine",
+		"pos": Vector2(0.0, -34.0),
+		"desc": "Quiet stone dais beyond the Ancient Gate overlooking the realm.",
+	},
 }
 
 var profiles: Array[Dictionary] = []
@@ -111,7 +153,140 @@ func _make_default_profile(char_id: String, char_name: String, is_male: bool, ti
 			"accessory": "amber_charm",
 		},
 		"inventory": _default_starter_inventory(),
+		"world_progress": _default_world_progress(),
 	}
+
+
+func _default_world_progress() -> Dictionary:
+	return {
+		"region": "The Verdant Reach",
+		"discovered_locations": ["arrival_clearing"],
+		"unlocked_waystones": ["arrival_waystone"],
+		"shrine_activated": false,
+		"relic_collected": false,
+		"scout_defeated": false,
+	}
+
+
+func ensure_world_progress(profile: Dictionary) -> Dictionary:
+	if profile.is_empty():
+		return _default_world_progress()
+	if not profile.has("world_progress") or not (profile["world_progress"] is Dictionary):
+		profile["world_progress"] = _default_world_progress()
+	return profile["world_progress"] as Dictionary
+
+
+func discover_location(loc_id: String) -> bool:
+	if not VERDANT_LOCATIONS.has(loc_id):
+		return false
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return false
+	var wp: Dictionary = ensure_world_progress(p)
+	var disc: Array = wp.get("discovered_locations", []) as Array
+	if disc.has(loc_id):
+		return false
+	disc.append(loc_id)
+	wp["discovered_locations"] = disc
+	save_store()
+	world_progress_changed.emit(p)
+	return true
+
+
+func unlock_waystone(ws_id: String) -> bool:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return false
+	var wp: Dictionary = ensure_world_progress(p)
+	var unlocked: Array = wp.get("unlocked_waystones", []) as Array
+	if unlocked.has(ws_id):
+		return false
+	unlocked.append(ws_id)
+	wp["unlocked_waystones"] = unlocked
+	save_store()
+	world_progress_changed.emit(p)
+	return true
+
+
+func is_waystone_unlocked(ws_id: String) -> bool:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return false
+	var wp: Dictionary = ensure_world_progress(p)
+	var unlocked: Array = wp.get("unlocked_waystones", []) as Array
+	return unlocked.has(ws_id)
+
+
+func set_world_flag(flag_name: String, val: bool) -> void:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return
+	var wp: Dictionary = ensure_world_progress(p)
+	if wp.get(flag_name, false) == val:
+		return
+	wp[flag_name] = val
+	save_store()
+	world_progress_changed.emit(p)
+
+
+func get_quests(profile: Dictionary = {}) -> Array[Dictionary]:
+	var p: Dictionary = profile if not profile.is_empty() else get_active_profile()
+	var wp: Dictionary = ensure_world_progress(p)
+	var shrine_done: bool = bool(wp.get("shrine_activated", false))
+	var relic_done: bool = bool(wp.get("relic_collected", false))
+	var scout_done: bool = bool(wp.get("scout_defeated", false))
+	return [
+		{
+			"id": "main_shrine",
+			"category": "Completed" if shrine_done else "Main",
+			"title": "Echoes of the Forgotten Shrine",
+			"location": "Forgotten Shrine (North Ridge)",
+			"desc": "Follow the Ancient Stone Trail north to awaken the dormant Shrine Seal and unseal the Ancient Gate.",
+			"objective": "Awaken the Forgotten Shrine Seal (%d/1)" % (1 if shrine_done else 0),
+			"reward": "+60 EXP · Sanctum Overlook Access",
+			"completed": shrine_done,
+		},
+		{
+			"id": "side_relic",
+			"category": "Completed" if relic_done else "Side",
+			"title": "The Lost Sunleaf Sigil",
+			"location": "Mossy Hollow (West of Whispering Brook)",
+			"desc": "Cross the shallow stepping-stone ford and follow the golden motes to recover the Warden's Sunleaf Sigil.",
+			"objective": "Collect the Sunleaf Sigil (%d/1)" % (1 if relic_done else 0),
+			"reward": "Sunleaf Sigil (Relic Accessory)",
+			"completed": relic_done,
+		},
+		{
+			"id": "side_scout",
+			"category": "Completed" if scout_done else "Side",
+			"title": "Sentinel of the Sunken Watchpost",
+			"location": "Sunken Watchpost (East Ruin)",
+			"desc": "Confront and defeat the Forest Scout patrolling the eastern ruins of the Verdant Reach.",
+			"objective": "Defeat the Watchpost Forest Scout (%d/1)" % (1 if scout_done else 0),
+			"reward": "+40 EXP · Safe Eastern Return Trail",
+			"completed": scout_done,
+		},
+	]
+
+
+func get_saved_progress_summary(profile: Dictionary = {}) -> String:
+	var p: Dictionary = profile if not profile.is_empty() else get_active_profile()
+	if p.is_empty():
+		return "No saved progress"
+	var wp: Dictionary = ensure_world_progress(p)
+	var disc: Array = wp.get("discovered_locations", []) as Array
+	var quests: Array[Dictionary] = get_quests(p)
+	var done_q: int = 0
+	for q in quests:
+		if bool(q.get("completed", false)):
+			done_q += 1
+	return "%s · %d/%d Discovered · %d/%d Quests" % [
+		str(wp.get("region", "The Verdant Reach")),
+		disc.size(),
+		VERDANT_LOCATIONS.size(),
+		done_q,
+		quests.size(),
+	]
 
 
 func _default_starter_inventory() -> Array[Dictionary]:

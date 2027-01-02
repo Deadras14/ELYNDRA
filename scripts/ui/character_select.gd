@@ -1015,10 +1015,11 @@ func _load_active_preview(play_effects: bool = false) -> void:
 	var hp_val: int = int(stats.get("hp", 100))
 	var mp_val: int = int(stats.get("mp", 100))
 	_detail_name.text = str(p.get("name", "Kaelen"))
-	_detail_meta.text = "Lv.%d %s · %s Style" % [
+	_detail_meta.text = "Lv.%d %s · %s Style\n%s" % [
 		int(p.get("level", 1)),
 		str(p.get("archetype", "Warden")),
 		tint_name,
+		store.get_saved_progress_summary(p),
 	]
 	_detail_hp_lbl.text = "HP: %d  (Gear +%d)" % [hp_val, int(stats.get("bonus_hp", 0))]
 	_detail_hp_bar.value = float(hp_val)

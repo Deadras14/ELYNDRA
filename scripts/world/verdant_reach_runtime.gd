@@ -55,6 +55,9 @@ var _shrine_seal: ShrineMechanismInteractable
 var _relic_pickup: CollectibleRelicInteractable
 var _ancient_gate: AncientGateInteractable
 var _checkpoint: CheckpointInteractable
+var _shrine_waystone: CheckpointInteractable
+var _waystone_positions: Dictionary = {}
+var _discovery_timer: float = 0.0
 
 
 func _ready() -> void:
@@ -87,6 +90,12 @@ func _process(delta: float) -> void:
 				base.z + cos(_atmo_time * 0.40 + ph) * 0.65
 			)
 			mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, pos))
+
+	# Throttled zone discovery check (every 0.35s, zero per-frame overhead)
+	_discovery_timer += delta
+	if _discovery_timer >= 0.35:
+		_discovery_timer = 0.0
+		_check_zone_discovery()
 
 
 func _init_noises() -> void:
@@ -722,14 +731,45 @@ func _build_interactables() -> void:
 		cp_vis.add_child(cp_light)
 
 	respawn_position = Vector3(0.0, _sample_height(0.0, 22.0) + 0.1, 22.0)
+	_waystone_positions["arrival_waystone"] = respawn_position
 	_checkpoint = CheckpointInteractable.new()
 	_checkpoint.name = "ArrivalWaystone"
+	_checkpoint.waystone_id = "arrival_waystone"
 	_checkpoint.position = cp_vis.position if cp_vis != null else Vector3(cp_pos.x, _sample_height(cp_pos.x, cp_pos.y), cp_pos.y)
 	_checkpoint.checkpoint_name = "Arrival Clearing Waystone"
 	_checkpoint.respawn_position = respawn_position
+	_checkpoint.waystone_light = cp_light
 	_checkpoint.add_child(_make_interact_sphere(2.2, 1.0))
 	_checkpoint.checkpoint_activated.connect(_on_checkpoint_activated)
+	_checkpoint.waystone_fast_travel_menu_requested.connect(_on_waystone_map_requested)
 	add_child(_checkpoint)
+
+	# F. Northern Forgotten Shrine Waystone (unlockable fast-travel destination)
+	var sw_pos := Vector2(4.6, -20.5)
+	var sw_vis: Node3D = _place_prop(FOREST_DIR + "rune_stone.glb", "ShrineWaystoneModel", sw_pos, -35.0, 0.90, "convex")
+	_weather_stone_materials(sw_vis)
+	var sw_light := OmniLight3D.new()
+	sw_light.name = "ShrineWaystoneLight"
+	sw_light.light_color = Color("#46ece0")
+	sw_light.light_energy = 1.0
+	sw_light.omni_range = 5.5
+	sw_light.position = Vector3(0.0, 1.3, 0.0)
+	if sw_vis != null:
+		sw_vis.add_child(sw_light)
+
+	var sw_spawn := Vector3(3.0, _sample_height(3.0, -19.5) + 0.1, -19.5)
+	_waystone_positions["shrine_waystone"] = sw_spawn
+	_shrine_waystone = CheckpointInteractable.new()
+	_shrine_waystone.name = "ShrineWaystone"
+	_shrine_waystone.waystone_id = "shrine_waystone"
+	_shrine_waystone.position = sw_vis.position if sw_vis != null else Vector3(sw_pos.x, _sample_height(sw_pos.x, sw_pos.y), sw_pos.y)
+	_shrine_waystone.checkpoint_name = "Forgotten Shrine Waystone"
+	_shrine_waystone.respawn_position = sw_spawn
+	_shrine_waystone.waystone_light = sw_light
+	_shrine_waystone.add_child(_make_interact_sphere(2.2, 1.0))
+	_shrine_waystone.checkpoint_activated.connect(_on_checkpoint_activated)
+	_shrine_waystone.waystone_fast_travel_menu_requested.connect(_on_waystone_map_requested)
+	add_child(_shrine_waystone)
 
 
 func _build_navigation_and_encounter() -> void:
@@ -790,6 +830,10 @@ func _spawn_player_and_hud() -> void:
 	add_child(_combat_hud)
 	_combat_hud.bind_actors(_player, _scout, null)
 	_combat_hud.show_region_banner("THE VERDANT REACH", "Forgotten Frontier of the Ancients")
+	if _combat_hud.get_adventure_menu() != null:
+		_combat_hud.get_adventure_menu().fast_travel_requested.connect(fast_travel_to_waystone)
+	if _scout != null and not _scout.defeated.is_connected(_on_watchpost_scout_defeated):
+		_scout.defeated.connect(_on_watchpost_scout_defeated)
 
 	_combat_feedback = CombatFeedback.new()
 	_combat_feedback.name = "CombatFeedback"
@@ -811,6 +855,10 @@ func _on_lore_requested(title: String, body: String) -> void:
 
 func _on_shrine_activated() -> void:
 	shrine_activated = true
+	var store: CharacterProfileStore = get_node_or_null("/root/CharacterStore") as CharacterProfileStore
+	if store != null:
+		store.set_world_flag("shrine_activated", true)
+		store.discover_location("forgotten_shrine")
 	if _ancient_gate != null:
 		_ancient_gate.unlock_and_open()
 	if _combat_hud != null:
@@ -831,6 +879,8 @@ func _on_relic_collected(relic_id: StringName, relic_name: String) -> void:
 		collected_relics.append(relic_id)
 	var store: CharacterProfileStore = get_node_or_null("/root/CharacterStore") as CharacterProfileStore
 	if store != null:
+		store.set_world_flag("relic_collected", true)
+		store.discover_location("mossy_hollow")
 		store.add_relic_to_active_inventory(
 			String(relic_id),
 			relic_name,
@@ -843,10 +893,60 @@ func _on_relic_collected(relic_id: StringName, relic_name: String) -> void:
 	_refresh_exploration_quest()
 
 
-func _on_checkpoint_activated(cp_name: String, pos: Vector3) -> void:
+func _on_checkpoint_activated(cp_name: String, pos: Vector3, waystone_id: String, newly_unlocked: bool) -> void:
 	respawn_position = pos
+	var store: CharacterProfileStore = get_node_or_null("/root/CharacterStore") as CharacterProfileStore
+	if store != null:
+		if waystone_id == "shrine_waystone":
+			store.discover_location("forgotten_shrine")
+		else:
+			store.discover_location("arrival_clearing")
 	if _combat_hud != null:
-		_combat_hud.show_notification("CHECKPOINT: %s" % cp_name, 2.4)
+		var prefix: String = "WAYSTONE UNLOCKED: " if newly_unlocked else "WAYSTONE RESTORED: "
+		_combat_hud.show_notification(prefix + cp_name, 2.4)
+
+
+func _on_waystone_map_requested(_waystone_id: String) -> void:
+	if _combat_hud != null:
+		_combat_hud.open_adventure_menu("Map")
+
+
+func fast_travel_to_waystone(waystone_id: String) -> bool:
+	var store: CharacterProfileStore = get_node_or_null("/root/CharacterStore") as CharacterProfileStore
+	if store != null and not store.is_waystone_unlocked(waystone_id):
+		return false
+	if not _waystone_positions.has(waystone_id) or _player == null or not is_instance_valid(_player):
+		return false
+	var dest: Vector3 = _waystone_positions[waystone_id] as Vector3
+	_player.global_position = dest
+	_player.velocity = Vector3.ZERO
+	respawn_position = dest
+	if _combat_hud != null:
+		var label: String = "Forgotten Shrine" if waystone_id == "shrine_waystone" else "Arrival Clearing"
+		_combat_hud.show_notification("FAST TRAVELED TO %s" % label.to_upper(), 2.4)
+	return true
+
+
+func _on_watchpost_scout_defeated(_enemy: EnemyBase) -> void:
+	var store: CharacterProfileStore = get_node_or_null("/root/CharacterStore") as CharacterProfileStore
+	if store != null:
+		store.set_world_flag("scout_defeated", true)
+		store.discover_location("sunken_watchpost")
+
+
+func _check_zone_discovery() -> void:
+	if _player == null or not is_instance_valid(_player):
+		return
+	var store: CharacterProfileStore = get_node_or_null("/root/CharacterStore") as CharacterProfileStore
+	if store == null:
+		return
+	var p2 := Vector2(_player.global_position.x, _player.global_position.z)
+	for loc_id in CharacterProfileStore.VERDANT_LOCATIONS.keys():
+		var info: Dictionary = CharacterProfileStore.VERDANT_LOCATIONS[loc_id] as Dictionary
+		var lpos: Vector2 = info.get("pos", Vector2.ZERO) as Vector2
+		if p2.distance_to(lpos) <= 9.5:
+			if store.discover_location(String(loc_id)) and _combat_hud != null:
+				_combat_hud.show_notification("DISCOVERED: %s" % str(info.get("name", "")).to_upper(), 2.6)
 
 
 func _on_player_died() -> void:

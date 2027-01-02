@@ -57,6 +57,7 @@ var _anim_controller: PlayerAnimationController
 var _anim_events: PlayerAnimationEvents
 var _combat: PlayerCombatController
 var _abilities: PlayerAbilityController
+var _traversal: PlayerTraversalController
 
 var _showing_male: bool = true
 var _current_state: String = "idle"
@@ -129,6 +130,11 @@ func _ready() -> void:
 	add_child(_abilities)
 	_abilities.setup(self, _visual_root)
 
+	_traversal = PlayerTraversalController.new()
+	_traversal.name = "PlayerTraversalController"
+	add_child(_traversal)
+	_traversal.setup(self, _visual_root)
+
 	var store: CharacterProfileStore = get_node_or_null("/root/CharacterStore") as CharacterProfileStore
 	if store != null:
 		var prof: Dictionary = store.get_active_profile()
@@ -158,11 +164,15 @@ func _on_combat_block_changed(blocking: bool) -> void:
 
 
 func _on_combat_damaged(_info: DamageInfo) -> void:
+	if _traversal != null and _traversal.is_active():
+		_traversal.cancel_all(false)
 	if _anim_controller != null and (_combat == null or not _combat.is_blocking()):
 		_anim_controller.trigger_combat_action("hurt", 0.32, 1.5)
 
 
 func _on_combat_died() -> void:
+	if _traversal != null:
+		_traversal.cancel_all(true)
 	if _anim_controller != null:
 		_anim_controller.trigger_combat_action("death", -1.0, 1.1)
 
@@ -250,6 +260,8 @@ func set_character(is_male: bool) -> void:
 	ToonShaderApplier.apply_to_node(_hero_model, accent_tint)
 	_ground_hero_model(_hero_model)
 	_attach_hero_weapon()
+	if _traversal != null:
+		_traversal.attach_glider_to_hero(_hero_model, _showing_male)
 
 	if _anim_controller != null:
 		_anim_controller.setup(_hero_model, _anim_events)
@@ -369,6 +381,10 @@ func get_ability_controller() -> PlayerAbilityController:
 	return _abilities
 
 
+func get_traversal_controller() -> PlayerTraversalController:
+	return _traversal
+
+
 func set_touch_move(move_vec: Vector2) -> void:
 	_touch_move = move_vec.limit_length(1.0)
 
@@ -394,6 +410,16 @@ func trigger_sprint_burst(duration: float = 0.28) -> void:
 
 
 func trigger_jump() -> void:
+	if _traversal != null:
+		if _traversal.is_climbing():
+			_traversal.detach_climb(true)
+			return
+		if _traversal.is_gliding():
+			_traversal.stop_glide()
+			return
+		if not is_on_floor() and _traversal.can_start_glide():
+			_traversal.try_toggle_glide()
+			return
 	_jump_buffer_timer = jump_buffer_time
 	_jump_held = true
 
@@ -402,12 +428,33 @@ func release_jump() -> void:
 	_jump_held = false
 
 
+func trigger_climb_toggle() -> void:
+	if _traversal == null:
+		return
+	if _traversal.is_climbing():
+		_traversal.detach_climb(false)
+	else:
+		_traversal.try_start_climb()
+
+
+func trigger_glide_toggle() -> void:
+	if _traversal == null:
+		return
+	_traversal.try_toggle_glide()
+
+
 func trigger_interact() -> void:
 	_perform_interact()
 
 
 func trigger_dodge() -> void:
 	# One fresh press starts one dodge. Inputs during active or cooldown are ignored.
+	if _traversal != null and _traversal.is_active():
+		if _traversal.is_climbing():
+			_traversal.detach_climb(false)
+		elif _traversal.is_gliding():
+			_traversal.stop_glide()
+		return
 	if _is_dodging_active or _dodge_cooldown_timer > 0.0 or not is_on_floor():
 		return
 	var input_vec: Vector2 = _get_combined_move_input()
@@ -470,8 +517,11 @@ func _cancel_dodge(reset_cooldown: bool = false) -> void:
 		_combat.interrupt()
 	if _abilities != null:
 		_abilities.interrupt()
+	if _traversal != null:
+		_traversal.cancel_all(reset_cooldown)
 	if _anim_controller != null:
 		_anim_controller.cancel_dodge()
+		_anim_controller.set_traversal_state("none")
 	if _current_state == "dodge":
 		_current_state = "idle"
 		state_changed.emit("idle")
@@ -498,7 +548,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_pitch = clampf(_pitch - event.relative.y * 0.004, -1.1, 0.45)
 		_apply_camera_rotation()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		if _combat != null:
+		if _combat != null and (_traversal == null or not _traversal.is_active()):
 			if Input.is_key_pressed(KEY_SHIFT):
 				_combat.request_heavy_attack()
 			else:
@@ -506,19 +556,20 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey:
 		if event.pressed and not event.echo:
 			if event.keycode == KEY_SPACE:
-				_jump_buffer_timer = jump_buffer_time
-				_jump_held = true
+				trigger_jump()
+			elif event.keycode == KEY_F:
+				trigger_climb_toggle()
 			elif event.keycode == KEY_CTRL or event.keycode == KEY_C:
 				trigger_dodge()
-			elif event.keycode == KEY_J and _combat != null:
+			elif event.keycode == KEY_J and _combat != null and (_traversal == null or not _traversal.is_active()):
 				_combat.request_light_attack()
-			elif event.keycode == KEY_K and _combat != null:
+			elif event.keycode == KEY_K and _combat != null and (_traversal == null or not _traversal.is_active()):
 				_combat.request_heavy_attack()
-			elif event.keycode == KEY_Q and _combat != null:
+			elif event.keycode == KEY_Q and _combat != null and (_traversal == null or not _traversal.is_active()):
 				_combat.set_block_held(true)
 			elif event.keycode == KEY_E:
 				_perform_interact()
-			elif event.keycode == KEY_X:
+			elif event.keycode == KEY_X and (_traversal == null or not _traversal.is_active()):
 				toggle_weapon_drawn()
 		elif not event.pressed:
 			if event.keycode == KEY_Q and _combat != null:
@@ -537,10 +588,31 @@ func _physics_process(delta: float) -> void:
 	_smooth_yaw = lerp_angle(_smooth_yaw, _yaw, cam_t)
 	_smooth_pitch = lerpf(_smooth_pitch, _pitch, cam_t)
 	_apply_camera_rotation()
+	_update_traversal_camera_framing(delta)
 	var on_floor: bool = is_on_floor()
 	var input_vec: Vector2 = _get_combined_move_input()
 	var is_sprinting: bool = Input.is_key_pressed(KEY_SHIFT) or _touch_sprint
 	var is_walking: bool = Input.is_key_pressed(KEY_ALT)
+
+	# --- ACTIVE TRAVERSAL (CLIMB / MANTLE / GLIDE) ---
+	if _traversal != null:
+		if not _traversal.is_active():
+			var passive_dir: Vector3 = _camera_relative_direction(input_vec)
+			_traversal.tick_passive(delta, input_vec, passive_dir, on_floor, _is_dodging_active)
+		if _traversal.is_active():
+			_coyote_timer = 0.0
+			_jump_buffer_timer = 0.0
+			_air_time = 0.0
+			_peak_fall_speed = 0.0
+			_traversal.tick_active(delta, input_vec, _camera_relative_direction(input_vec))
+			if _anim_controller != null:
+				_anim_controller.set_traversal_state(_traversal.get_mode_name(), _traversal.get_climb_move_speed())
+				_anim_controller.update_locomotion(delta, Vector2(velocity.x, velocity.z).length(), velocity.y, false)
+			_was_on_floor = is_on_floor()
+			_update_locomotion_state(input_vec, is_sprinting, is_walking)
+			return
+		elif _anim_controller != null:
+			_anim_controller.set_traversal_state("none")
 
 	if _spawn_settle_frames > 0:
 		_spawn_settle_frames -= 1
@@ -711,9 +783,28 @@ func _camera_relative_direction(input_vec: Vector2) -> Vector3:
 	return dir.normalized()
 
 
+func _update_traversal_camera_framing(delta: float) -> void:
+	if _spring_arm == null or _camera_pivot == null:
+		return
+	var target_len: float = 4.9
+	var target_y: float = 1.52
+	if _traversal != null:
+		if _traversal.is_climbing() or _traversal.is_mantling():
+			target_len = 4.3
+			target_y = 1.66
+		elif _traversal.is_gliding():
+			target_len = 5.6
+			target_y = 1.72
+	var t: float = clampf(6.0 * delta, 0.0, 1.0)
+	_spring_arm.spring_length = lerpf(_spring_arm.spring_length, target_len, t)
+	_camera_pivot.position.y = lerpf(_camera_pivot.position.y, target_y, t)
+
+
 func _update_locomotion_state(input_vec: Vector2, is_sprinting: bool, is_walking: bool) -> void:
 	var next_state: String = "idle"
-	if _is_dodging_active:
+	if _traversal != null and _traversal.is_active():
+		next_state = _traversal.get_mode_name()
+	elif _is_dodging_active:
 		next_state = "dodge"
 	elif not is_on_floor():
 		next_state = "jump" if velocity.y > 0.5 else "fall"

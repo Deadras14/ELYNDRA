@@ -69,6 +69,7 @@ var _block_start_timer := 0.0
 var _is_blocking := false
 var _is_dead := false
 var _prototype_state := ""
+var _traversal_state := ""
 
 
 func setup(hero_root: Node, events_node: PlayerAnimationEvents = null) -> bool:
@@ -124,6 +125,7 @@ func teardown() -> void:
 	_is_blocking = false
 	_is_dead = false
 	_prototype_state = ""
+	_traversal_state = ""
 	_current_sm_state = "Locomotion"
 
 
@@ -245,6 +247,33 @@ func set_prototype_state(state_name: String) -> void:
 		_travel(state_name)
 
 
+## Authoritative gameplay traversal animation state: "climb", "mantle", "glide", or "none" / "".
+func set_traversal_state(mode: String, climb_move_speed: float = 0.0) -> void:
+	if mode.is_empty() or mode == "none":
+		_traversal_state = ""
+		return
+	match mode:
+		"climb":
+			if climb_move_speed > 0.2 and _resolved_clips.has("climb_up"):
+				_traversal_state = "ClimbUp"
+			elif _resolved_clips.has("climb_idle"):
+				_traversal_state = "ClimbIdle"
+			else:
+				_traversal_state = "ClimbUp" if _resolved_clips.has("climb_up") else ""
+		"mantle":
+			_traversal_state = "Mantle" if _resolved_clips.has("climb_up") else ("Jump" if _resolved_clips.has("jump") else "")
+			if anim_tree != null and _traversal_state == "Mantle":
+				anim_tree.set("parameters/Mantle/time_scale/scale", 1.75)
+		"glide":
+			_traversal_state = "Glide" if _resolved_clips.has("fall") else ""
+			if anim_tree != null and _traversal_state == "Glide":
+				anim_tree.set("parameters/Glide/time_scale/scale", 0.45)
+		_:
+			_traversal_state = ""
+	if not _traversal_state.is_empty():
+		_travel(_traversal_state)
+
+
 func is_dodging() -> bool:
 	return _dodge_timer > 0.0
 
@@ -300,6 +329,8 @@ func update_locomotion(delta: float, horizontal_speed: float, vertical_velocity:
 	var target_state := _current_sm_state
 	if _is_dead:
 		target_state = "Death"
+	elif not _traversal_state.is_empty():
+		target_state = _traversal_state
 	elif not _prototype_state.is_empty():
 		target_state = _prototype_state
 	elif _dodge_timer > 0.0:
@@ -639,6 +670,8 @@ func _build_animation_tree() -> void:
 	_add_anim_state(sm, &"CrouchWalk", "crouch_walk", Vector2(-220.0, 250.0))
 	_add_anim_state(sm, &"ClimbIdle", "climb_idle", Vector2(420.0, -80.0))
 	_add_anim_state(sm, &"ClimbUp", "climb_up", Vector2(420.0, 0.0))
+	_add_scaled_anim_state(sm, &"Mantle", "climb_up", Vector2(420.0, -160.0))
+	_add_scaled_anim_state(sm, &"Glide", "fall", Vector2(420.0, -240.0))
 	_add_anim_state(sm, &"SwimIdle", "swim_idle", Vector2(420.0, 90.0))
 	_add_anim_state(sm, &"SwimForward", "swim_fwd", Vector2(420.0, 170.0))
 

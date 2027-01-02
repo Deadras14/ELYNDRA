@@ -22,6 +22,8 @@ var _status_label: Label
 var _controls_visible: bool = false
 var _message_label: Label
 var _interact_btn: Button
+var _climb_btn: Button
+var _glide_btn: Button
 var _sprint_btn: TextureButton
 var _sprint_active_ring: Panel
 var _sprint_badge: Label
@@ -43,6 +45,9 @@ func bind_player(player: PlayerController) -> void:
 			_player.interaction_target_changed.disconnect(_on_interaction_target_changed)
 		if _player.interacted.is_connected(_on_interacted):
 			_player.interacted.disconnect(_on_interacted)
+		var old_trav: PlayerTraversalController = _player.get_traversal_controller()
+		if old_trav != null and old_trav.context_availability_changed.is_connected(_on_traversal_context_changed):
+			old_trav.context_availability_changed.disconnect(_on_traversal_context_changed)
 	_player = player
 	if _player != null:
 		if not _player.state_changed.is_connected(_on_status_updated):
@@ -53,6 +58,9 @@ func bind_player(player: PlayerController) -> void:
 			_player.interaction_target_changed.connect(_on_interaction_target_changed)
 		if not _player.interacted.is_connected(_on_interacted):
 			_player.interacted.connect(_on_interacted)
+		var trav: PlayerTraversalController = _player.get_traversal_controller()
+		if trav != null and not trav.context_availability_changed.is_connected(_on_traversal_context_changed):
+			trav.context_availability_changed.connect(_on_traversal_context_changed)
 	_refresh_status()
 
 
@@ -287,6 +295,23 @@ func _build_ui() -> void:
 			_player.trigger_interact()
 	)
 
+	# Contextual Phase 7 Traversal pills (Climb / Glide) — visible only when eligible
+	_climb_btn = _make_pill_button("Climb [F]", Vector2(-204.0, -290.0), Vector2(128.0, 38.0))
+	_climb_btn.name = "ContextClimbBtn"
+	_climb_btn.visible = false
+	_climb_btn.pressed.connect(func() -> void:
+		if _player != null:
+			_player.trigger_climb_toggle()
+	)
+
+	_glide_btn = _make_pill_button("Glide [Space]", Vector2(-204.0, -290.0), Vector2(138.0, 38.0))
+	_glide_btn.name = "ContextGlideBtn"
+	_glide_btn.visible = false
+	_glide_btn.pressed.connect(func() -> void:
+		if _player != null:
+			_player.trigger_glide_toggle()
+	)
+
 
 func _make_medallion_button(node_name: String, tex_path: String, btn_offset: Vector2, diameter: float, active_tint: Color) -> TextureButton:
 	var btn := TextureButton.new()
@@ -442,11 +467,32 @@ func _refresh_status() -> void:
 	if _status_label == null or _player == null:
 		return
 	var speed: float = Vector2(_player.velocity.x, _player.velocity.z).length()
-	_status_label.text = "[F3] %s | State: %s | Speed: %.1f m/s\nWASD Move | Shift Sprint | Ctrl Dodge | Alt Walk | Space Jump\nJ/LMB Attack | K/Shift+LMB Heavy | Q Block | 1/2/3 Skills | E Interact | Tab Swap" % [
+	_status_label.text = "[F3] %s | State: %s | Speed: %.1f m/s\nWASD Move | Shift Sprint | Ctrl Dodge | Alt Walk | Space Jump / Air: Glide\nF Climb | J/LMB Attack | K/Shift+LMB Heavy | Q Block | 1/2/3 Skills | E Interact" % [
 		_player.get_active_hero_name(),
 		_player.get_current_state(),
 		speed,
 	]
+
+
+func _on_traversal_context_changed(can_climb: bool, can_glide: bool, active_mode: String) -> void:
+	if _climb_btn != null:
+		if active_mode == "climb":
+			_climb_btn.visible = true
+			_climb_btn.text = "Drop [F]"
+		elif can_climb and active_mode == "none":
+			_climb_btn.visible = true
+			_climb_btn.text = "Climb [F]"
+		else:
+			_climb_btn.visible = false
+	if _glide_btn != null:
+		if active_mode == "glide":
+			_glide_btn.visible = true
+			_glide_btn.text = "Fold [Space]"
+		elif can_glide and active_mode == "none":
+			_glide_btn.visible = true
+			_glide_btn.text = "Glide [Space]"
+		else:
+			_glide_btn.visible = false
 
 
 func _on_interaction_target_changed(prompt: String) -> void:

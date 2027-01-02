@@ -66,6 +66,7 @@ func _ready() -> void:
 	_setup_environment()
 	_build_terrain_and_brook()
 	_build_landmarks_and_foliage()
+	_build_traversal_course()
 	_build_interactables()
 	_build_navigation_and_encounter()
 	_spawn_player_and_hud()
@@ -597,6 +598,140 @@ func _make_interact_sphere(radius: float = 2.0, y_center: float = 1.0) -> Collis
 	cs.shape = sph
 	cs.position = Vector3(0.0, y_center, 0.0)
 	return cs
+
+
+func _build_traversal_course() -> void:
+	## Phase 7 Authored Traversal Route: Warden's Overlook (Climb -> Ledge Mantle -> Aetherwing Glide)
+	## Positioned on the western ridge overlooking Whispering Brook (x = -19.5, z = 11.5).
+	var course_root := Node3D.new()
+	course_root.name = "WardensOverlookCourse"
+	add_child(course_root)
+
+	var base_x: float = -21.0
+	var base_z: float = 11.5
+	var ground_y: float = _sample_height(base_x + 3.2, base_z)
+	var wall_height: float = 5.4
+	var top_y: float = ground_y + wall_height
+
+	# Stylized weathered stone + moss material for the overlook terrace
+	var stone_mat := StandardMaterial3D.new()
+	stone_mat.albedo_texture = _noise_tex
+	stone_mat.uv1_scale = Vector3(2.5, 2.5, 2.5)
+	stone_mat.albedo_color = Color(0.50, 0.52, 0.48)
+	stone_mat.roughness = 0.88
+
+	# Distinct carved climbable cliff-wall material (warm sandstone-slate with mossy crevices)
+	var climb_mat := StandardMaterial3D.new()
+	climb_mat.albedo_texture = _noise_tex
+	climb_mat.uv1_scale = Vector3(3.0, 4.0, 3.0)
+	climb_mat.albedo_color = Color(0.62, 0.56, 0.44)
+	climb_mat.roughness = 0.84
+
+	# Subtle luminous rune handhold accent so climbable face is visually readable
+	var rune_mat := StandardMaterial3D.new()
+	rune_mat.albedo_color = Color("#46ece0")
+	rune_mat.emission_enabled = true
+	rune_mat.emission = Color("#46ece0")
+	rune_mat.emission_energy_multiplier = 1.25
+	rune_mat.roughness = 0.35
+
+	# 1. Main Overlook Terrace Foundation (solid world layer 1)
+	var terrace_body := StaticBody3D.new()
+	terrace_body.name = "WardensOverlookTerrace"
+	terrace_body.collision_layer = 1
+	terrace_body.collision_mask = 0
+	terrace_body.position = Vector3(base_x, ground_y + wall_height * 0.5, base_z)
+	var terrace_mesh := BoxMesh.new()
+	terrace_mesh.size = Vector3(6.2, wall_height, 6.4)
+	var terrace_mi := MeshInstance3D.new()
+	terrace_mi.mesh = terrace_mesh
+	terrace_mi.material_override = stone_mat
+	terrace_body.add_child(terrace_mi)
+	var terrace_col := CollisionShape3D.new()
+	var terrace_shape := BoxShape3D.new()
+	terrace_shape.size = terrace_mesh.size
+	terrace_col.shape = terrace_shape
+	terrace_body.add_child(terrace_col)
+	course_root.add_child(terrace_body)
+
+	# 2. Designated Climbable Carved Ruin Wall on East Face (+X, facing Whispering Brook & Trail)
+	# Explicit group "climbable_surface" + Layer 6 (32) | Layer 1 (1) = 33
+	var climb_wall := StaticBody3D.new()
+	climb_wall.name = "ClimbableOverlookWall"
+	climb_wall.add_to_group("climbable_surface")
+	climb_wall.collision_layer = 1 | 32
+	climb_wall.collision_mask = 0
+	climb_wall.position = Vector3(base_x + 3.25, ground_y + wall_height * 0.5, base_z)
+	var wall_mesh := BoxMesh.new()
+	wall_mesh.size = Vector3(0.55, wall_height, 5.2)
+	var wall_mi := MeshInstance3D.new()
+	wall_mi.mesh = wall_mesh
+	wall_mi.material_override = climb_mat
+	climb_wall.add_child(wall_mi)
+	var wall_col := CollisionShape3D.new()
+	var wall_shape := BoxShape3D.new()
+	wall_shape.size = wall_mesh.size
+	wall_col.shape = wall_shape
+	climb_wall.add_child(wall_col)
+	course_root.add_child(climb_wall)
+
+	# Visual carved horizontal handhold ledges along the climbable face
+	for i in range(6):
+		var rung := MeshInstance3D.new()
+		var rung_box := BoxMesh.new()
+		rung_box.size = Vector3(0.14, 0.14, 4.4)
+		rung.mesh = rung_box
+		rung.material_override = stone_mat
+		rung.position = Vector3(0.28, -wall_height * 0.5 + 0.75 + float(i) * 0.80, 0.0)
+		climb_wall.add_child(rung)
+
+	# Vertical subtle rune-trim guide strips framing the climbable face
+	for side_z in [-2.35, 2.35]:
+		var trim := MeshInstance3D.new()
+		var trim_box := BoxMesh.new()
+		trim_box.size = Vector3(0.08, wall_height - 0.5, 0.12)
+		trim.mesh = trim_box
+		trim.material_override = rune_mat
+		trim.position = Vector3(0.30, 0.0, side_z)
+		climb_wall.add_child(trim)
+
+	# 3. Cantilevered Glide Launch Ledge on the North-East Overlook Edge (scenic leap over Whispering Brook)
+	var launch_body := StaticBody3D.new()
+	launch_body.name = "OverlookGlideLedge"
+	launch_body.collision_layer = 1
+	launch_body.collision_mask = 0
+	launch_body.position = Vector3(base_x + 4.3, top_y - 0.18, base_z - 1.6)
+	var launch_mesh := BoxMesh.new()
+	launch_mesh.size = Vector3(2.8, 0.36, 2.4)
+	var launch_mi := MeshInstance3D.new()
+	launch_mi.mesh = launch_mesh
+	launch_mi.material_override = stone_mat
+	launch_body.add_child(launch_mi)
+	var launch_col := CollisionShape3D.new()
+	var launch_shape := BoxShape3D.new()
+	launch_shape.size = launch_mesh.size
+	launch_col.shape = launch_shape
+	launch_body.add_child(launch_col)
+	course_root.add_child(launch_body)
+
+	# Glowing Aether Wind Beacon on the Overlook Terrace signaling the glide launch
+	var beacon := MeshInstance3D.new()
+	beacon.name = "OverlookWindBeacon"
+	var beacon_cyl := CylinderMesh.new()
+	beacon_cyl.top_radius = 0.14
+	beacon_cyl.bottom_radius = 0.24
+	beacon_cyl.height = 1.6
+	beacon.mesh = beacon_cyl
+	beacon.material_override = rune_mat
+	beacon.position = Vector3(base_x + 2.2, top_y + 0.8, base_z - 2.6)
+	course_root.add_child(beacon)
+
+	var beacon_light := OmniLight3D.new()
+	beacon_light.light_color = Color("#46ece0")
+	beacon_light.light_energy = 1.2
+	beacon_light.omni_range = 6.5
+	beacon_light.position = Vector3(0.0, 0.6, 0.0)
+	beacon.add_child(beacon_light)
 
 
 func _build_interactables() -> void:

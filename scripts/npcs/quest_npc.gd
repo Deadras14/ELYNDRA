@@ -15,12 +15,24 @@ signal npc_social_interaction(npc_id: String, partner_id: String)
 @export var npc_id: String = "elder_rowan"
 @export var npc_name: String = "Elder Rowan"
 @export var cloak_color: Color = Color("#3a5a4e")
+@export var model_path: String = ""
+@export var model_scale: float = 1.0
 @export var profile: NPCProfileData
 @export var can_escort: bool = false
 @export var escort_destination: Vector3 = Vector3(0.0, 0.0, -6.0)
 @export var escort_speed: float = 3.2
 @export var full_sim_radius: float = 26.0
+@export var anim_cull_distance: float = 28.0
+@export var lod_visibility_distance: float = 52.0
 @export var social_cooldown: float = 16.0
+
+const NPC_ANIM_CLIPS: Array[String] = [
+	"Idle", "Walking", "Running", "Talking", "Greeting",
+	"Waving", "Pointing", "Sitting", "Standing", "Working", "Interacting"
+]
+const NON_LOOPING_NPC_ANIMS: Array[String] = [
+	"Greeting", "Waving", "Pointing", "Standing", "Interacting"
+]
 
 var behavior_state: String = "NPC_IDLE"
 var is_escorting: bool = false
@@ -29,8 +41,18 @@ var _player_ref: Node3D = null
 var _time_mgr: WorldTimeManager = null
 var _height_sampler: Callable
 var _body_pivot: Node3D
+var _model_instance: Node3D = null
+var _skeleton: Skeleton3D = null
+var _anim_player: AnimationPlayer = null
+var _anim_tree: AnimationTree = null
+var _anim_playback: AnimationNodeStateMachinePlayback = null
+var _nav_agent: NavigationAgent3D = null
 var _quest_beacon: MeshInstance3D
 var _clock: float = 0.0
+var _current_anim: String = "Idle"
+var _gesture_timer: float = 0.0
+var _greet_cooldown: float = 0.0
+var _last_nav_goal: Vector3 = Vector3(1e+6, 1e+6, 1e+6)
 
 var _move_target_xz: Vector2 = Vector2.ZERO
 var _has_move_target: bool = false
@@ -47,13 +69,19 @@ func _ready() -> void:
 		npc_id = profile.npc_id
 		npc_name = profile.npc_name
 		cloak_color = profile.cloak_color
+		if not profile.model_path.is_empty():
+			model_path = profile.model_path
+		if not is_equal_approx(profile.model_scale, 1.0):
+			model_scale = profile.model_scale
 	category = Category.INSPECTABLE
 	interact_priority = 4
 	prompt_text = "Talk to %s [E]" % npc_name
 	super._ready()
 	add_to_group("quest_npc")
 	add_to_group("living_npc")
+	_build_navigation()
 	_build_npc_visual()
+	_sync_animation_for_state(behavior_state)
 
 
 func bind_living_world(time_mgr: WorldTimeManager, player: Node3D, height_sampler: Callable) -> void:
@@ -108,12 +136,75 @@ func get_debug_info() -> Dictionary:
 		"npc_id": npc_id,
 		"name": npc_name,
 		"occupation": profile.occupation if profile != null else "Villager",
+		"category": profile.npc_category if profile != null else "Villager",
 		"personality": profile.personality if profile != null else "FRIENDLY",
 		"state": behavior_state,
 		"target_xz": _move_target_xz,
 		"shop_open": is_shop_open(),
 		"relationship": store.get_npc_relationship_tier(npc_id) if store != null else "STRANGER",
+		"model_loaded": _model_instance != null,
+		"model_path": model_path,
+		"has_skeleton": _skeleton != null,
+		"bone_count": _skeleton.get_bone_count() if _skeleton != null else 0,
+		"animation_count": _anim_player.get_animation_list().size() if _anim_player != null else 0,
+		"has_animation_tree": _anim_tree != null,
+		"has_nav_agent": _nav_agent != null,
+		"current_anim": _current_anim,
 	}
+
+
+func get_shop_items() -> Array[Dictionary]:
+	if profile == null or not is_shop_open():
+		return []
+	return profile.shop_inventory
+
+
+func purchase_shop_item(item_id: String) -> Dictionary:
+	if not is_shop_open() or profile == null:
+		return {"ok": false, "reason": "shop_closed"}
+	var target_item: Dictionary = {}
+	for item in profile.shop_inventory:
+		if str(item.get("id", "")) == item_id:
+			target_item = item
+			break
+	if target_item.is_empty():
+		return {"ok": false, "reason": "item_not_found"}
+	var price: int = int(target_item.get("price", 0))
+	var store: CharacterProfileStore = get_node_or_null("/root/CharacterStore") as CharacterProfileStore
+	if store == null:
+		return {"ok": false, "reason": "no_store"}
+	var p: Dictionary = store.get_active_profile()
+	if p.is_empty():
+		return {"ok": false, "reason": "no_profile"}
+	var gold: int = int(p.get("gold", 0))
+	if gold < price:
+		return {"ok": false, "reason": "insufficient_gold", "gold": gold, "price": price}
+	p["gold"] = gold - price
+	var inv: Array = p.get("inventory", []) as Array
+	var stacked: bool = false
+	for entry in inv:
+		if entry is Dictionary and str((entry as Dictionary).get("id", "")) == item_id:
+			(entry as Dictionary)["qty"] = int((entry as Dictionary).get("qty", 1)) + 1
+			stacked = true
+			break
+	if not stacked:
+		inv.append({
+			"id": item_id,
+			"name": str(target_item.get("name", item_id)),
+			"qty": 1,
+			"category": "consumable",
+		})
+	p["inventory"] = inv
+	store.save_store()
+	play_gesture("Interacting")
+	return {"ok": true, "item_id": item_id, "remaining_gold": int(p["gold"])}
+
+
+func play_gesture(anim_name: String, duration: float = 1.4) -> void:
+	if _anim_player == null or not _anim_player.has_animation(StringName(anim_name)):
+		return
+	_gesture_timer = maxf(duration, 0.5)
+	_travel_animation(anim_name)
 
 
 func set_quest_beacon_visible(show: bool) -> void:
@@ -125,8 +216,14 @@ func interact(player: Node) -> String:
 	var store: CharacterProfileStore = get_node_or_null("/root/CharacterStore") as CharacterProfileStore
 	if store != null:
 		store.record_npc_memory(npc_id, "first_greeting", 10)
+	if player is Node3D:
+		var p3: Vector3 = (player as Node3D).global_position
+		var to_p := Vector2(p3.x - global_position.x, p3.z - global_position.z)
+		if to_p.length() > 0.05:
+			rotation.y = atan2(to_p.x, to_p.y)
 	if not is_escorting:
 		_set_state("NPC_TALKING")
+		play_gesture("Greeting", 1.2)
 	npc_talked.emit(npc_id, npc_name)
 	var msg: String = "Speaking with %s" % npc_name
 	activated.emit(player, msg)
@@ -211,38 +308,48 @@ func _apply_emergency_behavior() -> void:
 func _set_state(next_s: String) -> void:
 	if behavior_state != next_s:
 		behavior_state = next_s
+		_sync_animation_for_state(behavior_state)
 		npc_state_changed.emit(npc_id, behavior_state)
+
+
+func _build_navigation() -> void:
+	_nav_agent = NavigationAgent3D.new()
+	_nav_agent.name = "NavigationAgent3D"
+	_nav_agent.path_desired_distance = 0.55
+	_nav_agent.target_desired_distance = 0.65
+	_nav_agent.radius = 0.42
+	add_child(_nav_agent)
 
 
 func _build_npc_visual() -> void:
 	_body_pivot = Node3D.new()
+	_body_pivot.name = "VisualPivot"
 	add_child(_body_pivot)
 
-	var cloak_mat := StandardMaterial3D.new()
-	cloak_mat.albedo_color = cloak_color
-	cloak_mat.roughness = 0.82
-
-	var skin_mat := StandardMaterial3D.new()
-	skin_mat.albedo_color = Color("#e8c8a8")
-	skin_mat.roughness = 0.72
-
-	var torso := MeshInstance3D.new()
-	var tm := CapsuleMesh.new()
-	tm.radius = 0.28
-	tm.height = 1.25
-	torso.mesh = tm
-	torso.material_override = cloak_mat
-	torso.position = Vector3(0.0, 0.75, 0.0)
-	_body_pivot.add_child(torso)
-
-	var head := MeshInstance3D.new()
-	var hm := SphereMesh.new()
-	hm.radius = 0.21
-	hm.height = 0.42
-	head.mesh = hm
-	head.material_override = skin_mat
-	head.position = Vector3(0.0, 1.56, 0.0)
-	_body_pivot.add_child(head)
+	var loaded_3d: bool = _load_realistic_3d_model()
+	if not loaded_3d:
+		var cloak_mat := StandardMaterial3D.new()
+		cloak_mat.albedo_color = cloak_color
+		cloak_mat.roughness = 0.82
+		var skin_mat := StandardMaterial3D.new()
+		skin_mat.albedo_color = Color("#e8c8a8")
+		skin_mat.roughness = 0.72
+		var torso := MeshInstance3D.new()
+		var tm := CapsuleMesh.new()
+		tm.radius = 0.28
+		tm.height = 1.25
+		torso.mesh = tm
+		torso.material_override = cloak_mat
+		torso.position = Vector3(0.0, 0.75, 0.0)
+		_body_pivot.add_child(torso)
+		var head := MeshInstance3D.new()
+		var hm := SphereMesh.new()
+		hm.radius = 0.21
+		hm.height = 0.42
+		head.mesh = hm
+		head.material_override = skin_mat
+		head.position = Vector3(0.0, 1.56, 0.0)
+		_body_pivot.add_child(head)
 
 	_quest_beacon = MeshInstance3D.new()
 	var bm := PrismMesh.new()
@@ -254,7 +361,7 @@ func _build_npc_visual() -> void:
 	bmat.emission = Color("#ffd54f")
 	bmat.emission_energy_multiplier = 2.2
 	_quest_beacon.material_override = bmat
-	_quest_beacon.position = Vector3(0.0, 2.18, 0.0)
+	_quest_beacon.position = Vector3(0.0, 2.25, 0.0)
 	_quest_beacon.visible = (npc_id == "elder_rowan" or npc_id == "scout_mara")
 	_body_pivot.add_child(_quest_beacon)
 
@@ -265,18 +372,168 @@ func _build_npc_visual() -> void:
 	add_child(col)
 
 
+func _load_realistic_3d_model() -> bool:
+	if model_path.is_empty() or not ResourceLoader.exists(model_path):
+		return false
+	var ps: PackedScene = load(model_path) as PackedScene
+	if ps == null:
+		return false
+	var inst: Node3D = ps.instantiate() as Node3D
+	if inst == null:
+		return false
+	inst.name = "RealisticNPCModel"
+	if not is_equal_approx(model_scale, 1.0):
+		inst.scale = Vector3.ONE * model_scale
+	_body_pivot.add_child(inst)
+	_model_instance = inst
+
+	_configure_npc_meshes_and_lod(inst)
+	_skeleton = _find_skeleton(inst)
+	_anim_player = _find_animation_player(inst)
+	if _anim_player != null:
+		_configure_animation_loops(_anim_player)
+		_build_animation_tree(_anim_player)
+	return true
+
+
+func _configure_npc_meshes_and_lod(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		mi.visibility_range_end = lod_visibility_distance
+		mi.visibility_range_end_margin = 6.0
+		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	for child in node.get_children():
+		_configure_npc_meshes_and_lod(child)
+
+
+func _find_skeleton(node: Node) -> Skeleton3D:
+	if node is Skeleton3D:
+		return node as Skeleton3D
+	for child in node.get_children():
+		var found: Skeleton3D = _find_skeleton(child)
+		if found != null:
+			return found
+	return null
+
+
+func _find_animation_player(node: Node) -> AnimationPlayer:
+	if node is AnimationPlayer:
+		return node as AnimationPlayer
+	for child in node.get_children():
+		var found: AnimationPlayer = _find_animation_player(child)
+		if found != null:
+			return found
+	return null
+
+
+func _configure_animation_loops(ap: AnimationPlayer) -> void:
+	for aname in ap.get_animation_list():
+		var anim: Animation = ap.get_animation(aname)
+		if anim == null:
+			continue
+		var sname: String = String(aname)
+		anim.loop_mode = Animation.LOOP_NONE if NON_LOOPING_NPC_ANIMS.has(sname) else Animation.LOOP_LINEAR
+
+
+func _build_animation_tree(ap: AnimationPlayer) -> void:
+	var sm := AnimationNodeStateMachine.new()
+	var added_any: bool = false
+	for clip in NPC_ANIM_CLIPS:
+		if ap.has_animation(StringName(clip)):
+			var node := AnimationNodeAnimation.new()
+			node.animation = StringName(clip)
+			sm.add_node(StringName(clip), node)
+			added_any = true
+	if not added_any:
+		return
+	var start_clip: String = "Idle" if ap.has_animation(&"Idle") else String(ap.get_animation_list()[0])
+	var start_tr := AnimationNodeStateMachineTransition.new()
+	start_tr.advance_mode = AnimationNodeStateMachineTransition.ADVANCE_MODE_AUTO
+	sm.add_transition(&"Start", StringName(start_clip), start_tr)
+
+	_anim_tree = AnimationTree.new()
+	_anim_tree.name = "NPCAnimationTree"
+	_anim_tree.tree_root = sm
+	add_child(_anim_tree)
+	_anim_tree.anim_player = _anim_tree.get_path_to(ap)
+	_anim_tree.active = true
+	_anim_playback = _anim_tree.get("parameters/playback") as AnimationNodeStateMachinePlayback
+	if _anim_playback != null:
+		_anim_playback.start(StringName(start_clip))
+	_current_anim = start_clip
+
+
+func _map_state_to_anim(st: String) -> String:
+	match st:
+		"NPC_WALKING", "NPC_PATROLLING", "NPC_TRAVELING", "NPC_ESCORTING":
+			return "Walking"
+		"NPC_FLEEING", "NPC_RUNNING":
+			return "Running"
+		"NPC_TALKING", "NPC_SOCIALIZING", "NPC_TRADING":
+			return "Talking"
+		"NPC_GREETING":
+			return "Greeting"
+		"NPC_WAVING":
+			return "Waving"
+		"NPC_POINTING":
+			return "Pointing"
+		"NPC_RESTING", "NPC_SLEEPING", "NPC_SITTING":
+			return "Sitting"
+		"NPC_STANDING":
+			return "Standing"
+		"NPC_WORKING":
+			return "Working"
+		"NPC_INTERACTING":
+			return "Interacting"
+		_:
+			return "Idle"
+
+
+func _sync_animation_for_state(st: String) -> void:
+	if _gesture_timer > 0.0:
+		return
+	_travel_animation(_map_state_to_anim(st))
+
+
+func _travel_animation(clip_name: String) -> void:
+	if _anim_player == null or not _anim_player.has_animation(StringName(clip_name)):
+		return
+	_current_anim = clip_name
+	if _anim_playback != null and _anim_tree != null and _anim_tree.active:
+		_anim_playback.travel(StringName(clip_name))
+	elif _anim_player.current_animation != clip_name:
+		_anim_player.play(StringName(clip_name), 0.18)
+
+
 func _process(delta: float) -> void:
 	_clock += delta
 	if _social_cd_timer > 0.0:
 		_social_cd_timer = maxf(_social_cd_timer - delta, 0.0)
+	if _greet_cooldown > 0.0:
+		_greet_cooldown = maxf(_greet_cooldown - delta, 0.0)
+	if _gesture_timer > 0.0:
+		_gesture_timer = maxf(_gesture_timer - delta, 0.0)
+		if _gesture_timer <= 0.0:
+			_sync_animation_for_state(behavior_state)
 
-	# Distance-based AI culling for distant NPCs (keeps state updated without heavy visual bob/social scans)
+	# Distance-based AI & AnimationTree culling for mobile Android/iOS performance
 	var dist_to_player: float = 0.0
 	if _player_ref != null and is_instance_valid(_player_ref):
 		dist_to_player = global_position.distance_to(_player_ref.global_position)
 	var full_sim: bool = dist_to_player <= full_sim_radius
+	if _anim_tree != null:
+		var should_anim: bool = dist_to_player <= anim_cull_distance
+		if _anim_tree.active != should_anim:
+			_anim_tree.active = should_anim
 
-	if full_sim and _body_pivot != null:
+	# Friendly approach reaction (wave/greet when player walks close)
+	if full_sim and _player_ref != null and is_instance_valid(_player_ref) and _greet_cooldown <= 0.0 and dist_to_player <= 4.8 and (behavior_state == "NPC_IDLE" or behavior_state == "NPC_TRADING"):
+		_greet_cooldown = 22.0
+		play_gesture("Waving" if (profile != null and profile.personality == "FRIENDLY") else "Greeting", 1.3)
+
+	# Only apply synthetic bob if using fallback capsule; realistic 3D models animate via Skeleton3D
+	if full_sim and _body_pivot != null and _model_instance == null:
 		var bob_amp: float = 0.06 if behavior_state == "NPC_WORKING" else (0.01 if behavior_state == "NPC_SLEEPING" else 0.025)
 		_body_pivot.position.y = sin(_clock * (5.5 if behavior_state == "NPC_WORKING" else 2.2)) * bob_amp
 	if _quest_beacon != null and _quest_beacon.visible:
@@ -331,7 +588,19 @@ func _process(delta: float) -> void:
 
 func _step_toward_xz(target_xz: Vector2, speed: float, delta: float) -> void:
 	var cur := Vector2(global_position.x, global_position.z)
-	var next_xz: Vector2 = cur.move_toward(target_xz, speed * delta)
+	var steer_xz: Vector2 = target_xz
+	if _nav_agent != null and is_inside_tree():
+		var map_rid: RID = _nav_agent.get_navigation_map()
+		if map_rid.is_valid() and NavigationServer3D.map_get_iteration_id(map_rid) > 0:
+			var goal_y: float = float(_height_sampler.call(target_xz.x, target_xz.y)) if _height_sampler.is_valid() else global_position.y
+			var goal_3d := Vector3(target_xz.x, goal_y, target_xz.y)
+			if _last_nav_goal.distance_squared_to(goal_3d) > 0.25:
+				_last_nav_goal = goal_3d
+				_nav_agent.target_position = goal_3d
+			if not _nav_agent.is_navigation_finished():
+				var next_pt: Vector3 = _nav_agent.get_next_path_position()
+				steer_xz = Vector2(next_pt.x, next_pt.z)
+	var next_xz: Vector2 = cur.move_toward(steer_xz, speed * delta)
 	var move_d: Vector2 = next_xz - cur
 	if move_d.length() > 0.001:
 		rotation.y = lerp_angle(rotation.y, atan2(move_d.x, move_d.y), clampf(delta * 8.0, 0.0, 1.0))

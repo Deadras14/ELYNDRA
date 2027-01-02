@@ -1762,6 +1762,7 @@ func _setup_quests_and_npcs() -> void:
 	_elder_rowan.npc_id = "elder_rowan"
 	_elder_rowan.npc_name = "Elder Rowan"
 	_elder_rowan.cloak_color = Color("#2f5a4f")
+	_elder_rowan.model_path = "res://assets/npcs/rigged/old-wizard-with-staff.glb"
 	_elder_rowan.position = Vector3(-4.5, _sample_height(-4.5, 16.5), 16.5)
 	_elder_rowan.npc_talked.connect(_on_npc_talked)
 	npc_root.add_child(_elder_rowan)
@@ -1771,6 +1772,7 @@ func _setup_quests_and_npcs() -> void:
 	_scout_mara.npc_id = "scout_mara"
 	_scout_mara.npc_name = "Scout Mara"
 	_scout_mara.cloak_color = Color("#7a5534")
+	_scout_mara.model_path = "res://assets/npcs/rigged/female-elf-warrior.glb"
 	_scout_mara.can_escort = true
 	_scout_mara.escort_destination = Vector3(0.0, _sample_height(0.0, -6.0), -6.0)
 	_scout_mara.setup_escort_terrain(Callable(self, "_sample_height"))
@@ -1782,7 +1784,7 @@ func _setup_quests_and_npcs() -> void:
 	)
 	npc_root.add_child(_scout_mara)
 
-	# Phase 9 Living Sunfall Hamlet Villagers (Blacksmith, Merchant, Farmer, Patrolling Guard, Traveler)
+	# Realistic 3D Living Sunfall Hamlet Population (Blacksmith, Merchant, Farmer, Guard, Traveler, Villager, Healer, Royal)
 	var living_profiles: Array[NPCProfileData] = [
 		NPCProfileData.make_profile(
 			"bram_blacksmith", "Bram the Blacksmith", "Blacksmith", "GRUMPY", Color("#5c3a2e"),
@@ -1791,7 +1793,8 @@ func _setup_quests_and_npcs() -> void:
 				{"start": 7, "end": 17, "state": "NPC_WORKING", "target": "work"},
 				{"start": 17, "end": 20, "state": "NPC_SOCIALIZING", "target": "social"},
 				{"start": 20, "end": 7, "state": "NPC_SLEEPING", "target": "home"},
-			]
+			],
+			[], 8, 18, "res://assets/npcs/rigged/dark-elf-warrior.glb", "Blacksmith"
 		),
 		NPCProfileData.make_profile(
 			"talia_merchant", "Talia the Merchant", "Merchant", "MERCHANT", Color("#7d4e6d"),
@@ -1801,7 +1804,12 @@ func _setup_quests_and_npcs() -> void:
 				{"start": 18, "end": 21, "state": "NPC_SOCIALIZING", "target": "social"},
 				{"start": 21, "end": 8, "state": "NPC_SLEEPING", "target": "home"},
 			],
-			[], 8, 18
+			[], 8, 18, "res://assets/npcs/rigged/medieval-merchant-character.glb", "Merchant",
+			[
+				{"id": "sunleaf_tonic", "name": "Sunleaf Tonic", "price": 15, "description": "Restores 45 HP on the trail."},
+				{"id": "aether_draught", "name": "Aether Draught", "price": 25, "description": "Restores 40 Aether Energy."},
+				{"id": "traveler_ration", "name": "Traveler Ration", "price": 10, "description": "Hearty provisions for long climbs."},
+			]
 		),
 		NPCProfileData.make_profile(
 			"corin_farmer", "Corin the Farmer", "Farmer", "FRIENDLY", Color("#4e6e3a"),
@@ -1810,7 +1818,8 @@ func _setup_quests_and_npcs() -> void:
 				{"start": 6, "end": 17, "state": "NPC_WORKING", "target": "work"},
 				{"start": 17, "end": 20, "state": "NPC_SOCIALIZING", "target": "social"},
 				{"start": 20, "end": 6, "state": "NPC_SLEEPING", "target": "home"},
-			]
+			],
+			[], 6, 18, "res://assets/npcs/rigged/medieval-peasant-farmer.glb", "Farmer"
 		),
 		NPCProfileData.make_profile(
 			"warden_hal", "Warden Hal", "Guard", "BRAVE", Color("#3b4c6b"),
@@ -1818,7 +1827,8 @@ func _setup_quests_and_npcs() -> void:
 			[
 				{"start": 0, "end": 24, "state": "NPC_PATROLLING", "target": "work"},
 			],
-			[Vector2(-2.2, 15.0), Vector2(2.0, 18.0), Vector2(-1.5, 22.0), Vector2(-6.5, 19.5)]
+			[Vector2(-2.2, 15.0), Vector2(2.0, 18.0), Vector2(-1.5, 22.0), Vector2(-6.5, 19.5)],
+			0, 24, "res://assets/npcs/rigged/medieval-town-guard.glb", "Guard"
 		),
 		NPCProfileData.make_profile(
 			"vesper_traveler", "Vesper the Traveler", "Traveler", "CURIOUS", Color("#4b6e78"),
@@ -1827,7 +1837,36 @@ func _setup_quests_and_npcs() -> void:
 				{"start": 6, "end": 19, "state": "NPC_TRAVELING", "target": "work"},
 				{"start": 19, "end": 6, "state": "NPC_RESTING", "target": "social"},
 			],
-			[Vector2(-1.0, 20.5), Vector2(-5.5, 14.5), Vector2(-10.5, 4.0), Vector2(-4.5, 16.5)]
+			[Vector2(-1.0, 20.5), Vector2(-5.5, 14.5), Vector2(-10.5, 4.0), Vector2(-4.5, 16.5)],
+			6, 19, "res://assets/npcs/rigged/jungle-explorer.glb", "Traveler"
+		),
+		NPCProfileData.make_profile(
+			"maren_villager", "Maren the Villager", "Villager", "FRIENDLY", Color("#6b5c4d"),
+			Vector2(-6.8, 20.2), Vector2(-5.4, 17.4), Vector2(-4.4, 16.6),
+			[
+				{"start": 7, "end": 18, "state": "NPC_IDLE", "target": "work"},
+				{"start": 18, "end": 21, "state": "NPC_SOCIALIZING", "target": "social"},
+				{"start": 21, "end": 7, "state": "NPC_SLEEPING", "target": "home"},
+			],
+			[], 7, 21, "res://assets/npcs/rigged/medieval-peasant-woman.glb", "Villager"
+		),
+		NPCProfileData.make_profile(
+			"lyris_healer", "Lyris the Healer", "Healer", "FRIENDLY", Color("#4a7c6f"),
+			Vector2(-6.5, 13.8), Vector2(-6.5, 13.8), Vector2(-4.5, 16.2),
+			[
+				{"start": 6, "end": 20, "state": "NPC_IDLE", "target": "work"},
+				{"start": 20, "end": 6, "state": "NPC_RESTING", "target": "home"},
+			],
+			[], 6, 20, "res://assets/npcs/rigged/elf-mage-character.glb", "Healer"
+		),
+		NPCProfileData.make_profile(
+			"lady_seraphina", "Lady Seraphina", "Royal", "CURIOUS", Color("#6f3b5b"),
+			Vector2(-1.8, 16.2), Vector2(-1.8, 16.2), Vector2(-3.2, 16.5),
+			[
+				{"start": 7, "end": 21, "state": "NPC_IDLE", "target": "work"},
+				{"start": 21, "end": 7, "state": "NPC_RESTING", "target": "home"},
+			],
+			[], 7, 21, "res://assets/npcs/rigged/fantasy-queen-character.glb", "Royal"
 		),
 	]
 
@@ -1873,6 +1912,17 @@ func _on_npc_talked(npc_id: String, npc_name: String) -> void:
 				if choice_id == "start_escort_mara" or choice_id == "retry_escort_mara":
 					if _scout_mara != null and _player != null:
 						_scout_mara.start_escort(_player)
+				elif choice_id.begins_with("buy_"):
+					var item_id: String = choice_id.substr(4)
+					for v in _living_npcs:
+						if v.npc_id == "talia_merchant":
+							var res: Dictionary = v.purchase_shop_item(item_id)
+							msg = "Purchased %s! (%d Gold left)" % [item_id.replace("_", " ").capitalize(), int(res.get("remaining_gold", 0))] if bool(res.get("ok", false)) else "Cannot purchase (%s)" % str(res.get("reason", "unavailable"))
+							break
+				elif choice_id == "heal_blessing":
+					if _player != null and _player.get_combat_controller() != null and _player.get_combat_controller().health != null:
+						_player.get_combat_controller().health.reset_full()
+						msg = "Lyris restored your health completely!"
 				if not msg.is_empty() and _combat_hud != null:
 					_combat_hud.show_notification(msg, 2.8)
 		)

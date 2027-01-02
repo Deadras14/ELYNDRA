@@ -51,7 +51,7 @@ func _run() -> void:
 	var tm: WorldTimeManager = world.get_world_time_manager()
 	var dm: DialogueManager = world.get_dialogue_manager()
 	var npcs: Array[QuestNPC] = world.get_living_npcs()
-	_check(tm != null and dm != null and npcs.size() == 5, "WorldTimeManager, DialogueManager, and 5 living Sunfall villagers active")
+	_check(tm != null and dm != null and npcs.size() >= 5, "WorldTimeManager, DialogueManager, and 5+ living Sunfall villagers active")
 
 	var bram: QuestNPC = world.find_child("bram_blacksmith", true, false) as QuestNPC
 	var talia: QuestNPC = world.find_child("talia_merchant", true, false) as QuestNPC

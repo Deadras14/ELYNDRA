@@ -118,7 +118,15 @@ func _build_dialogue_for_npc(npc_id: String, speaker_name: String) -> Dictionary
 		var open_now: bool = hour >= 8 and hour < 18 and (_time_manager == null or (not _time_manager.emergency_active and _time_manager.weather_state == "clear"))
 		if not open_now:
 			return {"speaker": "Talia the Merchant", "text": "Sunfall Market Stall is closed right now (open 08:00–18:00 in clear weather). Check back during business hours!", "choices": [{"id": "close", "label": "I'll return later."}]}
-		return {"speaker": "Talia the Merchant", "text": "Welcome to Sunfall Market! Fine provisions and trail supplies—especially for a %s of the hamlet!" % tier.capitalize(), "choices": [{"id": "close", "label": "Thanks, Talia."}]}
+		return {
+			"speaker": "Talia the Merchant",
+			"text": "Welcome to Sunfall Market! Fine provisions and trail supplies—especially for a %s of the hamlet!" % tier.capitalize(),
+			"choices": [
+				{"id": "buy_sunleaf_tonic", "label": "Buy Sunleaf Tonic (15 Gold)"},
+				{"id": "buy_aether_draught", "label": "Buy Aether Draught (25 Gold)"},
+				{"id": "close", "label": "Thanks, Talia."},
+			],
+		}
 
 	if npc_id == "corin_farmer":
 		if period == "NIGHT":
@@ -130,6 +138,28 @@ func _build_dialogue_for_npc(npc_id: String, speaker_name: String) -> Dictionary
 
 	if npc_id == "vesper_traveler":
 		return {"speaker": "Vesper the Traveler", "text": "I've charted ruins from Frostfall Highlands to the Whispering Grotto. Have you tried Echo Pulse near ancient stones?", "choices": [{"id": "close", "label": "Safe roads, Vesper."}]}
+
+	if npc_id == "maren_villager":
+		if period == "NIGHT":
+			return {"speaker": "Maren the Villager", "text": "The lanterns of Sunfall Hamlet keep the forest mist at bay. Rest well, traveler.", "choices": [{"id": "close", "label": "Goodnight, Maren."}]}
+		return {"speaker": "Maren the Villager", "text": "It warms my heart to see a guardian walking Sunfall Square again. Talia's stall and Lyris's sanctuary are just nearby.", "choices": [{"id": "close", "label": "Stay safe, Maren."}]}
+
+	if npc_id == "lyris_healer":
+		return {
+			"speaker": "Lyris the Healer",
+			"text": "Peace upon your path, %s. The Verdant light still answers my call—would you receive a restorative blessing?" % tier.capitalize(),
+			"choices": [
+				{"id": "heal_blessing", "label": "Receive Healing Blessing (Restore HP)"},
+				{"id": "close", "label": "I am well, thank you."},
+			],
+		}
+
+	if npc_id == "lady_seraphina":
+		return {
+			"speaker": "Lady Seraphina",
+			"text": "You carry the bearing of one sworn to the Forgotten Realm. Uncover the shrines of Verdant Reach and report to Elder Rowan when the seal awakens.",
+			"choices": [{"id": "close", "label": "By your grace, Lady Seraphina."}],
+		}
 
 	return {
 		"speaker": speaker_name,

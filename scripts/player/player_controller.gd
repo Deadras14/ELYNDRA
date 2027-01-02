@@ -52,6 +52,7 @@ var _hero_model: Node3D
 var _anim_controller: PlayerAnimationController
 var _anim_events: PlayerAnimationEvents
 var _combat: PlayerCombatController
+var _abilities: PlayerAbilityController
 
 var _showing_male: bool = true
 var _current_state: String = "idle"
@@ -110,8 +111,41 @@ func _ready() -> void:
 	_combat.name = "PlayerCombatController"
 	add_child(_combat)
 	_combat.setup(self, _visual_root)
+	_combat.attack_started.connect(_on_combat_attack_started)
+	_combat.block_changed.connect(_on_combat_block_changed)
+	if _combat.health != null:
+		_combat.health.damaged.connect(_on_combat_damaged)
+		_combat.health.died.connect(_on_combat_died)
+
+	_abilities = PlayerAbilityController.new()
+	_abilities.name = "PlayerAbilityController"
+	add_child(_abilities)
+	_abilities.setup(self, _visual_root)
 
 	set_character(_showing_male)
+
+
+func _on_combat_attack_started(attack_id: String, _combo_step: int) -> void:
+	if _anim_controller == null:
+		return
+	var speed_scale: float = 1.65 if attack_id == "heavy_1" else 1.85
+	var dur: float = 0.85 if attack_id == "heavy_1" else 0.48
+	_anim_controller.trigger_combat_action(attack_id, dur, speed_scale)
+
+
+func _on_combat_block_changed(blocking: bool) -> void:
+	if _anim_controller != null:
+		_anim_controller.set_blocking(blocking)
+
+
+func _on_combat_damaged(_info: DamageInfo) -> void:
+	if _anim_controller != null and (_combat == null or not _combat.is_blocking()):
+		_anim_controller.trigger_combat_action("hurt", 0.32, 1.5)
+
+
+func _on_combat_died() -> void:
+	if _anim_controller != null:
+		_anim_controller.trigger_combat_action("death", -1.0, 1.1)
 
 
 func _setup_collision() -> void:
@@ -247,6 +281,10 @@ func get_combat_controller() -> PlayerCombatController:
 	return _combat
 
 
+func get_ability_controller() -> PlayerAbilityController:
+	return _abilities
+
+
 func set_touch_move(move_vec: Vector2) -> void:
 	_touch_move = move_vec.limit_length(1.0)
 
@@ -335,6 +373,8 @@ func _cancel_dodge(reset_cooldown: bool = false) -> void:
 		_dodge_cooldown_timer = 0.0
 	if _combat != null:
 		_combat.interrupt()
+	if _abilities != null:
+		_abilities.interrupt()
 	if _anim_controller != null:
 		_anim_controller.cancel_dodge()
 	if _current_state == "dodge":

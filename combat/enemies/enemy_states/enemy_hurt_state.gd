@@ -23,4 +23,5 @@ func physics_update(delta: float) -> void:
 		if enemy.get_target() != null and enemy.distance_to_target() <= enemy.lose_aggro_range:
 			machine.transition_to("chase")
 		else:
-			machine.transition_to("idle")
+			enemy.set_engaged(false)
+			machine.transition_to("patrol" if enemy.patrol_waypoints.size() > 0 else "idle")

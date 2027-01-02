@@ -25,13 +25,25 @@ const CLIP_CANDIDATES := {
 	"standing_jump_mixamo": ["mixamo/standing_jump"],
 	"crouch_idle": ["mixamo/crouching_idle"],
 	"crouch_walk": ["mixamo/crouched_walking"],
+	"light_1": ["mixamo/sword_and_shield_slash"],
+	"light_2": ["mixamo/sword_and_shield_slash_2", "mixamo/stable_sword_outward_slash"],
+	"light_3": ["mixamo/sword_and_shield_attack", "mixamo/sword_and_shield_slash_3"],
+	"heavy_1": ["mixamo/sword_and_shield_slash_4", "mixamo/sword_and_shield_attack_2"],
+	"block_start": ["mixamo/sword_and_shield_block"],
+	"block_idle": ["mixamo/sword_and_shield_block_idle"],
+	"hurt": ["mixamo/sword_and_shield_impact"],
+	"death": ["mixamo/sword_and_shield_death"],
+	"combat_idle": ["mixamo/sword_and_shield_idle"],
+	"cast_fast": ["mixamo/sword_and_shield_casting_2"],
+	"cast_heavy": ["mixamo/sword_and_shield_casting"],
+	"power_up": ["mixamo/sword_and_shield_power_up"],
 	"climb_idle": ["ANIM_CLIMB_IDLE"],
 	"climb_up": ["ANIM_CLIMB_UP"],
 	"swim_idle": ["ANIM_SWIM_IDLE"],
 	"swim_fwd": ["ANIM_SWIM_FORWARD"],
 }
 
-const LOOPING_KEYS := ["idle", "walk", "run", "sprint", "fall", "crouch_idle", "crouch_walk", "climb_idle", "climb_up", "swim_idle", "swim_fwd"]
+const LOOPING_KEYS := ["idle", "walk", "run", "sprint", "fall", "crouch_idle", "crouch_walk", "block_idle", "combat_idle", "climb_idle", "climb_up", "swim_idle", "swim_fwd"]
 
 @export var walk_speed_point := 2.4
 @export var run_speed_point := 5.2
@@ -52,6 +64,10 @@ var _jump_timer := 0.0
 var _land_timer := 0.0
 var _land_is_roll := false
 var _dodge_timer := 0.0
+var _combat_timer := 0.0
+var _block_start_timer := 0.0
+var _is_blocking := false
+var _is_dead := false
 var _prototype_state := ""
 
 
@@ -104,6 +120,10 @@ func teardown() -> void:
 	_land_timer = 0.0
 	_land_is_roll = false
 	_dodge_timer = 0.0
+	_combat_timer = 0.0
+	_block_start_timer = 0.0
+	_is_blocking = false
+	_is_dead = false
 	_prototype_state = ""
 	_current_sm_state = "Locomotion"
 
@@ -155,6 +175,70 @@ func cancel_dodge() -> void:
 		_travel("Locomotion")
 
 
+func trigger_combat_action(action_key: String, duration_override: float = -1.0, speed_scale: float = 1.0) -> bool:
+	if _is_dead and action_key != "death":
+		return false
+	var state_map: Dictionary = {
+		"light_1": "Light1",
+		"light_2": "Light2",
+		"light_3": "Light3",
+		"heavy_1": "Heavy1",
+		"hurt": "Hurt",
+		"death": "Death",
+		"cast_fast": "CastFast",
+		"cast_heavy": "CastHeavy",
+		"power_up": "PowerUp",
+	}
+	if not state_map.has(action_key) or not _resolved_clips.has(action_key):
+		return false
+	var target: String = String(state_map[action_key])
+	_prototype_state = ""
+	_is_blocking = false
+	_block_start_timer = 0.0
+	if anim_tree != null:
+		anim_tree.set("parameters/%s/time_scale/scale" % target, maxf(speed_scale, 0.25))
+	var anim: Animation = anim_player.get_animation(_resolved_clips[action_key]) if anim_player != null else null
+	var dur: float = (anim.length / maxf(speed_scale, 0.25)) if anim != null else 0.45
+	if duration_override > 0.0:
+		dur = maxf(duration_override, 0.05)
+	if action_key == "death":
+		_is_dead = true
+		_combat_timer = 0.0
+	else:
+		_combat_timer = dur
+	_travel(target)
+	return true
+
+
+func set_blocking(active: bool) -> void:
+	if _is_dead:
+		return
+	_is_blocking = active
+	if active:
+		_combat_timer = 0.0
+		if _resolved_clips.has("block_start"):
+			var b_anim: Animation = anim_player.get_animation(_resolved_clips["block_start"]) if anim_player != null else null
+			_block_start_timer = minf(b_anim.length * 0.55 if b_anim != null else 0.20, 0.25)
+			_travel("BlockStart")
+		elif _resolved_clips.has("block_idle"):
+			_block_start_timer = 0.0
+			_travel("BlockIdle")
+	else:
+		_block_start_timer = 0.0
+		if _current_sm_state == "BlockStart" or _current_sm_state == "BlockIdle":
+			_travel("Locomotion")
+
+
+func cancel_combat_action() -> void:
+	if _is_dead:
+		return
+	_combat_timer = 0.0
+	_block_start_timer = 0.0
+	_is_blocking = false
+	if _current_sm_state in ["Light1", "Light2", "Light3", "Heavy1", "BlockStart", "BlockIdle", "Hurt", "CastFast", "CastHeavy", "PowerUp"]:
+		_travel("Locomotion")
+
+
 ## Animation-only prototype preview states: "ClimbIdle", "ClimbUp", "SwimIdle", "SwimForward", or "" to clear.
 func set_prototype_state(state_name: String) -> void:
 	_prototype_state = state_name
@@ -191,6 +275,10 @@ func update_locomotion(delta: float, horizontal_speed: float, vertical_velocity:
 
 	if _dodge_timer > 0.0:
 		_dodge_timer = maxf(_dodge_timer - delta, 0.0)
+	if _combat_timer > 0.0:
+		_combat_timer = maxf(_combat_timer - delta, 0.0)
+	if _block_start_timer > 0.0:
+		_block_start_timer = maxf(_block_start_timer - delta, 0.0)
 	if _jump_timer > 0.0:
 		_jump_timer = maxf(_jump_timer - delta, 0.0)
 	if _land_timer > 0.0:
@@ -203,10 +291,16 @@ func update_locomotion(delta: float, horizontal_speed: float, vertical_velocity:
 	_was_grounded = is_on_floor
 
 	var target_state := _current_sm_state
-	if not _prototype_state.is_empty():
+	if _is_dead:
+		target_state = "Death"
+	elif not _prototype_state.is_empty():
 		target_state = _prototype_state
 	elif _dodge_timer > 0.0:
 		target_state = _current_sm_state
+	elif _combat_timer > 0.0:
+		target_state = _current_sm_state
+	elif _is_blocking:
+		target_state = "BlockStart" if (_block_start_timer > 0.0 and _resolved_clips.has("block_start")) else ("BlockIdle" if _resolved_clips.has("block_idle") else "Locomotion")
 	elif is_on_floor:
 		if _land_timer > 0.0:
 			# Soft landing cancels immediately on movement input; roll landing holds briefly
@@ -513,6 +607,19 @@ func _build_animation_tree() -> void:
 	_add_scaled_anim_state(sm, &"DodgeForward", "dodge_fwd", Vector2(-220.0, -80.0))
 	_add_scaled_anim_state(sm, &"DodgeLeft", "dodge_left", Vector2(-220.0, 0.0))
 	_add_scaled_anim_state(sm, &"DodgeRight", "dodge_right", Vector2(-220.0, 80.0))
+	# Combat states from Pro Sword and Shield Pack (retargeted Mixamo)
+	_add_scaled_anim_state(sm, &"Light1", "light_1", Vector2(0.0, -220.0))
+	_add_scaled_anim_state(sm, &"Light2", "light_2", Vector2(180.0, -220.0))
+	_add_scaled_anim_state(sm, &"Light3", "light_3", Vector2(360.0, -220.0))
+	_add_scaled_anim_state(sm, &"Heavy1", "heavy_1", Vector2(-180.0, -220.0))
+	_add_anim_state(sm, &"BlockStart", "block_start", Vector2(-420.0, -140.0))
+	_add_anim_state(sm, &"BlockIdle", "block_idle", Vector2(-420.0, -60.0))
+	_add_scaled_anim_state(sm, &"Hurt", "hurt", Vector2(-420.0, 40.0))
+	_add_scaled_anim_state(sm, &"Death", "death", Vector2(-420.0, 120.0))
+	_add_anim_state(sm, &"CombatIdle", "combat_idle", Vector2(-420.0, 200.0))
+	_add_scaled_anim_state(sm, &"CastFast", "cast_fast", Vector2(0.0, -320.0))
+	_add_scaled_anim_state(sm, &"CastHeavy", "cast_heavy", Vector2(180.0, -320.0))
+	_add_scaled_anim_state(sm, &"PowerUp", "power_up", Vector2(-180.0, -320.0))
 	# Previewable animation-only prototype states
 	_add_anim_state(sm, &"CrouchIdle", "crouch_idle", Vector2(-220.0, 170.0))
 	_add_anim_state(sm, &"CrouchWalk", "crouch_walk", Vector2(-220.0, 250.0))
@@ -541,8 +648,12 @@ func _build_animation_tree() -> void:
 				transition.xfade_time = 0.12
 			elif to_s == &"Land" or to_s == &"LandRoll":
 				transition.xfade_time = 0.08
+			elif to_s in [&"Light1", &"Light2", &"Light3", &"Heavy1", &"BlockStart", &"Hurt", &"Death", &"CastFast", &"CastHeavy", &"PowerUp"]:
+				transition.xfade_time = 0.08
+			elif to_s == &"BlockIdle":
+				transition.xfade_time = 0.10
 			elif to_s == &"Locomotion":
-				transition.xfade_time = 0.15
+				transition.xfade_time = 0.14
 			else:
 				transition.xfade_time = 0.14
 			sm.add_transition(from_s, to_s, transition)

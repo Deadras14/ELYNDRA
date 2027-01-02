@@ -11,6 +11,10 @@ signal defeated(enemy: EnemyBase)
 @export var detection_range: float = 11.0
 @export var lose_aggro_range: float = 16.0
 @export var attack_range: float = 2.4
+@export var preferred_attack_distance: float = 1.95
+@export var attack_range_hysteresis: float = 0.45
+@export var attack_facing_dot: float = 0.55
+@export var telegraph_cancel_distance_mult: float = 1.65
 @export var patrol_speed: float = 2.2
 @export var chase_speed: float = 4.5
 @export var turn_speed: float = 8.0
@@ -20,11 +24,13 @@ signal defeated(enemy: EnemyBase)
 @export var recovery_duration: float = 0.85
 @export var attack_cooldown: float = 1.15
 @export var hurt_duration: float = 0.30
+@export var hurt_cooldown: float = 0.65
 @export var attack_damage: float = 14.0
 @export var attack_knockback: float = 3.5
 @export var patrol_waypoints: Array[Vector3] = []
 
-const NON_LOOPING_ANIMS: Array[String] = ["ANIM_TELEGRAPH", "ANIM_ATTACK", "ANIM_HURT", "ANIM_DEFEATED"]
+const NON_LOOPING_ANIMS: Array[String] = ["ANIM_ALERT", "ANIM_TELEGRAPH", "ANIM_ATTACK", "ANIM_HURT", "ANIM_DEFEATED"]
+const INTERRUPTIBLE_STATES: Array[String] = ["idle", "patrol", "detect", "chase", "telegraph", "recovery"]
 
 var health: HealthComponent
 var hurtbox: HurtboxComponent
@@ -39,6 +45,11 @@ var _anim_player: AnimationPlayer
 var _target: Node3D = null
 var _patrol_index: int = 0
 var _attack_cooldown_timer: float = 0.0
+var _hurt_cooldown_timer: float = 0.0
+var _slow_timer: float = 0.0
+var _move_speed_mult: float = 1.0
+var _last_nav_target: Vector3 = Vector3(1e+6, 1e+6, 1e+6)
+var _debug_root: Node3D = null
 var _engaged: bool = false
 var _is_defeated: bool = false
 var _hit_flash_timer: float = 0.0
@@ -217,6 +228,12 @@ func _physics_process(delta: float) -> void:
 
 	if _attack_cooldown_timer > 0.0:
 		_attack_cooldown_timer = maxf(_attack_cooldown_timer - delta, 0.0)
+	if _hurt_cooldown_timer > 0.0:
+		_hurt_cooldown_timer = maxf(_hurt_cooldown_timer - delta, 0.0)
+	if _slow_timer > 0.0:
+		_slow_timer = maxf(_slow_timer - delta, 0.0)
+		if _slow_timer <= 0.0:
+			_move_speed_mult = 1.0
 
 	if not is_on_floor():
 		velocity.y -= _gravity * delta
@@ -266,6 +283,22 @@ func can_see_target(range_limit: float) -> bool:
 	return distance_to_target() <= range_limit and has_line_of_sight_to_target()
 
 
+func is_facing_target(min_dot: float = -1.0) -> bool:
+	var t: Node3D = get_target()
+	if t == null or _visual_root == null:
+		return false
+	var to_t: Vector3 = t.global_position - global_position
+	to_t.y = 0.0
+	if to_t.length_squared() < 0.0001:
+		return true
+	var forward: Vector3 = _visual_root.global_basis.z
+	forward.y = 0.0
+	if forward.length_squared() < 0.0001:
+		return true
+	var threshold: float = attack_facing_dot if min_dot < -0.99 else min_dot
+	return forward.normalized().dot(to_t.normalized()) >= threshold
+
+
 func face_position(world_pos: Vector3, delta: float) -> void:
 	var to_target: Vector3 = world_pos - global_position
 	to_target.y = 0.0
@@ -281,7 +314,9 @@ func steer_toward(world_pos: Vector3, speed: float, delta: float) -> void:
 	if nav_agent != null:
 		var map_rid: RID = nav_agent.get_navigation_map()
 		if map_rid.is_valid() and NavigationServer3D.map_get_iteration_id(map_rid) > 0:
-			nav_agent.target_position = world_pos
+			if _last_nav_target.distance_squared_to(world_pos) > 0.1225:
+				_last_nav_target = world_pos
+				nav_agent.target_position = world_pos
 			if not nav_agent.is_navigation_finished():
 				var next_pt: Vector3 = nav_agent.get_next_path_position()
 				desired_dir = next_pt - global_position
@@ -294,8 +329,9 @@ func steer_toward(world_pos: Vector3, speed: float, delta: float) -> void:
 
 	if desired_dir.length_squared() > 0.01:
 		desired_dir = desired_dir.normalized()
-		velocity.x = desired_dir.x * speed
-		velocity.z = desired_dir.z * speed
+		var eff_speed: float = speed * _move_speed_mult
+		velocity.x = desired_dir.x * eff_speed
+		velocity.z = desired_dir.z * eff_speed
 		face_position(global_position + desired_dir, delta)
 	else:
 		stop_horizontal()
@@ -369,16 +405,78 @@ func set_debug_visible(enabled: bool) -> void:
 		hurtbox.set_debug_visible(enabled)
 	if hitbox != null:
 		hitbox.set_debug_visible(enabled)
+	if enabled and _debug_root == null:
+		_build_debug_visuals()
+	if _debug_root != null:
+		_debug_root.visible = enabled
+
+
+func apply_slow(speed_mult: float, duration: float) -> void:
+	if _is_defeated or duration <= 0.0:
+		return
+	_move_speed_mult = clampf(speed_mult, 0.2, 1.0)
+	_slow_timer = maxf(_slow_timer, duration)
+
+
+func get_move_speed_multiplier() -> float:
+	return _move_speed_mult
+
+
+func is_hurt_on_cooldown() -> bool:
+	return _hurt_cooldown_timer > 0.0
+
+
+func _build_debug_visuals() -> void:
+	_debug_root = Node3D.new()
+	_debug_root.name = "DebugRanges"
+	add_child(_debug_root)
+	_debug_root.add_child(_make_debug_ring("DetectionRing", detection_range, Color(1.0, 0.88, 0.20, 0.55)))
+	_debug_root.add_child(_make_debug_ring("LoseAggroRing", lose_aggro_range, Color(1.0, 0.50, 0.15, 0.40)))
+	_debug_root.add_child(_make_debug_ring("AttackRing", attack_range, Color(0.95, 0.20, 0.20, 0.65)))
+	if _visual_root != null:
+		var arrow := MeshInstance3D.new()
+		arrow.name = "FacingArrow"
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.10, 0.06, 1.1)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.15, 0.90, 1.0, 0.80)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		bm.material = mat
+		arrow.mesh = bm
+		arrow.position = Vector3(0.0, 0.15, 0.85)
+		_visual_root.add_child(arrow)
+		arrow.set_meta("debug_only", true)
+
+
+func _make_debug_ring(ring_name: String, radius: float, color: Color) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = ring_name
+	var torus := TorusMesh.new()
+	torus.inner_radius = maxf(radius - 0.04, 0.05)
+	torus.outer_radius = radius + 0.04
+	torus.rings = 32
+	torus.ring_segments = 6
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	torus.material = mat
+	mi.mesh = torus
+	mi.position = Vector3(0.0, 0.06, 0.0)
+	return mi
 
 
 func disable_for_defeat() -> void:
 	_is_defeated = true
 	_hit_flash_timer = 0.0
+	_slow_timer = 0.0
+	_move_speed_mult = 1.0
 	_set_flash_active(false)
 	deactivate_melee_hitbox()
 	velocity = Vector3.ZERO
 	if hurtbox != null:
-		hurtbox.monitorable = false
+		hurtbox.set_deferred("monitorable", false)
 		hurtbox.set_deferred("monitoring", false)
 	if _body_col != null:
 		_body_col.set_deferred("disabled", true)
@@ -387,17 +485,27 @@ func disable_for_defeat() -> void:
 
 
 func _exit_tree() -> void:
+	_slow_timer = 0.0
+	_move_speed_mult = 1.0
 	_set_flash_active(false)
 
 
 func _on_damaged(_info: DamageInfo) -> void:
-	if _is_defeated:
+	if _is_defeated or (health != null and health.is_dead):
 		return
 	set_engaged(true)
 	_hit_flash_timer = 0.12
 	_set_flash_active(true)
-	if state_machine != null:
-		state_machine.transition_to("hurt", true)
+	if state_machine == null or state_machine.is_locked():
+		return
+	var cur_state: String = state_machine.get_current_state_name()
+	# Explicit stagger & hyper-armor policy:
+	# - Interruptible: idle, patrol, detect, chase, telegraph, recovery
+	# - Hyper-armor (no cancel): active attack frames
+	# - Bounded cooldown prevents stun-lock from rapid hits
+	if _hurt_cooldown_timer <= 0.0 and INTERRUPTIBLE_STATES.has(cur_state):
+		_hurt_cooldown_timer = hurt_cooldown
+		state_machine.transition_to("hurt")
 
 
 func _on_died() -> void:

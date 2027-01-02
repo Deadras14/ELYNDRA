@@ -13,7 +13,7 @@ func enter() -> void:
 	_timer = enemy.detect_duration
 	enemy.set_engaged(true)
 	enemy.stop_horizontal()
-	enemy.play_anim("ANIM_IDLE")
+	enemy.play_anim("ANIM_ALERT", 0.06)
 
 
 func physics_update(delta: float) -> void:

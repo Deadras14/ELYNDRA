@@ -1,0 +1,40 @@
+Anime Slash & Impact VFX Lite for Godot 4 - License
+
+Copyright (c) 2026 Burnt Fish Games. All rights reserved.
+
+This license covers everything in this package: scripts, shaders, scenes,
+meshes, textures, and documentation ("the Assets").
+
+You may:
+- Use the Assets in any number of your own projects, commercial or
+  non-commercial: games and other interactive software, and also videos,
+  animation, films, streams, trailers, advertising and other media.
+- Modify the Assets for use in those projects.
+- Ship the Assets, modified or not, as part of a compiled or exported
+  project (such as a game build), without credit.
+- Publish images and video rendered with the Assets (footage, screenshots,
+  GIFs), without credit.
+- Give the Assets to AI coding assistants or other tools while working on
+  your own projects.
+
+You may not:
+- Redistribute, resell, sublicense or share the Assets, modified or not, as
+  assets, source files, templates or part of another asset pack, whether for
+  free or for a fee.
+- Publish the Assets in a public repository or other place where people who
+  have not obtained them from the publisher can download them. If your project
+  is open source, keep the Assets out of the public repository or contact the
+  publisher.
+- Use the Assets to train, fine-tune or evaluate machine-learning models, or
+  include them in a dataset for that purpose.
+- Claim that you created the Assets.
+
+This free starter sample license covers any developer or team who downloads
+the Assets from an official Burnt Fish Games store listing.
+
+The Assets are provided "as is", without warranty of any kind, express or
+implied. The publisher is not liable for any claim, damages or other liability
+arising from the use of the Assets.
+
+Godot Engine is not included and is distributed under its own license
+(https://godotengine.org/license).

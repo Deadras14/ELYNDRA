@@ -93,28 +93,42 @@ def push_to_nla(arm: bpy.types.Object, action: bpy.types.Action) -> None:
     arm.animation_data.action = None
 
 
+SKIP_MOTION_FILES = {"x bot.fbx", "y bot.fbx", "t-pose.fbx", "t_pose.fbx"}
+
+
+def find_fbx_files(root_dir: str) -> list:
+    found = []
+    for dirpath, _dirnames, filenames in os.walk(root_dir):
+        for fn in filenames:
+            if not fn.lower().endswith(".fbx"):
+                continue
+            if fn.lower() in SKIP_MOTION_FILES:
+                print(f"  Skipping reference skeleton FBX: {fn}")
+                continue
+            full_path = os.path.join(dirpath, fn)
+            rel_path = os.path.relpath(full_path, root_dir)
+            found.append((rel_path, full_path, fn))
+    found.sort(key=lambda item: item[0].lower())
+    return found
+
+
 def main() -> None:
     clear_scene()
-    fbx_files = sorted(
-        f for f in os.listdir(MIXAMO_DIR)
-        if f.lower().endswith(".fbx") and os.path.isfile(os.path.join(MIXAMO_DIR, f))
-    )
-    if not fbx_files:
+    fbx_entries = find_fbx_files(MIXAMO_DIR)
+    if not fbx_entries:
         raise RuntimeError(f"No .fbx files found in {MIXAMO_DIR}")
 
-    print(f"Found {len(fbx_files)} Mixamo FBX file(s): {fbx_files}")
+    print(f"Found {len(fbx_entries)} Mixamo motion FBX file(s) recursively under {MIXAMO_DIR}")
 
-    # Prefer Breathing Idle or largest FBX as the base armature
-    base_fbx = "Breathing Idle.fbx" if "Breathing Idle.fbx" in fbx_files else max(
-        fbx_files, key=lambda f: os.path.getsize(os.path.join(MIXAMO_DIR, f))
-    )
-    base_path = os.path.join(MIXAMO_DIR, base_fbx)
-    print(f"Importing base armature from: {base_fbx}")
+    # Prefer Breathing Idle.fbx as the base armature (keeps mesh/skin for Godot Skeleton3D)
+    base_entry = next((e for e in fbx_entries if e[2].lower() == "breathing idle.fbx"), fbx_entries[0])
+    base_rel, base_path, base_fbx = base_entry
+    print(f"Importing base armature from: {base_rel}")
     bpy.ops.import_scene.fbx(filepath=base_path, automatic_bone_orientation=True)
 
     main_arm = find_armature(bpy.data.objects)
     if main_arm is None:
-        raise RuntimeError(f"No armature found in base FBX {base_fbx}")
+        raise RuntimeError(f"No armature found in base FBX {base_rel}")
 
     print(f"Base armature: {main_arm.name} ({len(main_arm.data.bones)} bones)")
     sample_bones = [b.name for b in main_arm.data.bones[:10]]
@@ -132,22 +146,28 @@ def main() -> None:
 
     # Extract base action
     collected_actions = []
+    seen_names = set()
     if main_arm.animation_data.action is not None:
         base_act = main_arm.animation_data.action
-        base_act.name = to_snake_case(base_fbx)
+        base_name = to_snake_case(base_fbx)
+        base_act.name = base_name
         base_act.use_fake_user = True
         strip_hips_horizontal_motion(base_act, main_arm)
         push_to_nla(main_arm, base_act)
         collected_actions.append(base_act)
+        seen_names.add(base_name)
         print(f"  Added base action: {base_act.name} ({base_act.frame_range[0]:.0f}..{base_act.frame_range[1]:.0f})")
 
     # Import every remaining FBX, grab its action, then delete imported objects
-    for fname in fbx_files:
-        if fname == base_fbx:
+    for rel_path, fpath, fname in fbx_entries:
+        if fpath == base_path:
+            continue
+        clean_name = to_snake_case(fname)
+        if clean_name in seen_names:
+            print(f"  Skipping duplicate clip name '{clean_name}' from {rel_path}")
             continue
         before_objs = set(bpy.data.objects)
         before_actions = set(bpy.data.actions)
-        fpath = os.path.join(MIXAMO_DIR, fname)
         bpy.ops.import_scene.fbx(filepath=fpath, automatic_bone_orientation=True)
         new_objs = [o for o in bpy.data.objects if o not in before_objs]
         new_actions = [a for a in bpy.data.actions if a not in before_actions]
@@ -160,15 +180,15 @@ def main() -> None:
             act = new_actions[0]
 
         if act is not None:
-            clean_name = to_snake_case(fname)
             act.name = clean_name
             act.use_fake_user = True
             strip_hips_horizontal_motion(act, main_arm)
             push_to_nla(main_arm, act)
             collected_actions.append(act)
+            seen_names.add(clean_name)
             print(f"  Added action: {act.name} ({act.frame_range[0]:.0f}..{act.frame_range[1]:.0f})")
         else:
-            print(f"  WARNING: No action found in {fname}")
+            print(f"  WARNING: No action found in {rel_path}")
 
         for o in new_objs:
             bpy.data.objects.remove(o, do_unlink=True)

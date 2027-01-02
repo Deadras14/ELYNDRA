@@ -183,7 +183,7 @@ func _on_died() -> void:
 	if _visual_root != null:
 		_visual_root.rotation.x = -1.25
 	if hurtbox != null:
-		hurtbox.monitorable = false
+		hurtbox.set_deferred("monitorable", false)
 	dummy_defeated.emit()
 
 

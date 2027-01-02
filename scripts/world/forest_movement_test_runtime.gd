@@ -2,9 +2,15 @@ extends Node3D
 
 const NATURE_DIR := "res://assets/environments/stylized_nature/"
 const FOREST_DIR := "res://assets/environments/forgotten_forest/"
+const RUINS_DIR := "res://assets/models/ruins/mossback_ruins/"
+const STYLIZED_GRASS_MESH_PATH := "res://assets/models/vegetation/stylized_grass/grass.glb"
+const STYLIZED_GRASS_SHADER_PATH := "res://shaders/stylized/elyndra_grass.gdshader"
 const PLAYER_SCENE_PATH := "res://scenes/player/player.tscn"
 const GROUND_SHADER_PATH := "res://assets/shaders/forest_ground.gdshader"
 const WATER_SHADER_PATH := "res://assets/shaders/water/toon_realist_water.gdshader"
+const WATER_CC0_SHADER_PATH := "res://assets/shaders/water/stylized_water_cc0/stylized_water.gdshader"
+const WATER_CC0_NORMAL_A := "res://assets/shaders/water/stylized_water_cc0/water_normal_a.png"
+const WATER_CC0_NORMAL_B := "res://assets/shaders/water/stylized_water_cc0/water_normal_b.png"
 const RIVERBED_SHADER_PATH := "res://assets/shaders/water/forest_riverbed.gdshader"
 
 const TERRAIN_SIZE := 84.0
@@ -18,6 +24,7 @@ var _normal_tex: NoiseTexture2D
 
 
 func _ready() -> void:
+	QualitySettings.detect_default_profile()
 	_init_noises()
 	_setup_environment()
 	_build_terrain_and_water()
@@ -64,10 +71,10 @@ func _setup_environment() -> void:
 	var env := Environment.new()
 	var sky := Sky.new()
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color("#2b7de9")
-	sky_mat.sky_horizon_color = Color("#bfe9f5")
-	sky_mat.ground_bottom_color = Color("#34592f")
-	sky_mat.ground_horizon_color = Color("#a8d6cf")
+	sky_mat.sky_top_color = Color("#4b9be8")
+	sky_mat.sky_horizon_color = Color("#cdeef8")
+	sky_mat.ground_bottom_color = Color("#7a9c6e")
+	sky_mat.ground_horizon_color = Color("#c8e3d6")
 	sky_mat.sun_angle_max = 18.0
 	sky_mat.sun_curve = 0.14
 	sky.sky_material = sky_mat
@@ -75,24 +82,37 @@ func _setup_environment() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.28
+	env.ambient_light_energy = 0.42
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.0
+	env.tonemap_exposure = 1.05
 	env.fog_enabled = true
-	env.fog_light_color = Color("#bfe9f5")
-	env.fog_density = 0.005
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_light_color = Color("#b8dff0")
+	env.fog_depth_begin = 22.0
+	env.fog_depth_end = 82.0
+	env.fog_depth_curve = 1.15
+	env.fog_density = 0.006
+	env.glow_enabled = true
+	env.glow_intensity = QualitySettings.get_glow_intensity()
+	env.glow_hdr_threshold = 1.1
+	env.ssao_enabled = QualitySettings.use_ssao()
+	env.ssao_radius = 1.2
+	env.ssao_intensity = 1.15
 
 	var world_env := WorldEnvironment.new()
 	world_env.name = "WorldEnvironment"
 	world_env.environment = env
 	add_child(world_env)
 
+	_spawn_ambient_forest_motes()
+
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sun"
-	sun.light_color = Color("#fff3d6")
-	sun.light_energy = 0.95
+	sun.light_color = Color("#fff1d0")
+	sun.light_energy = 1.35
 	sun.shadow_enabled = true
-	sun.rotation_degrees = Vector3(-42.0, -32.0, 0.0)
+	sun.directional_shadow_max_distance = QualitySettings.get_shadow_max_distance()
+	sun.rotation_degrees = Vector3(-35.0, -32.0, 0.0)
 	add_child(sun)
 
 
@@ -196,18 +216,31 @@ func _build_terrain_and_water() -> void:
 	rb_mi.position = Vector3(-8.5, -0.35, -4.0)
 	add_child(rb_mi)
 
-	# Stylized crystal-clear stream water surface using toon_realist_water.gdshader
+	# Stylized crystal-clear stream water surface (CC0 depth water on High Quality, Renka toon water fallback on Mobile)
 	var water_mesh := PlaneMesh.new()
 	water_mesh.size = Vector2(16.0, 74.0)
 	water_mesh.subdivide_width = 24
 	water_mesh.subdivide_depth = 48
 	var water_mat := ShaderMaterial.new()
-	water_mat.shader = load(WATER_SHADER_PATH) as Shader
-	water_mat.set_shader_parameter("wave_noise_texture", _normal_tex)
-	water_mat.set_shader_parameter("foam_noise_texture", _noise_tex)
-	water_mat.set_shader_parameter("shallow_color", Color(0.28, 0.72, 0.68, 0.28))
-	water_mat.set_shader_parameter("deep_color", Color(0.06, 0.30, 0.36, 0.88))
-	water_mat.set_shader_parameter("fresnel_color", Color("#a9e2f3"))
+	var cc0_shader: Shader = load(WATER_CC0_SHADER_PATH) as Shader
+	var cc0_norm_a: Texture2D = load(WATER_CC0_NORMAL_A) as Texture2D
+	var cc0_norm_b: Texture2D = load(WATER_CC0_NORMAL_B) as Texture2D
+	if QualitySettings.use_depth_water_shader() and cc0_shader != null and cc0_norm_a != null and cc0_norm_b != null:
+		water_mat.shader = cc0_shader
+		water_mat.set_shader_parameter("normal_map_a", cc0_norm_a)
+		water_mat.set_shader_parameter("normal_map_b", cc0_norm_b)
+		water_mat.set_shader_parameter("shallow_color", Color(0.28, 0.76, 0.72, 0.42))
+		water_mat.set_shader_parameter("deep_color", Color(0.06, 0.30, 0.38, 0.90))
+		water_mat.set_shader_parameter("wave_height", 0.04)
+		water_mat.set_shader_parameter("wave_speed", 0.35)
+		water_mat.set_shader_parameter("foam_width", 0.22)
+	else:
+		water_mat.shader = load(WATER_SHADER_PATH) as Shader
+		water_mat.set_shader_parameter("wave_noise_texture", _normal_tex)
+		water_mat.set_shader_parameter("foam_noise_texture", _noise_tex)
+		water_mat.set_shader_parameter("shallow_color", Color(0.28, 0.72, 0.68, 0.28))
+		water_mat.set_shader_parameter("deep_color", Color(0.06, 0.30, 0.36, 0.88))
+		water_mat.set_shader_parameter("fresnel_color", Color("#a9e2f3"))
 	var water_mi := MeshInstance3D.new()
 	water_mi.name = "ForestStreamWater"
 	water_mi.mesh = water_mesh
@@ -342,10 +375,20 @@ func _tune_nature_materials(node: Node) -> void:
 
 
 func _populate_nature_assets() -> void:
-	# Glowing Rune Stone focal point of the clearing
+	# Glowing Rune Stone focal point + Mossback Ruins CC0 Sanctuary Gateway composition
 	var rune_stone: Node3D = _place_model(FOREST_DIR + "rune_stone.glb", "RuneStone", Vector2(2.6, -6.2), -24.0, 1.05, true, 0.55)
 	_style_rune_stone(rune_stone)
-	_place_model(FOREST_DIR + "stone_gateway.glb", "StoneGateway", Vector2(0.0, -13.5), 0.0, 1.05, false)
+
+	if ResourceLoader.exists(RUINS_DIR + "MR_Gateway_Double.gltf"):
+		_place_model(RUINS_DIR + "MR_Gateway_Double.gltf", "MossbackGateway", Vector2(0.0, -13.5), 0.0, 0.95, false)
+		_place_model(RUINS_DIR + "MR_Temple_Dais.gltf", "MossbackDais", Vector2(0.0, -17.2), 0.0, 0.95, false)
+		_place_model(RUINS_DIR + "MR_Column_Whole.gltf", "MossbackColL", Vector2(-3.8, -11.5), 18.0, 0.85, true, 0.55)
+		_place_model(RUINS_DIR + "MR_Column_Broken_Tall.gltf", "MossbackColR", Vector2(3.8, -11.5), -24.0, 0.85, true, 0.55)
+		_place_model(RUINS_DIR + "MR_Column_Fallen.gltf", "MossbackColFallen", Vector2(5.4, -7.8), 38.0, 0.85, false)
+		_place_model(RUINS_DIR + "MR_Wall_Short.gltf", "MossbackWallL", Vector2(-5.4, -14.2), 16.0, 0.9, false)
+		_place_model(RUINS_DIR + "MR_Wall_Short.gltf", "MossbackWallR", Vector2(5.4, -14.2), -16.0, 0.9, false)
+	else:
+		_place_model(FOREST_DIR + "stone_gateway.glb", "StoneGateway", Vector2(0.0, -13.5), 0.0, 1.05, false)
 	_add_box_col("GatewayPillarL", Vector2(-2.2, -13.5), Vector3(1.0, 3.8, 1.0))
 	_add_box_col("GatewayPillarR", Vector2(2.2, -13.5), Vector3(1.0, 3.8, 1.0))
 
@@ -429,12 +472,65 @@ func _populate_nature_assets() -> void:
 			continue
 		var asset: String = undergrowth_pool[rng.randi() % undergrowth_pool.size()]
 		var scl := rng.randf_range(0.45, 0.65) if asset.begins_with("Flower_") else rng.randf_range(0.65, 1.05)
-		_place_model(NATURE_DIR + asset, "Undergrowth_%d" % placed, Vector2(x, z), rng.randf_range(0.0, 360.0), scl, false)
+		var u_node: Node3D = _place_model(NATURE_DIR + asset, "Undergrowth_%d" % placed, Vector2(x, z), rng.randf_range(0.0, 360.0), scl, false)
+		if u_node != null:
+			_apply_prop_lod(u_node, QualitySettings.get_undergrowth_visibility_end())
 		placed += 1
 
-	# Dense ankle-to-knee meadow grass via MultiMeshInstance3D (scale 0.30 - 0.50)
-	_scatter_grass_multimesh("Grass_Common_Short.gltf", "GrassShortMM", 360, 3001)
-	_scatter_grass_multimesh("Grass_Common_Tall.gltf", "GrassTallMM", 260, 4002)
+	# Dense ankle-to-knee meadow grass via MultiMeshInstance3D (scaled by QualitySettings)
+	var density_scale: float = QualitySettings.get_grass_density_scale()
+	_scatter_grass_multimesh("Grass_Common_Short.gltf", "GrassShortMM", int(320.0 * density_scale), 3001)
+	_scatter_grass_multimesh("Grass_Common_Tall.gltf", "GrassTallMM", int(220.0 * density_scale), 4002)
+	_scatter_stylized_wind_grass("StylizedWindGrassMM", int(380.0 * density_scale), 5003)
+
+
+func _scatter_stylized_wind_grass(node_name: String, target_count: int, seed_val: int) -> void:
+	var scene: PackedScene = load(STYLIZED_GRASS_MESH_PATH) as PackedScene
+	var grass_shader: Shader = load(STYLIZED_GRASS_SHADER_PATH) as Shader
+	if scene == null or grass_shader == null:
+		return
+	var temp: Node = scene.instantiate()
+	var source_mesh: Mesh = _find_first_mesh(temp)
+	temp.free()
+	if source_mesh == null:
+		return
+	var grass_mesh: Mesh = source_mesh.duplicate() as Mesh
+	var wind_mat := ShaderMaterial.new()
+	wind_mat.shader = grass_shader
+	for i in range(grass_mesh.get_surface_count()):
+		grass_mesh.surface_set_material(i, wind_mat)
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_val
+	var transforms: Array[Transform3D] = []
+	var attempts: int = 0
+	var rune_pos := Vector2(2.6, -6.2)
+	while transforms.size() < target_count and attempts < target_count * 6:
+		attempts += 1
+		var x: float = rng.randf_range(-21.0, 19.0)
+		var z: float = rng.randf_range(-19.0, 14.0)
+		if _is_on_path(x, z, 0.45) or _is_in_stream(x, z, 0.55):
+			continue
+		if Vector2(x, z).distance_to(rune_pos) < 1.6 or Vector2(x, z - 6.0).length() < 1.8:
+			continue
+		var y: float = _sample_height(x, z)
+		var scl: float = rng.randf_range(0.55, 0.95)
+		var inst_basis: Basis = Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * scl)
+		transforms.append(Transform3D(inst_basis, Vector3(x, y, z)))
+
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.instance_count = transforms.size()
+	mm.mesh = grass_mesh
+	for i in range(transforms.size()):
+		mm.set_instance_transform(i, transforms[i])
+
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = node_name
+	mmi.multimesh = mm
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.visibility_range_end = 42.0
+	add_child(mmi)
 
 
 func _scatter_grass_multimesh(filename: String, node_name: String, target_count: int, seed_val: int) -> void:
@@ -486,7 +582,49 @@ func _scatter_grass_multimesh(filename: String, node_name: String, target_count:
 	var mmi := MultiMeshInstance3D.new()
 	mmi.name = node_name
 	mmi.multimesh = mm
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.visibility_range_end = 36.0
 	add_child(mmi)
+
+
+func _apply_prop_lod(node: Node, vis_end: float) -> void:
+	if node is GeometryInstance3D:
+		var gi: GeometryInstance3D = node as GeometryInstance3D
+		gi.visibility_range_end = vis_end
+		gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for c in node.get_children():
+		_apply_prop_lod(c, vis_end)
+
+
+func _spawn_ambient_forest_motes() -> void:
+	var motes := CPUParticles3D.new()
+	motes.name = "ForestAmbientMotes"
+	motes.position = Vector3(0.0, 2.2, -5.0)
+	motes.amount = QualitySettings.get_ambient_particle_count()
+	motes.lifetime = 5.5
+	motes.preprocess = 2.0
+	motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	motes.emission_box_extents = Vector3(16.0, 2.2, 16.0)
+	motes.direction = Vector3(0.4, 0.25, 0.2)
+	motes.spread = 35.0
+	motes.gravity = Vector3(0.0, 0.04, 0.0)
+	motes.initial_velocity_min = 0.12
+	motes.initial_velocity_max = 0.35
+	var quad := SphereMesh.new()
+	quad.radius = 0.035
+	quad.height = 0.07
+	quad.radial_segments = 6
+	quad.rings = 3
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(1.0, 0.96, 0.72, 0.75)
+	mat.emission_enabled = true
+	mat.emission = Color(1.0, 0.92, 0.58)
+	mat.emission_energy_multiplier = 1.6
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	quad.material = mat
+	motes.mesh = quad
+	add_child(motes)
 
 
 func _add_box_col(node_name: String, pos_xz: Vector2, box_size: Vector3) -> void:

@@ -85,7 +85,39 @@ flowchart LR
 - `TrainingDummy` (`combat/enemies/training_dummy.gd`): stationary `StaticBody3D` target with `max_health = 60.0`, real `HurtboxComponent` on layer `1 << 3`, hit flash + recoil tilt, defeat knock-over (`monitorable = false`), manual reset (`R` key or `Reset Dummy [R]` button), and `auto_reset_delay = 3.0s`.
 - `CombatHUD` (`ui/combat/combat_hud.gd`): `PlayerHealthPanel` (top-left, shifts green → amber `<= 60%` → red `<= 30%`, shows `DEFEATED` at `0 HP`), `EnemyHealthPanel` (top-center, hidden when disengaged/reset), `ResetDummyButton` (top-right below Swap Hero), and safe `_unbind_actors()` before rebinding.
 
-## 8. Known Limitations
+## 9. Phase 4B-3 Forest Scout Combat Polish & Tuning
+### Baseline vs. Final Values (`combat/enemies/enemy_base.gd`)
+| Parameter | Value | Purpose |
+| --- | --- | --- |
+| `max_health` | `80.0` | Short early-game learning encounter (~4–6 light hits) |
+| `patrol_speed` / `chase_speed` | `2.2` / `4.5 m/s` | Readable patrol & fair chase slower than player sprint |
+| `detection_range` / `lose_aggro_range` | `11.0` / `16.0 m` | Bounded aggro radius with safe disengage |
+| `attack_range` | `2.4 m` | Matches spear reach & hitbox box (`1.5 × 1.4 × 2.2 m`) |
+| `preferred_attack_distance` | `1.95 m` | Stops Scout cleanly before overlapping player capsule |
+| `attack_range_hysteresis` | `0.45 m` | Resumes chase only above `2.40 m` (prevents range jitter) |
+| `attack_facing_dot` | `0.55` | Requires forward alignment before entering `telegraph` |
+| `telegraph_cancel_distance_mult` | `1.65` (`3.96 m`) | Cancels wind-up cleanly if player retreats out of range |
+| `telegraph_duration` / `attack_active_duration` / `recovery_duration` | `0.60 s` / `0.22 s` / `0.85 s` | Clear wind-up, brief active swing, generous counter window |
+| `attack_cooldown` | `1.15 s` | Prevents instant re-attack after recovery |
+| `hurt_duration` / `hurt_cooldown` | `0.30 s` / `0.65 s` | Bounded stagger reaction with separate cooldown (no stun-lock) |
+| `turn_speed` | `8.0 rad/s` | Smooth facing via `lerp_angle()` |
+| `last_nav_target` threshold | `0.35 m` | Avoids per-frame `NavigationAgent3D` path recalculations |
+
+### Interruption & Hyper-Armor Policy
+- **Defeated**: Always takes priority; `StateMachine.lock()` prevents any subsequent `hurt` or AI transition.
+- **Interruptible states** (`idle`, `patrol`, `detect`, `chase`, `telegraph`, `recovery`): Valid damage triggers `hurt` (cancelling `telegraph` and disabling `hitbox`) if `hurt_cooldown <= 0.0`.
+- **Hyper-armor** (`attack`): Active swing frames still apply full damage and hit-flash without cancelling the attack animation.
+- **Stun-lock prevention**: Repeated hits during `hurt_cooldown` deal damage and flash without resetting the `hurt` timer.
+- **LOS attack guard**: `EnemyAttackState` activates `HitboxComponent` only if `has_line_of_sight_to_target()` succeeds.
+- **Optional second attack**: `NOT NEEDED` — Forest Scout has one verified attack clip (`ANIM_ATTACK`) paired with `ANIM_TELEGRAPH`.
+- **Debug visuals**: `EnemyBase.set_debug_visible(enabled)` lazily creates/toggles `DebugRanges` (`DetectionRing`, `LoseAggroRing`, `AttackRing`, `FacingArrow`), hidden and unallocated by default.
+
+### Verified Test Results (Phase 4B-3)
+- `tests/enemies/test_phase4b3_polish.gd`: **PASS (0 failure(s))** (`120` headless physics frames: `2000.82 ms`, `avg=16.674 ms/frame`).
+- `tests/enemies/test_forest_scout_asset.gd`: **PASS (0 failure(s))**.
+- `tests/combat/test_phase4_combat.gd`: Updated hurt check to hit during `recovery` (respecting `attack` hyper-armor); **re-verified PASS (0 failure(s))**.
+
+## 10. Known Limitations
 - Combat attack animations currently run on timing/state machine logic; no Mixamo sword/slash FBX clips were present in `~/Downloads` yet.
 - Audio signals (`sfx_swing`, `sfx_hit_light`, `sfx_hit_heavy`, `sfx_block`, `sfx_dodge`, `sfx_hurt`, `sfx_enemy_defeated`) are emitted with no audio streams attached yet.
 - Android/iOS physical device validation has not been performed in this CLI environment.

@@ -13,7 +13,8 @@ func enter() -> void:
 	_timer = enemy.attack_active_duration
 	enemy.stop_horizontal()
 	enemy.play_anim("ANIM_ATTACK", 0.05)
-	enemy.activate_melee_hitbox()
+	if enemy.has_line_of_sight_to_target():
+		enemy.activate_melee_hitbox()
 
 
 func exit() -> void:

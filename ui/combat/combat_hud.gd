@@ -1,26 +1,81 @@
 class_name CombatHUD
 extends CanvasLayer
 
+const SLATE_BG := Color(0.08, 0.11, 0.14, 0.80)
+const GOLD_BORDER := Color("#c8a86b")
+const HP_GREEN := Color("#2ecc71")
+const HP_AMBER := Color("#f1b642")
+const HP_CRIMSON := Color("#e74c3c")
+const MP_BLUE := Color("#3498db")
+const EXP_VIOLET := Color("#9b6bff")
+const TRAIL_GOLD := Color(0.98, 0.88, 0.62, 0.88)
+const HUD_ART_DIR := "res://assets/ui/fantasy_hud/"
+
 var _player: PlayerController
 var _enemy: EnemyBase
 var _dummy: TrainingDummy
 
 var _player_bar_panel: PanelContainer
+var _player_name_label: Label
+var _player_level_label: Label
+var _player_trail_bar: ProgressBar
 var _player_hp_bar: ProgressBar
 var _player_hp_fill: StyleBoxFlat
 var _player_hp_label: Label
+var _player_mp_bar: ProgressBar
+var _player_exp_bar: ProgressBar
+
+var _minimap_panel: PanelContainer
+var _minimap_player_dot: ColorRect
+var _minimap_enemy_dot: ColorRect
+var _minimap_dummy_dot: ColorRect
+var _quest_panel: PanelContainer
+var _quest_body_label: Label
+var _drawer_panel: PanelContainer
+var _drawer_label: Label
+var _notif_label: Label
+var _notif_timer: float = 0.0
+
+var _player_level: int = 1
+var _player_exp: float = 20.0
+var _player_exp_max: float = 100.0
+var _player_mp: float = 100.0
+var _player_mp_max: float = 100.0
+var _scout_defeated_count: int = 0
+
 var _enemy_bar_panel: PanelContainer
 var _enemy_name_label: Label
+var _enemy_state_tag: Label
+var _enemy_trail_bar: ProgressBar
 var _enemy_hp_bar: ProgressBar
+
+var _utility_row: HBoxContainer
 var _reset_dummy_btn: Button
+var _debug_btn: Button
 var _debug_panel: PanelContainer
 var _debug_label: Label
 var _debug_visible: bool = false
+var _ability_row: HBoxContainer
+var _ability_buttons: Dictionary = {}
+var _ability_frames: Dictionary = {}
+var _ability_cd_labels: Dictionary = {}
+var _ability_cd_fills: Dictionary = {}
+var _slot_empty_tex: Texture2D = null
+var _slot_selected_tex: Texture2D = null
+
+var _player_trail_val: float = 100.0
+var _enemy_trail_val: float = 80.0
+var _player_target_hp: float = 100.0
+var _enemy_target_hp: float = 80.0
 
 
 func _ready() -> void:
 	_build_player_bar()
 	_build_enemy_bar()
+	_build_utility_pill()
+	_build_minimap_and_quest()
+	_build_drawer_and_notifications()
+	_build_ability_bar()
 	_build_debug_overlay()
 
 
@@ -29,16 +84,33 @@ func bind_actors(player_node: PlayerController, enemy_node: EnemyBase, dummy_nod
 	_player = player_node
 	_enemy = enemy_node
 	_dummy = dummy_node
-	if _player != null and _player.get_combat_controller() != null and _player.get_combat_controller().health != null:
-		var p_hp: HealthComponent = _player.get_combat_controller().health
-		_on_player_health_changed(p_hp.current_health, p_hp.max_health)
-		if not p_hp.health_changed.is_connected(_on_player_health_changed):
-			p_hp.health_changed.connect(_on_player_health_changed)
+	if _player != null:
+		_refresh_hero_name(_player.get_active_hero_name())
+		if not _player.hero_changed.is_connected(_refresh_hero_name):
+			_player.hero_changed.connect(_refresh_hero_name)
+		var ab_ctrl: PlayerAbilityController = _player.get_ability_controller()
+		if ab_ctrl != null:
+			if not ab_ctrl.ability_cast_started.is_connected(_on_ability_cast_started):
+				ab_ctrl.ability_cast_started.connect(_on_ability_cast_started)
+			if not ab_ctrl.ability_cooldown_updated.is_connected(_on_ability_cooldown_updated):
+				ab_ctrl.ability_cooldown_updated.connect(_on_ability_cooldown_updated)
+			if not ab_ctrl.ward_state_changed.is_connected(_on_ward_state_changed):
+				ab_ctrl.ward_state_changed.connect(_on_ward_state_changed)
+		if _player.get_combat_controller() != null and _player.get_combat_controller().health != null:
+			var p_hp: HealthComponent = _player.get_combat_controller().health
+			_player_trail_val = p_hp.current_health
+			_on_player_health_changed(p_hp.current_health, p_hp.max_health)
+			if not p_hp.health_changed.is_connected(_on_player_health_changed):
+				p_hp.health_changed.connect(_on_player_health_changed)
 	if _enemy != null:
 		_enemy_name_label.text = _enemy.enemy_name
 		if _enemy.health != null:
+			_enemy_trail_val = _enemy.health.current_health
+			_enemy_target_hp = _enemy.health.current_health
 			_enemy_hp_bar.max_value = _enemy.health.max_health
 			_enemy_hp_bar.value = _enemy.health.current_health
+			_enemy_trail_bar.max_value = _enemy.health.max_health
+			_enemy_trail_bar.value = _enemy.health.current_health
 			if not _enemy.health.health_changed.is_connected(_on_enemy_health_changed):
 				_enemy.health.health_changed.connect(_on_enemy_health_changed)
 		if not _enemy.engaged_changed.is_connected(_on_enemy_engaged_changed):
@@ -58,10 +130,21 @@ func bind_actors(player_node: PlayerController, enemy_node: EnemyBase, dummy_nod
 
 
 func _unbind_actors() -> void:
-	if _player != null and is_instance_valid(_player) and _player.get_combat_controller() != null and _player.get_combat_controller().health != null:
-		var old_php: HealthComponent = _player.get_combat_controller().health
-		if old_php.health_changed.is_connected(_on_player_health_changed):
-			old_php.health_changed.disconnect(_on_player_health_changed)
+	if _player != null and is_instance_valid(_player):
+		if _player.hero_changed.is_connected(_refresh_hero_name):
+			_player.hero_changed.disconnect(_refresh_hero_name)
+		var old_ab: PlayerAbilityController = _player.get_ability_controller()
+		if old_ab != null:
+			if old_ab.ability_cast_started.is_connected(_on_ability_cast_started):
+				old_ab.ability_cast_started.disconnect(_on_ability_cast_started)
+			if old_ab.ability_cooldown_updated.is_connected(_on_ability_cooldown_updated):
+				old_ab.ability_cooldown_updated.disconnect(_on_ability_cooldown_updated)
+			if old_ab.ward_state_changed.is_connected(_on_ward_state_changed):
+				old_ab.ward_state_changed.disconnect(_on_ward_state_changed)
+		if _player.get_combat_controller() != null and _player.get_combat_controller().health != null:
+			var old_php: HealthComponent = _player.get_combat_controller().health
+			if old_php.health_changed.is_connected(_on_player_health_changed):
+				old_php.health_changed.disconnect(_on_player_health_changed)
 	if _enemy != null and is_instance_valid(_enemy):
 		if _enemy.health != null and _enemy.health.health_changed.is_connected(_on_enemy_health_changed):
 			_enemy.health.health_changed.disconnect(_on_enemy_health_changed)
@@ -84,12 +167,18 @@ func _unhandled_input(event: InputEvent) -> void:
 			set_debug_visible(not _debug_visible)
 		elif event.keycode == KEY_R and _dummy != null and is_instance_valid(_dummy):
 			_dummy.reset_dummy()
+		elif event.keycode == KEY_I:
+			_toggle_drawer("Inventory")
+		elif event.keycode == KEY_C:
+			_toggle_drawer("Equipment")
 
 
 func set_debug_visible(enabled: bool) -> void:
 	_debug_visible = enabled
 	if _debug_panel != null:
 		_debug_panel.visible = _debug_visible
+	if _enemy_state_tag != null:
+		_enemy_state_tag.visible = _debug_visible
 	if _player != null and _player.get_combat_controller() != null:
 		_player.get_combat_controller().set_debug_visible(_debug_visible)
 	if _enemy != null:
@@ -102,9 +191,83 @@ func is_debug_visible() -> bool:
 	return _debug_visible
 
 
-func _process(_delta: float) -> void:
-	if _debug_visible and _debug_label != null:
-		_refresh_debug_text()
+func _process(delta: float) -> void:
+	# Smooth delayed damage-drain trail bars
+	if _player_trail_bar != null:
+		if _player_trail_val > _player_target_hp:
+			_player_trail_val = move_toward(_player_trail_val, _player_target_hp, delta * 38.0)
+		else:
+			_player_trail_val = _player_target_hp
+		_player_trail_bar.value = _player_trail_val
+
+	if _enemy_trail_bar != null:
+		if _enemy_trail_val > _enemy_target_hp:
+			_enemy_trail_val = move_toward(_enemy_trail_val, _enemy_target_hp, delta * 34.0)
+		else:
+			_enemy_trail_val = _enemy_target_hp
+		_enemy_trail_bar.value = _enemy_trail_val
+
+	# Passive MP regeneration
+	if _player_mp < _player_mp_max:
+		_player_mp = minf(_player_mp + delta * 9.0, _player_mp_max)
+		if _player_mp_bar != null:
+			_player_mp_bar.value = _player_mp
+
+	if _notif_timer > 0.0:
+		_notif_timer = maxf(_notif_timer - delta, 0.0)
+		if _notif_timer <= 0.0 and _notif_label != null:
+			_notif_label.visible = false
+
+	_update_minimap()
+
+	if _debug_visible:
+		if _debug_label != null:
+			_refresh_debug_text()
+		if _enemy_state_tag != null and _enemy != null:
+			_enemy_state_tag.text = "[%s]" % _enemy.get_current_state_name().to_upper()
+
+
+func _make_fantasy_panel_style(border_color: Color = GOLD_BORDER, radius: int = 10, border_w: int = 2) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = SLATE_BG
+	s.border_color = border_color
+	s.set_border_width_all(border_w)
+	s.set_corner_radius_all(radius)
+	s.content_margin_left = 10.0
+	s.content_margin_right = 10.0
+	s.content_margin_top = 7.0
+	s.content_margin_bottom = 7.0
+	return s
+
+
+func _make_bar_bg_style() -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = Color(0.03, 0.04, 0.06, 0.90)
+	s.set_corner_radius_all(5)
+	return s
+
+
+func _make_pill_button(text_val: String) -> Button:
+	var btn := Button.new()
+	btn.text = text_val
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.add_theme_font_size_override("font_size", 11)
+	btn.add_theme_color_override("font_color", Color(0.95, 0.92, 0.84))
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = SLATE_BG
+	normal.border_color = GOLD_BORDER
+	normal.set_border_width_all(1)
+	normal.set_corner_radius_all(12)
+	normal.content_margin_left = 10.0
+	normal.content_margin_right = 10.0
+	normal.content_margin_top = 4.0
+	normal.content_margin_bottom = 4.0
+	var pressed := normal.duplicate() as StyleBoxFlat
+	pressed.bg_color = Color(0.18, 0.22, 0.26, 0.92)
+	btn.add_theme_stylebox_override("normal", normal)
+	btn.add_theme_stylebox_override("hover", pressed)
+	btn.add_theme_stylebox_override("pressed", pressed)
+	return btn
 
 
 func _build_player_bar() -> void:
@@ -112,59 +275,154 @@ func _build_player_bar() -> void:
 	_player_bar_panel.name = "PlayerHealthPanel"
 	_player_bar_panel.anchor_left = 0.0
 	_player_bar_panel.anchor_right = 0.0
-	_player_bar_panel.offset_left = 14.0
-	_player_bar_panel.offset_right = 274.0
-	_player_bar_panel.offset_top = 86.0
-	_player_bar_panel.offset_bottom = 132.0
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.05, 0.08, 0.09, 0.72)
-	style.set_corner_radius_all(6)
-	style.content_margin_left = 8.0
-	style.content_margin_right = 8.0
-	style.content_margin_top = 5.0
-	style.content_margin_bottom = 5.0
-	_player_bar_panel.add_theme_stylebox_override("panel", style)
+	_player_bar_panel.offset_left = 16.0
+	_player_bar_panel.offset_right = 310.0
+	_player_bar_panel.offset_top = 14.0
+	_player_bar_panel.offset_bottom = 96.0
+	_player_bar_panel.add_theme_stylebox_override("panel", _make_fantasy_panel_style())
 	add_child(_player_bar_panel)
 
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	_player_bar_panel.add_child(row)
+
+	var logo_tex: Texture2D = load("res://assets/ui/elyndra_logo.png") as Texture2D
+	if logo_tex != null:
+		var badge := TextureRect.new()
+		badge.texture = logo_tex
+		badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		badge.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		badge.custom_minimum_size = Vector2(42.0, 42.0)
+		row.add_child(badge)
+
 	var vbox := VBoxContainer.new()
-	_player_bar_panel.add_child(vbox)
+	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vbox.add_theme_constant_override("separation", 3)
+	row.add_child(vbox)
+
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 6)
+	vbox.add_child(header)
+
+	_player_level_label = Label.new()
+	_player_level_label.text = "Lv.1"
+	_player_level_label.add_theme_font_size_override("font_size", 11)
+	_player_level_label.add_theme_color_override("font_color", GOLD_BORDER)
+	header.add_child(_player_level_label)
+
+	_player_name_label = Label.new()
+	_player_name_label.text = "ELYNDRA"
+	_player_name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_player_name_label.add_theme_font_size_override("font_size", 12)
+	_player_name_label.add_theme_color_override("font_color", Color(0.96, 0.92, 0.80))
+	header.add_child(_player_name_label)
 
 	_player_hp_label = Label.new()
-	_player_hp_label.text = "HP 100 / 100"
-	_player_hp_label.add_theme_font_size_override("font_size", 12)
-	vbox.add_child(_player_hp_label)
+	_player_hp_label.text = "100 / 100"
+	_player_hp_label.add_theme_font_size_override("font_size", 11)
+	_player_hp_label.add_theme_color_override("font_color", Color(0.90, 0.94, 0.90))
+	header.add_child(_player_hp_label)
+
+	# Layered HP bar (delayed drain trail behind emerald fill)
+	var bar_stack := Control.new()
+	bar_stack.custom_minimum_size = Vector2(204.0, 12.0)
+	vbox.add_child(bar_stack)
+
+	_player_trail_bar = ProgressBar.new()
+	_player_trail_bar.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_player_trail_bar.min_value = 0.0
+	_player_trail_bar.max_value = 100.0
+	_player_trail_bar.value = 100.0
+	_player_trail_bar.show_percentage = false
+	var p_trail_fill := StyleBoxFlat.new()
+	p_trail_fill.bg_color = TRAIL_GOLD
+	p_trail_fill.set_corner_radius_all(4)
+	_player_trail_bar.add_theme_stylebox_override("background", _make_bar_bg_style())
+	_player_trail_bar.add_theme_stylebox_override("fill", p_trail_fill)
+	bar_stack.add_child(_player_trail_bar)
 
 	_player_hp_bar = ProgressBar.new()
+	_player_hp_bar.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_player_hp_bar.min_value = 0.0
 	_player_hp_bar.max_value = 100.0
 	_player_hp_bar.value = 100.0
 	_player_hp_bar.show_percentage = false
-	_player_hp_bar.custom_minimum_size = Vector2(240.0, 12.0)
+	var empty_bg := StyleBoxEmpty.new()
 	_player_hp_fill = StyleBoxFlat.new()
-	_player_hp_fill.bg_color = Color(0.22, 0.78, 0.52)
-	_player_hp_fill.set_corner_radius_all(3)
+	_player_hp_fill.bg_color = HP_GREEN
+	_player_hp_fill.set_corner_radius_all(4)
+	_player_hp_bar.add_theme_stylebox_override("background", empty_bg)
 	_player_hp_bar.add_theme_stylebox_override("fill", _player_hp_fill)
-	vbox.add_child(_player_hp_bar)
+	bar_stack.add_child(_player_hp_bar)
 
-	# Compact Reset Dummy button (top-right below Swap Hero)
-	_reset_dummy_btn = Button.new()
+	# MP Bar (sapphire blue)
+	_player_mp_bar = ProgressBar.new()
+	_player_mp_bar.min_value = 0.0
+	_player_mp_bar.max_value = _player_mp_max
+	_player_mp_bar.value = _player_mp
+	_player_mp_bar.show_percentage = false
+	_player_mp_bar.custom_minimum_size = Vector2(204.0, 8.0)
+	var mp_fill := StyleBoxFlat.new()
+	mp_fill.bg_color = MP_BLUE
+	mp_fill.set_corner_radius_all(3)
+	_player_mp_bar.add_theme_stylebox_override("background", _make_bar_bg_style())
+	_player_mp_bar.add_theme_stylebox_override("fill", mp_fill)
+	vbox.add_child(_player_mp_bar)
+
+	# Slim EXP Bar
+	_player_exp_bar = ProgressBar.new()
+	_player_exp_bar.min_value = 0.0
+	_player_exp_bar.max_value = _player_exp_max
+	_player_exp_bar.value = _player_exp
+	_player_exp_bar.show_percentage = false
+	_player_exp_bar.custom_minimum_size = Vector2(204.0, 5.0)
+	var exp_fill := StyleBoxFlat.new()
+	exp_fill.bg_color = EXP_VIOLET
+	exp_fill.set_corner_radius_all(2)
+	_player_exp_bar.add_theme_stylebox_override("background", _make_bar_bg_style())
+	_player_exp_bar.add_theme_stylebox_override("fill", exp_fill)
+	vbox.add_child(_player_exp_bar)
+
+
+func _build_utility_pill() -> void:
+	_utility_row = HBoxContainer.new()
+	_utility_row.name = "ArenaUtilityPill"
+	_utility_row.anchor_left = 1.0
+	_utility_row.anchor_right = 1.0
+	_utility_row.anchor_top = 0.0
+	_utility_row.anchor_bottom = 0.0
+	_utility_row.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_utility_row.offset_right = -96.0
+	_utility_row.offset_left = -430.0
+	_utility_row.offset_top = 16.0
+	_utility_row.offset_bottom = 48.0
+	_utility_row.alignment = BoxContainer.ALIGNMENT_END
+	_utility_row.add_theme_constant_override("separation", 6)
+	add_child(_utility_row)
+
+	var bag_btn: Button = _make_pill_button("Bag [I]")
+	bag_btn.pressed.connect(func() -> void: _toggle_drawer("Inventory"))
+	_utility_row.add_child(bag_btn)
+
+	var gear_btn: Button = _make_pill_button("Gear [C]")
+	gear_btn.pressed.connect(func() -> void: _toggle_drawer("Equipment"))
+	_utility_row.add_child(gear_btn)
+
+	_reset_dummy_btn = _make_pill_button("Reset [R]")
 	_reset_dummy_btn.name = "ResetDummyButton"
-	_reset_dummy_btn.text = "Reset Dummy [R]"
-	_reset_dummy_btn.focus_mode = Control.FOCUS_NONE
-	_reset_dummy_btn.anchor_left = 1.0
-	_reset_dummy_btn.anchor_right = 1.0
-	_reset_dummy_btn.anchor_top = 0.0
-	_reset_dummy_btn.anchor_bottom = 0.0
-	_reset_dummy_btn.offset_left = -152.0
-	_reset_dummy_btn.offset_right = -18.0
-	_reset_dummy_btn.offset_top = 62.0
-	_reset_dummy_btn.offset_bottom = 96.0
 	_reset_dummy_btn.visible = false
 	_reset_dummy_btn.pressed.connect(func() -> void:
 		if _dummy != null and is_instance_valid(_dummy):
 			_dummy.reset_dummy()
 	)
-	add_child(_reset_dummy_btn)
+	_utility_row.add_child(_reset_dummy_btn)
+
+	_debug_btn = _make_pill_button("Debug [F2]")
+	_debug_btn.name = "DebugToggleButton"
+	_debug_btn.pressed.connect(func() -> void:
+		set_debug_visible(not _debug_visible)
+	)
+	_utility_row.add_child(_debug_btn)
 
 
 func _build_enemy_bar() -> void:
@@ -174,38 +432,372 @@ func _build_enemy_bar() -> void:
 	_enemy_bar_panel.anchor_right = 0.5
 	_enemy_bar_panel.offset_left = -190.0
 	_enemy_bar_panel.offset_right = 190.0
-	_enemy_bar_panel.offset_top = 18.0
+	_enemy_bar_panel.offset_top = 14.0
 	_enemy_bar_panel.offset_bottom = 68.0
 	_enemy_bar_panel.visible = false
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.05, 0.07, 0.09, 0.72)
-	style.set_corner_radius_all(6)
-	style.content_margin_left = 10.0
-	style.content_margin_right = 10.0
-	style.content_margin_top = 6.0
-	style.content_margin_bottom = 6.0
-	_enemy_bar_panel.add_theme_stylebox_override("panel", style)
+	_enemy_bar_panel.add_theme_stylebox_override("panel", _make_fantasy_panel_style())
 	add_child(_enemy_bar_panel)
 
 	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 4)
 	_enemy_bar_panel.add_child(vbox)
+
+	var header := HBoxContainer.new()
+	header.alignment = BoxContainer.ALIGNMENT_CENTER
+	header.add_theme_constant_override("separation", 8)
+	vbox.add_child(header)
 
 	_enemy_name_label = Label.new()
 	_enemy_name_label.text = "Forest Scout"
-	_enemy_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vbox.add_child(_enemy_name_label)
+	_enemy_name_label.add_theme_font_size_override("font_size", 12)
+	_enemy_name_label.add_theme_color_override("font_color", Color(0.98, 0.90, 0.78))
+	header.add_child(_enemy_name_label)
+
+	_enemy_state_tag = Label.new()
+	_enemy_state_tag.text = "[IDLE]"
+	_enemy_state_tag.visible = false
+	_enemy_state_tag.add_theme_font_size_override("font_size", 10)
+	_enemy_state_tag.add_theme_color_override("font_color", GOLD_BORDER)
+	header.add_child(_enemy_state_tag)
+
+	var bar_stack := Control.new()
+	bar_stack.custom_minimum_size = Vector2(340.0, 14.0)
+	vbox.add_child(bar_stack)
+
+	_enemy_trail_bar = ProgressBar.new()
+	_enemy_trail_bar.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_enemy_trail_bar.min_value = 0.0
+	_enemy_trail_bar.max_value = 80.0
+	_enemy_trail_bar.value = 80.0
+	_enemy_trail_bar.show_percentage = false
+	var e_trail_fill := StyleBoxFlat.new()
+	e_trail_fill.bg_color = TRAIL_GOLD
+	e_trail_fill.set_corner_radius_all(5)
+	_enemy_trail_bar.add_theme_stylebox_override("background", _make_bar_bg_style())
+	_enemy_trail_bar.add_theme_stylebox_override("fill", e_trail_fill)
+	bar_stack.add_child(_enemy_trail_bar)
 
 	_enemy_hp_bar = ProgressBar.new()
+	_enemy_hp_bar.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_enemy_hp_bar.min_value = 0.0
 	_enemy_hp_bar.max_value = 80.0
 	_enemy_hp_bar.value = 80.0
 	_enemy_hp_bar.show_percentage = false
-	_enemy_hp_bar.custom_minimum_size = Vector2(340.0, 14.0)
 	var fill_style := StyleBoxFlat.new()
-	fill_style.bg_color = Color(0.84, 0.24, 0.20)
-	fill_style.set_corner_radius_all(3)
+	fill_style.bg_color = HP_CRIMSON
+	fill_style.set_corner_radius_all(5)
+	_enemy_hp_bar.add_theme_stylebox_override("background", StyleBoxEmpty.new())
 	_enemy_hp_bar.add_theme_stylebox_override("fill", fill_style)
-	vbox.add_child(_enemy_hp_bar)
+	bar_stack.add_child(_enemy_hp_bar)
+
+
+func _build_minimap_and_quest() -> void:
+	# Compact top-right radar minimap
+	_minimap_panel = PanelContainer.new()
+	_minimap_panel.name = "MinimapPanel"
+	_minimap_panel.anchor_left = 1.0
+	_minimap_panel.anchor_right = 1.0
+	_minimap_panel.anchor_top = 0.0
+	_minimap_panel.anchor_bottom = 0.0
+	_minimap_panel.offset_left = -118.0
+	_minimap_panel.offset_right = -16.0
+	_minimap_panel.offset_top = 56.0
+	_minimap_panel.offset_bottom = 158.0
+	_minimap_panel.add_theme_stylebox_override("panel", _make_fantasy_panel_style(GOLD_BORDER, 14, 2))
+	add_child(_minimap_panel)
+
+	var canvas := Control.new()
+	canvas.custom_minimum_size = Vector2(82.0, 82.0)
+	_minimap_panel.add_child(canvas)
+
+	var compass_tex: Texture2D = load(HUD_ART_DIR + "compass_minimap_frame.png") as Texture2D
+	if compass_tex != null:
+		var compass_rect := TextureRect.new()
+		compass_rect.name = "CompassFrameArt"
+		compass_rect.texture = compass_tex
+		compass_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		compass_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		compass_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+		compass_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		canvas.add_child(compass_rect)
+
+	var north_lbl := Label.new()
+	north_lbl.text = "N"
+	north_lbl.position = Vector2(36.0, -2.0)
+	north_lbl.add_theme_font_size_override("font_size", 10)
+	north_lbl.add_theme_color_override("font_color", GOLD_BORDER)
+	canvas.add_child(north_lbl)
+
+	_minimap_player_dot = ColorRect.new()
+	_minimap_player_dot.color = Color("#2ecc71")
+	_minimap_player_dot.size = Vector2(8.0, 8.0)
+	_minimap_player_dot.position = Vector2(37.0, 37.0)
+	canvas.add_child(_minimap_player_dot)
+
+	_minimap_enemy_dot = ColorRect.new()
+	_minimap_enemy_dot.color = Color("#e74c3c")
+	_minimap_enemy_dot.size = Vector2(7.0, 7.0)
+	_minimap_enemy_dot.visible = false
+	canvas.add_child(_minimap_enemy_dot)
+
+	_minimap_dummy_dot = ColorRect.new()
+	_minimap_dummy_dot.color = Color("#f1c40f")
+	_minimap_dummy_dot.size = Vector2(6.0, 6.0)
+	_minimap_dummy_dot.visible = false
+	canvas.add_child(_minimap_dummy_dot)
+
+	# Compact Quest Tracker below minimap
+	_quest_panel = PanelContainer.new()
+	_quest_panel.name = "QuestTrackerPanel"
+	_quest_panel.anchor_left = 1.0
+	_quest_panel.anchor_right = 1.0
+	_quest_panel.anchor_top = 0.0
+	_quest_panel.anchor_bottom = 0.0
+	_quest_panel.offset_left = -228.0
+	_quest_panel.offset_right = -16.0
+	_quest_panel.offset_top = 166.0
+	_quest_panel.offset_bottom = 224.0
+	_quest_panel.add_theme_stylebox_override("panel", _make_fantasy_panel_style(Color(0.78, 0.66, 0.42, 0.7), 8, 1))
+	add_child(_quest_panel)
+
+	var qbox := VBoxContainer.new()
+	qbox.add_theme_constant_override("separation", 2)
+	_quest_panel.add_child(qbox)
+
+	var qheader := HBoxContainer.new()
+	qheader.add_theme_constant_override("separation", 5)
+	qbox.add_child(qheader)
+
+	var qicon_tex: Texture2D = load(HUD_ART_DIR + "quest_marker.png") as Texture2D
+	if qicon_tex != null:
+		var qicon := TextureRect.new()
+		qicon.name = "QuestMarkerArt"
+		qicon.texture = qicon_tex
+		qicon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		qicon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		qicon.custom_minimum_size = Vector2(18.0, 18.0)
+		qheader.add_child(qicon)
+
+	var qtitle := Label.new()
+	qtitle.text = "QUEST · Echoes of the Clearing"
+	qtitle.add_theme_font_size_override("font_size", 10)
+	qtitle.add_theme_color_override("font_color", GOLD_BORDER)
+	qheader.add_child(qtitle)
+
+	_quest_body_label = Label.new()
+	_quest_body_label.text = "• Defeat Forest Scout (0/1)"
+	_quest_body_label.add_theme_font_size_override("font_size", 11)
+	_quest_body_label.add_theme_color_override("font_color", Color(0.92, 0.94, 0.90))
+	qbox.add_child(_quest_body_label)
+
+
+func _build_drawer_and_notifications() -> void:
+	_drawer_panel = PanelContainer.new()
+	_drawer_panel.name = "QuickDrawerPanel"
+	_drawer_panel.anchor_left = 1.0
+	_drawer_panel.anchor_right = 1.0
+	_drawer_panel.offset_left = -280.0
+	_drawer_panel.offset_right = -16.0
+	_drawer_panel.offset_top = 232.0
+	_drawer_panel.offset_bottom = 330.0
+	_drawer_panel.visible = false
+	_drawer_panel.add_theme_stylebox_override("panel", _make_fantasy_panel_style())
+	add_child(_drawer_panel)
+
+	_drawer_label = Label.new()
+	_drawer_label.add_theme_font_size_override("font_size", 11)
+	_drawer_label.add_theme_color_override("font_color", Color(0.94, 0.92, 0.86))
+	_drawer_panel.add_child(_drawer_label)
+
+	_notif_label = Label.new()
+	_notif_label.name = "CombatNotificationLabel"
+	_notif_label.anchor_left = 0.5
+	_notif_label.anchor_right = 0.5
+	_notif_label.offset_left = -220.0
+	_notif_label.offset_right = 220.0
+	_notif_label.offset_top = 78.0
+	_notif_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_notif_label.add_theme_font_size_override("font_size", 14)
+	_notif_label.add_theme_color_override("font_color", Color("#ffe08a"))
+	_notif_label.add_theme_constant_override("outline_size", 3)
+	_notif_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.85))
+	_notif_label.visible = false
+	add_child(_notif_label)
+
+
+func _toggle_drawer(mode: String) -> void:
+	if _drawer_panel == null or _drawer_label == null:
+		return
+	var hero_name: String = _player.get_active_hero_name() if _player != null else "Hero"
+	var content: String = ""
+	if mode == "Inventory":
+		content = "INVENTORY [I]\n• Health Potion x3\n• Ancient Rune Shard x1\n• Forest Moss x2"
+	else:
+		content = "EQUIPMENT [C] · %s\n• Weapon: Forgotten Blade\n• Focus: Ember / Frost / Aegis\n• Level %d (EXP %.0f/%.0f)" % [hero_name, _player_level, _player_exp, _player_exp_max]
+	if _drawer_panel.visible and _drawer_label.text.begins_with(mode.to_upper()):
+		_drawer_panel.visible = false
+	else:
+		_drawer_label.text = content
+		_drawer_panel.visible = true
+
+
+func show_notification(msg: String, duration: float = 2.2) -> void:
+	if _notif_label == null:
+		return
+	_notif_label.text = msg
+	_notif_label.visible = true
+	_notif_timer = duration
+
+
+func _update_minimap() -> void:
+	if _player == null or not is_instance_valid(_player) or _minimap_player_dot == null:
+		return
+	var center := Vector2(41.0, 41.0)
+	var map_scale: float = 2.1
+	if _minimap_enemy_dot != null:
+		if _enemy != null and is_instance_valid(_enemy) and not _enemy.is_defeated():
+			var d: Vector3 = _enemy.global_position - _player.global_position
+			var p: Vector2 = center + Vector2(d.x, d.z) * map_scale
+			_minimap_enemy_dot.position = Vector2(clampf(p.x - 3.5, 4.0, 74.0), clampf(p.y - 3.5, 4.0, 74.0))
+			_minimap_enemy_dot.visible = true
+		else:
+			_minimap_enemy_dot.visible = false
+	if _minimap_dummy_dot != null:
+		if _dummy != null and is_instance_valid(_dummy):
+			var dd: Vector3 = _dummy.global_position - _player.global_position
+			var dp: Vector2 = center + Vector2(dd.x, dd.z) * map_scale
+			_minimap_dummy_dot.position = Vector2(clampf(dp.x - 3.0, 4.0, 74.0), clampf(dp.y - 3.0, 4.0, 74.0))
+			_minimap_dummy_dot.visible = true
+		else:
+			_minimap_dummy_dot.visible = false
+
+
+func _on_ability_cast_started(ability: AbilityDefinition) -> void:
+	if ability == null:
+		return
+	_player_mp = maxf(_player_mp - 18.0, 0.0)
+	if _player_mp_bar != null:
+		_player_mp_bar.value = _player_mp
+	show_notification("%s!" % ability.display_name.to_upper(), 1.2)
+
+
+func _build_ability_bar() -> void:
+	_slot_empty_tex = load(HUD_ART_DIR + "inventory_slot_empty.png") as Texture2D
+	_slot_selected_tex = load(HUD_ART_DIR + "inventory_slot_selected.png") as Texture2D
+	var cd_radial_tex: Texture2D = load(HUD_ART_DIR + "cooldown_radial.png") as Texture2D
+
+	_ability_row = HBoxContainer.new()
+	_ability_row.name = "AbilityBar"
+	_ability_row.anchor_left = 0.5
+	_ability_row.anchor_right = 0.5
+	_ability_row.anchor_top = 1.0
+	_ability_row.anchor_bottom = 1.0
+	_ability_row.offset_left = -126.0
+	_ability_row.offset_right = 126.0
+	_ability_row.offset_top = -94.0
+	_ability_row.offset_bottom = -28.0
+	_ability_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_ability_row.add_theme_constant_override("separation", 10)
+	add_child(_ability_row)
+
+	var defs: Array = [
+		[&"ember_bolt", "EMBER", "1", Color(1.0, 0.52, 0.16)],
+		[&"frost_pulse", "FROST", "2", Color(0.46, 0.86, 1.0)],
+		[&"aegis_ward", "AEGIS", "3", Color(0.84, 0.78, 0.54)],
+	]
+	for entry in defs:
+		var aid: StringName = entry[0] as StringName
+		var lbl: String = String(entry[1])
+		var key_txt: String = String(entry[2])
+		var rim_col: Color = entry[3] as Color
+
+		var slot := Control.new()
+		slot.custom_minimum_size = Vector2(72.0, 62.0)
+		_ability_row.add_child(slot)
+
+		if _slot_empty_tex != null:
+			var frame_rect := TextureRect.new()
+			frame_rect.name = "SlotFrameArt_%s" % String(aid)
+			frame_rect.texture = _slot_empty_tex
+			frame_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			frame_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			frame_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+			frame_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			slot.add_child(frame_rect)
+			_ability_frames[aid] = frame_rect
+
+		var btn := Button.new()
+		btn.set_anchors_preset(Control.PRESET_FULL_RECT)
+		btn.text = "%s\n[%s]" % [lbl, key_txt]
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.add_theme_font_size_override("font_size", 10)
+		btn.add_theme_color_override("font_color", Color(0.98, 0.96, 0.90))
+		var st := StyleBoxFlat.new()
+		st.bg_color = Color(0.08, 0.11, 0.14, 0.48)
+		st.border_color = rim_col
+		st.set_border_width_all(1)
+		st.set_corner_radius_all(10)
+		var st_p := st.duplicate() as StyleBoxFlat
+		st_p.bg_color = Color(rim_col.r * 0.35, rim_col.g * 0.35, rim_col.b * 0.35, 0.78)
+		btn.add_theme_stylebox_override("normal", st)
+		btn.add_theme_stylebox_override("hover", st_p)
+		btn.add_theme_stylebox_override("pressed", st_p)
+		btn.pressed.connect(func() -> void:
+			if _player != null and _player.get_ability_controller() != null:
+				_player.get_ability_controller().try_cast(aid)
+		)
+		slot.add_child(btn)
+		_ability_buttons[aid] = btn
+
+		var cd_overlay: Control
+		if cd_radial_tex != null:
+			var tr := TextureRect.new()
+			tr.texture = cd_radial_tex
+			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			tr.modulate = Color(0.05, 0.08, 0.12, 0.72)
+			cd_overlay = tr
+		else:
+			var cr := ColorRect.new()
+			cr.color = Color(0.0, 0.0, 0.0, 0.58)
+			cd_overlay = cr
+		cd_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+		cd_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cd_overlay.visible = false
+		slot.add_child(cd_overlay)
+		_ability_cd_fills[aid] = cd_overlay
+
+		var cd_label := Label.new()
+		cd_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+		cd_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cd_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		cd_label.add_theme_font_size_override("font_size", 14)
+		cd_label.add_theme_color_override("font_color", Color.WHITE)
+		cd_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cd_label.visible = false
+		slot.add_child(cd_label)
+		_ability_cd_labels[aid] = cd_label
+
+
+func _on_ability_cooldown_updated(ability_id: StringName, remaining: float, _duration: float) -> void:
+	var overlay: Control = _ability_cd_fills.get(ability_id) as Control
+	var lbl: Label = _ability_cd_labels.get(ability_id) as Label
+	var active: bool = remaining > 0.05
+	if overlay != null:
+		overlay.visible = active
+	if lbl != null:
+		lbl.visible = active
+		if active:
+			lbl.text = "%.1f" % remaining
+
+
+func _on_ward_state_changed(active: bool, _remaining: float) -> void:
+	var btn: Button = _ability_buttons.get(&"aegis_ward") as Button
+	if btn != null:
+		btn.modulate = Color(1.18, 1.12, 0.88) if active else Color.WHITE
+	var frame_rect: TextureRect = _ability_frames.get(&"aegis_ward") as TextureRect
+	if frame_rect != null and _slot_empty_tex != null and _slot_selected_tex != null:
+		frame_rect.texture = _slot_selected_tex if active else _slot_empty_tex
 
 
 func _build_debug_overlay() -> void:
@@ -213,22 +805,16 @@ func _build_debug_overlay() -> void:
 	_debug_panel.name = "DebugOverlayPanel"
 	_debug_panel.anchor_left = 0.0
 	_debug_panel.anchor_right = 0.0
-	_debug_panel.offset_left = 14.0
-	_debug_panel.offset_top = 142.0
+	_debug_panel.offset_left = 16.0
+	_debug_panel.offset_top = 82.0
 	_debug_panel.offset_right = 410.0
 	_debug_panel.visible = false
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.0, 0.0, 0.0, 0.68)
-	style.set_corner_radius_all(6)
-	style.content_margin_left = 8.0
-	style.content_margin_right = 8.0
-	style.content_margin_top = 8.0
-	style.content_margin_bottom = 8.0
-	_debug_panel.add_theme_stylebox_override("panel", style)
+	_debug_panel.add_theme_stylebox_override("panel", _make_fantasy_panel_style(Color(0.55, 0.48, 0.34, 0.8), 8, 1))
 	add_child(_debug_panel)
 
 	_debug_label = Label.new()
 	_debug_label.text = "[F2] Combat Debug"
+	_debug_label.add_theme_font_size_override("font_size", 11)
 	_debug_panel.add_child(_debug_label)
 
 
@@ -252,28 +838,39 @@ func _refresh_debug_text() -> void:
 	]
 
 
+func _refresh_hero_name(hero_name: String) -> void:
+	if _player_name_label != null:
+		_player_name_label.text = hero_name if not hero_name.is_empty() else "ELYNDRA"
+
+
 func _on_player_health_changed(current: float, maximum: float) -> void:
+	_player_target_hp = current
 	if _player_hp_bar != null:
 		_player_hp_bar.max_value = maximum
 		_player_hp_bar.value = current
+	if _player_trail_bar != null:
+		_player_trail_bar.max_value = maximum
 	if _player_hp_fill != null and maximum > 0.0:
 		var ratio: float = current / maximum
 		if ratio <= 0.30:
-			_player_hp_fill.bg_color = Color(0.88, 0.24, 0.20)
+			_player_hp_fill.bg_color = HP_CRIMSON
 		elif ratio <= 0.60:
-			_player_hp_fill.bg_color = Color(0.92, 0.68, 0.18)
+			_player_hp_fill.bg_color = HP_AMBER
 		else:
-			_player_hp_fill.bg_color = Color(0.22, 0.78, 0.52)
+			_player_hp_fill.bg_color = HP_GREEN
 	if _player_hp_label != null:
-		_player_hp_label.text = "HP %.0f / %.0f" % [current, maximum]
+		_player_hp_label.text = "%.0f / %.0f" % [current, maximum]
 		if current <= 0.0:
-			_player_hp_label.text = "HP 0 / %.0f (DEFEATED)" % maximum
+			_player_hp_label.text = "DEFEATED"
 
 
 func _on_enemy_health_changed(current: float, maximum: float) -> void:
+	_enemy_target_hp = current
 	if _enemy_hp_bar != null:
 		_enemy_hp_bar.max_value = maximum
 		_enemy_hp_bar.value = current
+	if _enemy_trail_bar != null:
+		_enemy_trail_bar.max_value = maximum
 
 
 func _on_enemy_engaged_changed(is_engaged: bool) -> void:
@@ -284,6 +881,21 @@ func _on_enemy_engaged_changed(is_engaged: bool) -> void:
 func _on_enemy_defeated(_enemy_node: EnemyBase) -> void:
 	if _enemy_bar_panel != null:
 		_enemy_bar_panel.visible = false
+	_scout_defeated_count += 1
+	_player_exp += 40.0
+	if _player_exp >= _player_exp_max:
+		_player_exp -= _player_exp_max
+		_player_level += 1
+		if _player_level_label != null:
+			_player_level_label.text = "Lv.%d" % _player_level
+		show_notification("LEVEL UP! Lv.%d" % _player_level, 2.8)
+	else:
+		show_notification("FOREST SCOUT DEFEATED! +40 EXP", 2.4)
+	if _player_exp_bar != null:
+		_player_exp_bar.value = _player_exp
+	if _quest_body_label != null:
+		_quest_body_label.text = "• Defeat Forest Scout (1/1) ✓"
+		_quest_body_label.add_theme_color_override("font_color", HP_GREEN)
 
 
 func _on_dummy_hit(_actual: float, current: float, maximum: float) -> void:
@@ -291,9 +903,14 @@ func _on_dummy_hit(_actual: float, current: float, maximum: float) -> void:
 		return
 	if _enemy_name_label != null and _dummy != null:
 		_enemy_name_label.text = _dummy.dummy_name
+	_enemy_target_hp = current
 	if _enemy_hp_bar != null:
 		_enemy_hp_bar.max_value = maximum
 		_enemy_hp_bar.value = current
+	if _enemy_trail_bar != null:
+		_enemy_trail_bar.max_value = maximum
+		if _enemy_trail_val < current:
+			_enemy_trail_val = maximum
 	if _enemy_bar_panel != null:
 		_enemy_bar_panel.visible = true
 
@@ -301,6 +918,7 @@ func _on_dummy_hit(_actual: float, current: float, maximum: float) -> void:
 func _on_dummy_defeated() -> void:
 	if _enemy_name_label != null and _dummy != null and (_enemy == null or not _enemy.is_engaged()):
 		_enemy_name_label.text = "%s (Defeated)" % _dummy.dummy_name
+	_enemy_target_hp = 0.0
 	if _enemy_hp_bar != null and (_enemy == null or not _enemy.is_engaged()):
 		_enemy_hp_bar.value = 0.0
 

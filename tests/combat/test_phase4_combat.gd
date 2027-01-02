@@ -249,7 +249,11 @@ func _test_forest_scout_ai() -> void:
 		if saw_tel and saw_atk: break
 	_check(saw_tel and saw_atk, "Scout telegraphs before attacking")
 
-	# Hurt & Defeated
+	# Hurt & Defeated (hit during recovery — active attack has intentional hyper-armor)
+	for _i in range(30):
+		if scout.get_current_state_name() == "recovery":
+			break
+		await physics_frame
 	scout.hurtbox.receive_hit(DamageInfo.create(20.0, StringName("slash"), player))
 	await physics_frame
 	_check(scout.get_current_state_name() == "hurt", "Scout reacts to damage with Hurt state")

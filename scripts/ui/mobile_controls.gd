@@ -1,23 +1,33 @@
 class_name MobileControls
 extends CanvasLayer
 
+const SLATE_BG := Color(0.08, 0.11, 0.14, 0.72)
+const GOLD_RIM := Color("#c8a86b")
+const AMBER_RIM := Color("#e59838")
+const TEAL_RIM := Color("#48b8a8")
+const DODGE_RIM := Color("#9ed8ff")
+const JUMP_RIM := Color("#d8c599")
+
 var _player: PlayerController
 var _joystick_bg: Panel
 var _joystick_knob: Panel
-var _joystick_touch_id := -1
-var _joystick_center := Vector2.ZERO
-var _joystick_radius := 58.0
+var _joystick_touch_id: int = -1
+var _joystick_center: Vector2 = Vector2.ZERO
+var _joystick_radius: float = 58.0
 
-var _look_touch_id := -1
-var _last_look_pos := Vector2.ZERO
+var _look_touch_id: int = -1
+var _last_look_pos: Vector2 = Vector2.ZERO
 
+var _controls_panel: PanelContainer
 var _status_label: Label
+var _controls_visible: bool = false
 var _message_label: Label
 var _interact_btn: Button
 var _sprint_btn: Button
+var _block_btn: Button
 var _action_buttons: Array[Button] = []
-var _message_timer := 0.0
-var _sprint_toggled := false
+var _message_timer: float = 0.0
+var _sprint_toggled: bool = false
 
 
 func bind_player(player: PlayerController) -> void:
@@ -52,10 +62,20 @@ func _notification(what: int) -> void:
 		if _sprint_btn != null and _sprint_btn.button_pressed:
 			_sprint_btn.button_pressed = false
 		_sprint_toggled = false
+		if _player != null and _player.get_combat_controller() != null:
+			_player.get_combat_controller().set_block_held(false)
 
 
 func _ready() -> void:
 	_build_ui()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_F3:
+			_controls_visible = not _controls_visible
+			if _controls_panel != null:
+				_controls_panel.visible = _controls_visible
 
 
 func _process(delta: float) -> void:
@@ -63,45 +83,35 @@ func _process(delta: float) -> void:
 		_message_timer -= delta
 		if _message_timer <= 0.0 and _message_label != null:
 			_message_label.text = ""
-	if _player != null:
+	if _controls_visible and _player != null:
 		_refresh_status()
 
 
 func _build_ui() -> void:
-	# Status HUD (top-left) inside dark translucent panel for sky readability
-	var hud_panel := PanelContainer.new()
-	hud_panel.position = Vector2(14.0, 12.0)
+	# Collapsible F3 debug/controls panel (hidden by default for clean gameplay)
+	_controls_panel = PanelContainer.new()
+	_controls_panel.name = "ControlsDebugPanel"
+	_controls_panel.position = Vector2(16.0, 210.0)
+	_controls_panel.visible = false
 	var hud_style := StyleBoxFlat.new()
-	hud_style.bg_color = Color(0.0, 0.0, 0.0, 0.5)
-	hud_style.set_corner_radius_all(6)
-	hud_style.content_margin_left = 8.0
-	hud_style.content_margin_right = 8.0
+	hud_style.bg_color = SLATE_BG
+	hud_style.border_color = GOLD_RIM
+	hud_style.set_border_width_all(1)
+	hud_style.set_corner_radius_all(8)
+	hud_style.content_margin_left = 10.0
+	hud_style.content_margin_right = 10.0
 	hud_style.content_margin_top = 8.0
 	hud_style.content_margin_bottom = 8.0
-	hud_panel.add_theme_stylebox_override("panel", hud_style)
-	add_child(hud_panel)
-
-	var hud_row := HBoxContainer.new()
-	hud_row.add_theme_constant_override("separation", 10)
-	hud_panel.add_child(hud_row)
-
-	var logo_tex: Texture2D = load("res://assets/ui/elyndra_logo.png") as Texture2D
-	if logo_tex != null:
-		var logo_rect := TextureRect.new()
-		logo_rect.texture = logo_tex
-		logo_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		logo_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		logo_rect.custom_minimum_size = Vector2(44.0, 44.0)
-		hud_row.add_child(logo_rect)
+	_controls_panel.add_theme_stylebox_override("panel", hud_style)
+	add_child(_controls_panel)
 
 	_status_label = Label.new()
-	_status_label.text = "ELYNDRA"
-	_status_label.add_theme_constant_override("outline_size", 3)
-	_status_label.add_theme_color_override("font_outline_color", Color.BLACK)
-	_status_label.add_theme_color_override("font_color", Color.WHITE)
-	hud_row.add_child(_status_label)
+	_status_label.text = "[F3] Controls & State"
+	_status_label.add_theme_font_size_override("font_size", 11)
+	_status_label.add_theme_color_override("font_color", Color(0.95, 0.92, 0.84))
+	_controls_panel.add_child(_status_label)
 
-	# Subtle bottom-center developer attribution
+	# Subtle bottom-center developer watermark
 	var credit_label := Label.new()
 	credit_label.name = "DeveloperCredit"
 	credit_label.text = "ELYNDRA · Developed by Ralph Emerson Almarez"
@@ -111,26 +121,26 @@ func _build_ui() -> void:
 	credit_label.anchor_bottom = 1.0
 	credit_label.offset_left = -220.0
 	credit_label.offset_right = 220.0
-	credit_label.offset_top = -24.0
+	credit_label.offset_top = -22.0
 	credit_label.offset_bottom = -6.0
 	credit_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	credit_label.add_theme_font_size_override("font_size", 11)
-	credit_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 0.72))
+	credit_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 0.55))
 	credit_label.add_theme_constant_override("outline_size", 2)
-	credit_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.8))
+	credit_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.65))
 	add_child(credit_label)
 
-	# Context feedback banner (top-center)
+	# Context feedback banner (top-center below enemy bar)
 	_message_label = Label.new()
 	_message_label.anchor_left = 0.5
 	_message_label.anchor_right = 0.5
 	_message_label.offset_left = -260.0
 	_message_label.offset_right = 260.0
-	_message_label.offset_top = 44.0
+	_message_label.offset_top = 74.0
 	_message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_message_label)
 
-	# Virtual Joystick (bottom-left)
+	# Virtual Joystick (bottom-left, matching dark-slate + muted-gold theme)
 	_joystick_bg = Panel.new()
 	_joystick_bg.anchor_top = 1.0
 	_joystick_bg.anchor_bottom = 1.0
@@ -139,9 +149,9 @@ func _build_ui() -> void:
 	_joystick_bg.offset_right = 168.0
 	_joystick_bg.offset_bottom = -30.0
 	var bg_style := StyleBoxFlat.new()
-	bg_style.bg_color = Color(0.08, 0.12, 0.18, 0.42)
+	bg_style.bg_color = SLATE_BG
 	bg_style.set_corner_radius_all(70)
-	bg_style.border_color = Color(1.0, 1.0, 1.0, 0.35)
+	bg_style.border_color = Color(GOLD_RIM.r, GOLD_RIM.g, GOLD_RIM.b, 0.62)
 	bg_style.set_border_width_all(2)
 	_joystick_bg.add_theme_stylebox_override("panel", bg_style)
 	add_child(_joystick_bg)
@@ -150,66 +160,116 @@ func _build_ui() -> void:
 	_joystick_knob.size = Vector2(54.0, 54.0)
 	_joystick_knob.position = Vector2(43.0, 43.0)
 	var knob_style := StyleBoxFlat.new()
-	knob_style.bg_color = Color(0.88, 0.94, 1.0, 0.72)
+	knob_style.bg_color = Color(0.86, 0.80, 0.66, 0.78)
+	knob_style.border_color = GOLD_RIM
+	knob_style.set_border_width_all(2)
 	knob_style.set_corner_radius_all(27)
 	_joystick_knob.add_theme_stylebox_override("panel", knob_style)
 	_joystick_bg.add_child(_joystick_knob)
 
-	# Action Buttons (bottom-right)
-	var jump_btn := _make_action_button("Jump", Vector2(-120.0, -108.0), Vector2(96.0, 72.0))
-	jump_btn.pressed.connect(func():
-		if _player != null:
-			_player.trigger_jump()
+	# Bottom-Right Action-RPG Thumb Arc
+	var atk_btn: Button = _make_circle_button("ATK", Vector2(-108.0, -110.0), 78.0, GOLD_RIM, 15)
+	atk_btn.button_down.connect(func() -> void:
+		if _player != null and _player.get_combat_controller() != null:
+			_player.get_combat_controller().request_light_attack()
 	)
 
-	_sprint_btn = _make_action_button("Sprint", Vector2(-228.0, -108.0), Vector2(96.0, 72.0))
-	_sprint_btn.toggle_mode = true
-	_sprint_btn.toggled.connect(func(pressed: bool):
-		_sprint_toggled = pressed
-		if _player != null:
-			_player.set_touch_sprint(pressed)
+	var hvy_btn: Button = _make_circle_button("HVY", Vector2(-186.0, -158.0), 60.0, AMBER_RIM, 12)
+	hvy_btn.button_down.connect(func() -> void:
+		if _player != null and _player.get_combat_controller() != null:
+			_player.get_combat_controller().request_heavy_attack()
 	)
 
-	_interact_btn = Button.new()
-	_interact_btn.text = "Inspect"
-	_interact_btn.anchor_left = 1.0
-	_interact_btn.anchor_right = 1.0
-	_interact_btn.anchor_top = 1.0
-	_interact_btn.anchor_bottom = 1.0
-	_interact_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_interact_btn.offset_right = -24.0
-	_interact_btn.offset_left = -204.0
-	_interact_btn.offset_top = -172.0
-	_interact_btn.offset_bottom = -124.0
-	_interact_btn.custom_minimum_size = Vector2(180.0, 48.0)
-	_interact_btn.visible = false
-	_interact_btn.focus_mode = Control.FOCUS_NONE
-	_interact_btn.pressed.connect(func():
-		if _player != null:
-			_player.trigger_interact()
+	_block_btn = _make_circle_button("BLK", Vector2(-194.0, -82.0), 60.0, TEAL_RIM, 12)
+	_block_btn.button_down.connect(func() -> void:
+		if _player != null and _player.get_combat_controller() != null:
+			_player.get_combat_controller().set_block_held(true)
 	)
-	add_child(_interact_btn)
-	_action_buttons.append(_interact_btn)
+	_block_btn.button_up.connect(func() -> void:
+		if _player != null and _player.get_combat_controller() != null:
+			_player.get_combat_controller().set_block_held(false)
+	)
 
-	# Trigger on button_down (fresh press) so hold never repeats and release never
-	# adds a second dodge; the same trigger_dodge() entry point as desktop Ctrl/C.
-	var dodge_btn: Button = _make_action_button("Dodge", Vector2(-336.0, -108.0), Vector2(96.0, 72.0))
-	dodge_btn.focus_mode = Control.FOCUS_NONE
+	# Fresh-press Dodge (same trigger_dodge() entry point as desktop Ctrl/C)
+	var dodge_btn: Button = _make_circle_button("DODGE", Vector2(-108.0, -186.0), 60.0, DODGE_RIM, 11)
 	dodge_btn.button_down.connect(func() -> void:
 		if _player != null:
 			_player.trigger_dodge()
 	)
 
-	var hero_btn := _make_action_button("Swap Hero", Vector2(-132.0, 14.0), Vector2(114.0, 40.0), true)
-	hero_btn.pressed.connect(func():
+	var jump_btn: Button = _make_circle_button("JUMP", Vector2(-264.0, -96.0), 56.0, JUMP_RIM, 11)
+	jump_btn.button_down.connect(func() -> void:
+		if _player != null:
+			_player.trigger_jump()
+	)
+
+	_sprint_btn = _make_pill_button("SPR", Vector2(-264.0, -148.0), Vector2(56.0, 36.0))
+	_sprint_btn.toggle_mode = true
+	_sprint_btn.toggled.connect(func(pressed: bool) -> void:
+		_sprint_toggled = pressed
+		if _player != null:
+			_player.set_touch_sprint(pressed)
+	)
+
+	# Contextual Interact pill
+	_interact_btn = _make_pill_button("Inspect", Vector2(-204.0, -228.0), Vector2(174.0, 42.0))
+	_interact_btn.visible = false
+	_interact_btn.pressed.connect(func() -> void:
+		if _player != null:
+			_player.trigger_interact()
+	)
+
+	# Compact top-right Swap button aligned with CombatHUD utility pill
+	var hero_btn: Button = _make_pill_button("Swap", Vector2(-86.0, 16.0), Vector2(70.0, 32.0), true)
+	hero_btn.pressed.connect(func() -> void:
 		if _player != null:
 			_player.toggle_character()
 	)
 
 
-func _make_action_button(label_text: String, btn_offset: Vector2, btn_size: Vector2, top_right := false) -> Button:
+func _make_circle_button(label_text: String, btn_offset: Vector2, diameter: float, rim_color: Color, font_size: int) -> Button:
 	var btn := Button.new()
 	btn.text = label_text
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.anchor_left = 1.0
+	btn.anchor_right = 1.0
+	btn.anchor_top = 1.0
+	btn.anchor_bottom = 1.0
+	btn.offset_left = btn_offset.x
+	btn.offset_top = btn_offset.y
+	btn.offset_right = btn_offset.x + diameter
+	btn.offset_bottom = btn_offset.y + diameter
+	btn.add_theme_font_size_override("font_size", font_size)
+	btn.add_theme_color_override("font_color", Color(0.98, 0.96, 0.90))
+
+	var radius: int = int(diameter * 0.5)
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = SLATE_BG
+	normal.border_color = rim_color
+	normal.set_border_width_all(2)
+	normal.set_corner_radius_all(radius)
+
+	var pressed := StyleBoxFlat.new()
+	pressed.bg_color = Color(rim_color.r * 0.45, rim_color.g * 0.45, rim_color.b * 0.45, 0.88)
+	pressed.border_color = Color.WHITE
+	pressed.set_border_width_all(2)
+	pressed.set_corner_radius_all(radius)
+
+	btn.add_theme_stylebox_override("normal", normal)
+	btn.add_theme_stylebox_override("hover", normal)
+	btn.add_theme_stylebox_override("pressed", pressed)
+	btn.pivot_offset = Vector2(diameter * 0.5, diameter * 0.5)
+	btn.button_down.connect(func() -> void: btn.scale = Vector2(0.92, 0.92))
+	btn.button_up.connect(func() -> void: btn.scale = Vector2.ONE)
+	add_child(btn)
+	_action_buttons.append(btn)
+	return btn
+
+
+func _make_pill_button(label_text: String, btn_offset: Vector2, btn_size: Vector2, top_right: bool = false) -> Button:
+	var btn := Button.new()
+	btn.text = label_text
+	btn.focus_mode = Control.FOCUS_NONE
 	btn.anchor_left = 1.0
 	btn.anchor_right = 1.0
 	btn.anchor_top = 0.0 if top_right else 1.0
@@ -218,6 +278,21 @@ func _make_action_button(label_text: String, btn_offset: Vector2, btn_size: Vect
 	btn.offset_top = btn_offset.y
 	btn.offset_right = btn_offset.x + btn_size.x
 	btn.offset_bottom = btn_offset.y + btn_size.y
+	btn.add_theme_font_size_override("font_size", 11)
+	btn.add_theme_color_override("font_color", Color(0.95, 0.92, 0.84))
+
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = SLATE_BG
+	normal.border_color = GOLD_RIM
+	normal.set_border_width_all(1)
+	normal.set_corner_radius_all(12)
+
+	var pressed := normal.duplicate() as StyleBoxFlat
+	pressed.bg_color = Color(0.24, 0.22, 0.16, 0.90)
+
+	btn.add_theme_stylebox_override("normal", normal)
+	btn.add_theme_stylebox_override("hover", pressed)
+	btn.add_theme_stylebox_override("pressed", pressed)
 	add_child(btn)
 	_action_buttons.append(btn)
 	return btn
@@ -277,14 +352,15 @@ func _reset_joystick() -> void:
 
 
 func _on_status_updated(_value: String) -> void:
-	_refresh_status()
+	if _controls_visible:
+		_refresh_status()
 
 
 func _refresh_status() -> void:
 	if _status_label == null or _player == null:
 		return
-	var speed := Vector2(_player.velocity.x, _player.velocity.z).length()
-	_status_label.text = "%s | State: %s | Speed: %.1f m/s\nWASD Move | Shift Sprint | Ctrl Dodge | Alt Walk | Space Jump | RMB Look | E Interact | Tab Swap" % [
+	var speed: float = Vector2(_player.velocity.x, _player.velocity.z).length()
+	_status_label.text = "[F3] %s | State: %s | Speed: %.1f m/s\nWASD Move | Shift Sprint | Ctrl Dodge | Alt Walk | Space Jump\nJ/LMB Attack | K/Shift+LMB Heavy | Q Block | E Interact | Tab Swap" % [
 		_player.get_active_hero_name(),
 		_player.get_current_state(),
 		speed,

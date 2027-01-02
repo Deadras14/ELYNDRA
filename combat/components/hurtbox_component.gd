@@ -12,6 +12,7 @@ const LAYER_ENEMY_HURTBOX := 1 << 3   # Layer 4
 @export var block_reduction: float = 0.70
 
 var is_blocking: bool = false
+var external_damage_reduction: float = 0.0
 var _debug_mesh: MeshInstance3D
 
 
@@ -31,8 +32,12 @@ func receive_hit(info: DamageInfo) -> float:
 		return 0.0
 
 	var actual_mult: float = 1.0
+	var reduction: float = 0.0
 	if is_blocking:
-		actual_mult = 1.0 - clampf(block_reduction, 0.0, 1.0)
+		reduction = maxf(reduction, clampf(block_reduction, 0.0, 1.0))
+	if external_damage_reduction > 0.0:
+		reduction = maxf(reduction, clampf(external_damage_reduction, 0.0, 0.95))
+	actual_mult = 1.0 - reduction
 
 	var effective_amount: float = maxf(0.0, info.amount * actual_mult)
 	var applied_info: DamageInfo = DamageInfo.create(

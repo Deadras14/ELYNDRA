@@ -1008,6 +1008,15 @@ func _build_navigation_and_encounter() -> void:
 	_spawn_world_enemy(SENTINEL_SCENE_PATH, "ShrineStoneSentinel", Vector2(-6.5, -15.0), [
 		Vector2(-8.0, -14.0), Vector2(-5.0, -16.5)
 	])
+	# Boss Approach Vanguard guarding the crystal arch into the Corrupted Boss Sanctum
+	var vanguard: EnemyBase = _spawn_world_enemy(GOBLIN_SCENE_PATH, "ApproachGoblinVanguard", Vector2(12.5, -14.5), [
+		Vector2(10.5, -13.0), Vector2(14.0, -16.0)
+	])
+	if vanguard != null:
+		vanguard.enemy_name = "Ashen Vanguard"
+		vanguard.region_name = "Boss Approach"
+		vanguard.max_health = 85.0
+
 	# Dedicated Corrupted Boss Sanctum (North-East Arena at 24.0, -23.0 — separated from forest paths)
 	var boss_inst: EnemyBase = _spawn_world_enemy(BOSS_SCENE_PATH, "SanctumInfernalDemonLord", Vector2(24.0, -23.0), [
 		Vector2(22.0, -21.5), Vector2(26.0, -24.5)
@@ -1049,9 +1058,11 @@ func _spawn_player_and_hud() -> void:
 
 	if _scout != null:
 		_scout.set_target(_player)
+		_player.exclude_camera_collider(_scout.get_rid())
 	for extra_e in _extra_enemies:
 		if extra_e != null and is_instance_valid(extra_e):
 			extra_e.set_target(_player)
+			_player.exclude_camera_collider(extra_e.get_rid())
 
 	if _player.get_combat_controller() != null and _player.get_combat_controller().health != null:
 		_player.get_combat_controller().health.died.connect(_on_player_died)
@@ -1070,6 +1081,19 @@ func _spawn_player_and_hud() -> void:
 		_combat_hud.get_adventure_menu().fast_travel_requested.connect(fast_travel_to_waystone)
 	if _scout != null and not _scout.defeated.is_connected(_on_watchpost_scout_defeated):
 		_scout.defeated.connect(_on_watchpost_scout_defeated)
+	for extra_e in _extra_enemies:
+		if extra_e != null and is_instance_valid(extra_e):
+			extra_e.engaged_changed.connect(func(engaged: bool) -> void:
+				if engaged and _combat_hud != null and is_instance_valid(extra_e):
+					_combat_hud.set_active_target(extra_e)
+			)
+	if _boss != null and is_instance_valid(_boss):
+		_boss.boss_intro_started.connect(func(_bname: String, _btitle: String) -> void:
+			if _combat_hud != null:
+				_combat_hud.set_active_target(_boss)
+			if _player != null and is_instance_valid(_player):
+				_player.request_camera_effect(3.5, 0.85, 1.45)
+		)
 
 	_combat_feedback = CombatFeedback.new()
 	_combat_feedback.name = "CombatFeedback"
@@ -1231,6 +1255,9 @@ func _respawn_player_at_checkpoint() -> void:
 	var combat: PlayerCombatController = _player.get_combat_controller()
 	if combat != null and combat.health != null:
 		combat.health.reset_full()
+	if _player.get_animation_controller() != null:
+		_player.get_animation_controller().reset_from_death()
+	_player.reset_camera_effects()
 	if _combat_hud != null:
 		_combat_hud.show_notification("RESTORED AT ARRIVAL WAYSTONE", 2.2)
 

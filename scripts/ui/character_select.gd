@@ -795,7 +795,7 @@ func _on_enter_world_pressed() -> void:
 	var store: CharacterProfileStore = _get_store()
 	if store == null or not store.has_valid_active_character():
 		return
-	get_tree().change_scene_to_file(WORLD_SCENE_PATH)
+	LoadingScreen.transition_to(get_tree(), WORLD_SCENE_PATH, "The Verdant Reach")
 
 
 func _build_create_panel() -> void:

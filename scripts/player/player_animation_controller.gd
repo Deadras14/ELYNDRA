@@ -240,6 +240,19 @@ func cancel_combat_action() -> void:
 		_travel("Locomotion")
 
 
+func reset_from_death() -> void:
+	_is_dead = false
+	_combat_timer = 0.0
+	_block_start_timer = 0.0
+	_is_blocking = false
+	_dodge_timer = 0.0
+	_traversal_state = ""
+	if _playback != null:
+		_current_sm_state = "Locomotion"
+		_playback.start(&"Locomotion")
+		animation_state_changed.emit("Locomotion")
+
+
 ## Animation-only prototype preview states: "ClimbIdle", "ClimbUp", "SwimIdle", "SwimForward", or "" to clear.
 func set_prototype_state(state_name: String) -> void:
 	_prototype_state = state_name

@@ -594,7 +594,7 @@ func _on_enter_world() -> void:
 	if store != null and not store.has_valid_active_character():
 		get_tree().change_scene_to_file(CHAR_SELECT_SCENE_PATH)
 		return
-	get_tree().change_scene_to_file(WORLD_SCENE_PATH)
+	LoadingScreen.transition_to(get_tree(), WORLD_SCENE_PATH, "The Verdant Reach")
 
 
 func _on_character_select() -> void:

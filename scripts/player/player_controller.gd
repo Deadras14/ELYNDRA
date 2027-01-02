@@ -9,6 +9,9 @@ signal interacted(target: Node, message: String)
 const HERO_MALE_PATH := "res://assets/characters/male/HERO_MALE_ANIMATED.glb"
 const HERO_FEMALE_PATH := "res://assets/characters/female/HERO_FEMALE_ANIMATED.glb"
 const ToonShaderApplier = preload("res://scripts/apply_toon_shader.gd")
+const DEFAULT_SPRING_LENGTH: float = 4.9
+const DEFAULT_CAMERA_FOV: float = 56.0
+const DEFAULT_PIVOT_Y: float = 1.52
 
 # === CHARACTER & LOCOMOTION TUNING ===
 @export var start_with_male: bool = true
@@ -46,6 +49,10 @@ var _visual_root: Node3D
 var _camera_pivot: Node3D
 var _spring_arm: SpringArm3D
 var _camera: Camera3D
+var _cam_effect_fov_delta: float = 0.0
+var _cam_effect_len_delta: float = 0.0
+var _cam_effect_timer: float = 0.0
+var _cam_effect_duration: float = 0.0
 var _interact_area: Area3D
 
 var _hero_model: Node3D
@@ -191,12 +198,12 @@ func _setup_collision() -> void:
 func _setup_camera_rig() -> void:
 	_camera_pivot = Node3D.new()
 	_camera_pivot.name = "CameraPivot"
-	_camera_pivot.position = Vector3(0.0, 1.52, 0.0)
+	_camera_pivot.position = Vector3(0.0, DEFAULT_PIVOT_Y, 0.0)
 	add_child(_camera_pivot)
 
 	_spring_arm = SpringArm3D.new()
 	_spring_arm.name = "SpringArm3D"
-	_spring_arm.spring_length = 4.9
+	_spring_arm.spring_length = DEFAULT_SPRING_LENGTH
 	_spring_arm.margin = 0.30
 	_spring_arm.collision_mask = 1
 	_spring_arm.add_excluded_object(get_rid())
@@ -204,13 +211,39 @@ func _setup_camera_rig() -> void:
 
 	_camera = Camera3D.new()
 	_camera.name = "PlayerCamera"
-	_camera.fov = 56.0
+	_camera.fov = DEFAULT_CAMERA_FOV
 	_camera.current = true
 	_spring_arm.add_child(_camera)
 
 	_smooth_yaw = _yaw
 	_smooth_pitch = _pitch
 	_apply_camera_rotation()
+
+
+func exclude_camera_collider(body_rid: RID) -> void:
+	if _spring_arm != null and body_rid.is_valid():
+		_spring_arm.add_excluded_object(body_rid)
+
+
+func request_camera_effect(fov_delta: float, length_delta: float, duration: float) -> void:
+	## Single-source temporary camera effect controller.
+	## Cancels any prior effect immediately (no accumulation / no tween fighting)
+	## and automatically restores default FOV and spring length when duration ends.
+	_cam_effect_fov_delta = clampf(fov_delta, -4.0, 8.0)
+	_cam_effect_len_delta = clampf(length_delta, -0.5, 1.8)
+	_cam_effect_duration = maxf(duration, 0.05)
+	_cam_effect_timer = _cam_effect_duration
+
+
+func reset_camera_effects() -> void:
+	_cam_effect_fov_delta = 0.0
+	_cam_effect_len_delta = 0.0
+	_cam_effect_timer = 0.0
+	_cam_effect_duration = 0.0
+	if _camera != null:
+		_camera.fov = DEFAULT_CAMERA_FOV
+	if _spring_arm != null:
+		_spring_arm.spring_length = DEFAULT_SPRING_LENGTH
 
 
 func _setup_interaction_detector() -> void:
@@ -522,6 +555,7 @@ func _cancel_dodge(reset_cooldown: bool = false) -> void:
 	if _anim_controller != null:
 		_anim_controller.cancel_dodge()
 		_anim_controller.set_traversal_state("none")
+	reset_camera_effects()
 	if _current_state == "dodge":
 		_current_state = "idle"
 		state_changed.emit("idle")
@@ -786,8 +820,8 @@ func _camera_relative_direction(input_vec: Vector2) -> Vector3:
 func _update_traversal_camera_framing(delta: float) -> void:
 	if _spring_arm == null or _camera_pivot == null:
 		return
-	var target_len: float = 4.9
-	var target_y: float = 1.52
+	var target_len: float = DEFAULT_SPRING_LENGTH
+	var target_y: float = DEFAULT_PIVOT_Y
 	if _traversal != null:
 		if _traversal.is_climbing() or _traversal.is_mantling():
 			target_len = 4.3
@@ -795,9 +829,25 @@ func _update_traversal_camera_framing(delta: float) -> void:
 		elif _traversal.is_gliding():
 			target_len = 5.6
 			target_y = 1.72
-	var t: float = clampf(6.0 * delta, 0.0, 1.0)
-	_spring_arm.spring_length = lerpf(_spring_arm.spring_length, target_len, t)
+
+	var eff_weight: float = 0.0
+	if _cam_effect_timer > 0.0:
+		_cam_effect_timer = maxf(_cam_effect_timer - delta, 0.0)
+		var norm: float = clampf(_cam_effect_timer / maxf(_cam_effect_duration, 0.05), 0.0, 1.0)
+		eff_weight = sin(norm * PI)
+		if _cam_effect_timer <= 0.0:
+			_cam_effect_fov_delta = 0.0
+			_cam_effect_len_delta = 0.0
+
+	var desired_len: float = target_len + (_cam_effect_len_delta * eff_weight)
+	var desired_fov: float = DEFAULT_CAMERA_FOV + (_cam_effect_fov_delta * eff_weight)
+	var t: float = clampf(12.0 * delta, 0.0, 1.0)
+	_spring_arm.spring_length = lerpf(_spring_arm.spring_length, desired_len, t)
 	_camera_pivot.position.y = lerpf(_camera_pivot.position.y, target_y, t)
+	if _camera != null:
+		_camera.fov = lerpf(_camera.fov, desired_fov, t)
+		if _cam_effect_timer <= 0.0 and absf(_camera.fov - DEFAULT_CAMERA_FOV) < 0.08:
+			_camera.fov = DEFAULT_CAMERA_FOV
 
 
 func _update_locomotion_state(input_vec: Vector2, is_sprinting: bool, is_walking: bool) -> void:

@@ -158,6 +158,37 @@ func bind_actors(player_node: PlayerController, enemy_node: EnemyBase, dummy_nod
 		_reset_dummy_btn.visible = _dummy != null
 
 
+func set_active_target(enemy_node: EnemyBase) -> void:
+	if enemy_node == null or not is_instance_valid(enemy_node) or enemy_node == _enemy:
+		return
+	if _enemy != null and is_instance_valid(_enemy):
+		if _enemy.health != null and _enemy.health.health_changed.is_connected(_on_enemy_health_changed):
+			_enemy.health.health_changed.disconnect(_on_enemy_health_changed)
+		if _enemy.engaged_changed.is_connected(_on_enemy_engaged_changed):
+			_enemy.engaged_changed.disconnect(_on_enemy_engaged_changed)
+		if _enemy.defeated.is_connected(_on_enemy_defeated):
+			_enemy.defeated.disconnect(_on_enemy_defeated)
+	_enemy = enemy_node
+	if _enemy_name_label != null:
+		var is_boss: bool = _enemy.is_in_group("bosses")
+		_enemy_name_label.text = ("BOSS · " + _enemy.enemy_name) if is_boss else _enemy.enemy_name
+	if _enemy.health != null:
+		_enemy_trail_val = _enemy.health.current_health
+		_enemy_target_hp = _enemy.health.current_health
+		_enemy_hp_bar.max_value = _enemy.health.max_health
+		_enemy_hp_bar.value = _enemy.health.current_health
+		_enemy_trail_bar.max_value = _enemy.health.max_health
+		_enemy_trail_bar.value = _enemy.health.current_health
+		if not _enemy.health.health_changed.is_connected(_on_enemy_health_changed):
+			_enemy.health.health_changed.connect(_on_enemy_health_changed)
+	if not _enemy.engaged_changed.is_connected(_on_enemy_engaged_changed):
+		_enemy.engaged_changed.connect(_on_enemy_engaged_changed)
+	if not _enemy.defeated.is_connected(_on_enemy_defeated):
+		_enemy.defeated.connect(_on_enemy_defeated)
+	if _enemy_bar_panel != null:
+		_enemy_bar_panel.visible = _enemy.is_engaged() or _enemy.is_in_group("bosses")
+
+
 func _unbind_actors() -> void:
 	if _player != null and is_instance_valid(_player):
 		if _player.hero_changed.is_connected(_refresh_hero_name):

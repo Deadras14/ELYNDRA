@@ -20,11 +20,16 @@ func _ready() -> void:
 	health_changed.emit(current_health, max_health)
 
 func reset() -> void:
+	max_health = maxf(max_health, 1.0)
 	current_health = max_health
 	is_dead = false
 	is_invulnerable = false
 	_invuln_timer = 0.0
 	health_changed.emit(current_health, max_health)
+
+
+func reset_full() -> void:
+	reset()
 
 func apply_damage(info: DamageInfo) -> bool:
 	if info == null:

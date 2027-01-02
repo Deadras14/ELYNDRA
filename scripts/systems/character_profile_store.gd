@@ -68,6 +68,24 @@ const VERDANT_LOCATIONS := {
 		"pos": Vector2(0.0, -34.0),
 		"desc": "Quiet stone dais beyond the Ancient Gate overlooking the realm.",
 	},
+	"sunfall_hamlet": {
+		"name": "Sunfall Hamlet",
+		"type": "village",
+		"pos": Vector2(-5.0, 17.0),
+		"desc": "Riverside frontier village with a wooden watermill, cottages, and market stall.",
+	},
+	"wardens_overlook": {
+		"name": "Warden's Overlook",
+		"type": "landmark",
+		"pos": Vector2(-21.0, 11.5),
+		"desc": "Carved climbable cliff ridge offering an Aetherwing Mantle glide over Whispering Brook.",
+	},
+	"corrupted_boss_sanctum": {
+		"name": "Corrupted Boss Sanctum",
+		"type": "boss",
+		"pos": Vector2(24.0, -23.0),
+		"desc": "Crystal-ringed volcanic clearing ruled by the towering Infernal Demon Lord.",
+	},
 }
 
 var profiles: Array[Dictionary] = []

@@ -5,8 +5,8 @@
 | Core | Main Menu, 3D CharSelect, 3D Loading Screen (100% finish) | Working | `main_menu.tscn`, `loading_screen.tscn` |
 | Movement | Walk / Run / Sprint / Jump / Roll-Land / Dodge | Working | `verdant_reach.tscn` |
 | Movement | Crouch, Stealth, Stamina & 4-Way Directional Dodge | Working | `test_phase1_advanced_movement.gd` |
-| Traversal | Climbing, Ledge Mantle & 3D Aetherwing Mantle Glider | Working | `test_phase7_traversal.gd` (33/33) |
-| Traversal | Gameplay Water Swimming | Pending (Phase 2) | Clips ready (`mixamo/swimming_to_edge`) |
+| Traversal | Climbing (Stamina), Ledge Hang + Shimmy, Mantle & 3D Glider | Working | `test_phase7_traversal.gd` (33/33), `test_phase2_advanced_traversal.gd` (33/33) |
+| Traversal | Gameplay Water Swimming, Diving & Underwater FX (`WaterVolume3D`) | Working | `test_phase2_advanced_traversal.gd` (33/33), Crystal Pool in `verdant_reach.tscn` |
 | Combat | Dragon Sword, Combos, Block, 3 Elemental Skills, 7 VFX Addons | Working | `test_phase4_combat.gd`, `test_phase6_vfx_and_monsters.gd` |
 | Enemies & Boss | Slime, Goblin, Scout, Stone Sentinel, 4.32m Demon Lord Boss | Working | `test_phase7_world_boss_perf.gd` (21/21) |
 | Dungeon | 8-Room Hollowlight Sanctum (2 Puzzles, Hazards, Guardian, Reward) | Working | `test_phase8_hollowlight_sanctum.gd` (21/21) |

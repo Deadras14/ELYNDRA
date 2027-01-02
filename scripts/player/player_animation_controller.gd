@@ -42,12 +42,14 @@ const CLIP_CANDIDATES := {
 	"climb_up": ["mixamo/climbing_up_wall", "ANIM_CLIMB_UP"],
 	"climb_down": ["mixamo/climbing_down_wall", "ANIM_CLIMB_UP"],
 	"climb_top": ["mixamo/climbing_to_top", "ANIM_CLIMB_UP"],
-	"swim_idle": ["ANIM_SWIM_IDLE"],
+	"ledge_hang": ["mixamo/hanging", "ANIM_CLIMB_IDLE"],
+	"swim_idle": ["mixamo/treading_water", "ANIM_SWIM_IDLE"],
 	"swim_fwd": ["mixamo/swimming_to_edge", "ANIM_SWIM_FORWARD"],
+	"swim_dive": ["mixamo/run_to_dive", "mixamo/swimming_to_edge", "ANIM_SWIM_FORWARD"],
 	"special_pull": ["mixamo/sumo_high_pull"],
 }
 
-const LOOPING_KEYS := ["idle", "walk", "run", "sprint", "fall", "crouch_idle", "crouch_walk", "block_idle", "combat_idle", "climb_idle", "climb_up", "climb_down", "swim_idle", "swim_fwd"]
+const LOOPING_KEYS := ["idle", "walk", "run", "sprint", "fall", "crouch_idle", "crouch_walk", "block_idle", "combat_idle", "climb_idle", "climb_up", "climb_down", "ledge_hang", "swim_idle", "swim_fwd", "swim_dive"]
 
 @export var walk_speed_point := 2.4
 @export var run_speed_point := 5.2
@@ -270,7 +272,7 @@ func set_prototype_state(state_name: String) -> void:
 		_travel(state_name)
 
 
-## Authoritative gameplay traversal animation state: "climb", "mantle", "glide", or "none" / "".
+## Authoritative gameplay traversal animation state: "climb", "ledge_hang", "mantle", "swim", "dive", "glide", or "none" / "".
 func set_traversal_state(mode: String, climb_move_speed: float = 0.0, climb_vertical_dir: float = 0.0) -> void:
 	if mode.is_empty() or mode == "none":
 		_traversal_state = ""
@@ -288,10 +290,28 @@ func set_traversal_state(mode: String, climb_move_speed: float = 0.0, climb_vert
 				_traversal_state = "ClimbIdle"
 			else:
 				_traversal_state = "ClimbUp" if _resolved_clips.has("climb_up") else ""
+		"ledge_hang":
+			_traversal_state = "LedgeHang" if _resolved_clips.has("ledge_hang") else ("ClimbIdle" if _resolved_clips.has("climb_idle") else "")
 		"mantle":
 			_traversal_state = "Mantle" if _resolved_clips.has("climb_top") else ("ClimbUp" if _resolved_clips.has("climb_up") else "")
 			if anim_tree != null and _traversal_state == "Mantle":
 				anim_tree.set("parameters/Mantle/time_scale/scale", 1.85)
+		"swim":
+			if climb_move_speed > 0.25 and _resolved_clips.has("swim_fwd"):
+				_traversal_state = "SwimForward"
+			elif _resolved_clips.has("swim_idle"):
+				_traversal_state = "SwimIdle"
+			else:
+				_traversal_state = "SwimForward" if _resolved_clips.has("swim_fwd") else ""
+		"dive":
+			if _resolved_clips.has("swim_dive"):
+				_traversal_state = "SwimDive"
+				if anim_tree != null:
+					anim_tree.set("parameters/SwimDive/time_scale/scale", 0.90 if climb_move_speed > 0.25 else 0.50)
+			elif _resolved_clips.has("swim_fwd"):
+				_traversal_state = "SwimForward"
+			else:
+				_traversal_state = "SwimIdle" if _resolved_clips.has("swim_idle") else ""
 		"glide":
 			_traversal_state = "Glide" if _resolved_clips.has("fall") else ""
 			if anim_tree != null and _traversal_state == "Glide":
@@ -711,10 +731,12 @@ func _build_animation_tree() -> void:
 	_add_anim_state(sm, &"ClimbIdle", "climb_idle", Vector2(420.0, -80.0))
 	_add_anim_state(sm, &"ClimbUp", "climb_up", Vector2(420.0, 0.0))
 	_add_anim_state(sm, &"ClimbDown", "climb_down", Vector2(580.0, 0.0))
+	_add_anim_state(sm, &"LedgeHang", "ledge_hang", Vector2(580.0, -80.0))
 	_add_scaled_anim_state(sm, &"Mantle", "climb_top", Vector2(420.0, -160.0))
 	_add_scaled_anim_state(sm, &"Glide", "fall", Vector2(420.0, -240.0))
 	_add_anim_state(sm, &"SwimIdle", "swim_idle", Vector2(420.0, 90.0))
 	_add_anim_state(sm, &"SwimForward", "swim_fwd", Vector2(420.0, 170.0))
+	_add_scaled_anim_state(sm, &"SwimDive", "swim_dive", Vector2(580.0, 170.0))
 	_add_scaled_anim_state(sm, &"SpecialPull", "special_pull", Vector2(580.0, -160.0))
 
 	var start_tr := AnimationNodeStateMachineTransition.new()

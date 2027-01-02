@@ -263,12 +263,15 @@ func _sample_height(x: float, z: float) -> float:
 	var shrine_terrace: float = smoothstep(-10.0, -18.5, z) * (1.0 - smoothstep(11.0, 19.0, absf(x))) * 1.15
 
 	# Whispering Brook shallow channel along west flank (ford raised slightly near z = -4)
+	# Plus a deeper Crystal Pool swim/dive basin centered around (-15.5, -16.0)
 	var dist_brook: float = absf(x - _brook_center_x(z))
 	var ford_mask: float = 1.0 - smoothstep(1.6, 4.2, absf(z + 4.0))
 	var cut_depth: float = lerpf(0.85, 0.42, ford_mask)
 	var brook_cut: float = (1.0 - smoothstep(1.0, BROOK_HALF_WIDTH + 1.6, dist_brook)) * cut_depth
+	var pool_dist: float = Vector2(x + 15.5, z + 16.0).length()
+	var pool_cut: float = (1.0 - smoothstep(2.8, 6.2, pool_dist)) * 3.15
 
-	return noise_h * (1.0 - flatten) + shrine_terrace + rim_cliff - brook_cut
+	return noise_h * (1.0 - flatten) + shrine_terrace + rim_cliff - maxf(brook_cut, pool_cut)
 
 
 func _build_terrain_and_brook() -> void:
@@ -372,6 +375,19 @@ func _build_terrain_and_brook() -> void:
 	water_mi.material_override = water_mat
 	water_mi.position = Vector3(-14.0, WATER_LEVEL, 0.0)
 	add_child(water_mi)
+
+	# Swimmable Crystal Pool water volume along northern Whispering Brook (supports surface swimming + diving)
+	var pool_vol := WaterVolume3D.new()
+	pool_vol.name = "CrystalPoolWaterVolume"
+	pool_vol.water_surface_y = WATER_LEVEL
+	pool_vol.water_floor_y = _sample_height(-15.5, -16.0)
+	pool_vol.position = Vector3(-15.5, WATER_LEVEL - 1.75, -16.0)
+	var pool_shape := CollisionShape3D.new()
+	var pool_box := BoxShape3D.new()
+	pool_box.size = Vector3(10.0, 4.0, 10.5)
+	pool_shape.shape = pool_box
+	pool_vol.add_child(pool_shape)
+	add_child(pool_vol)
 
 
 func _place_prop(path: String, node_name: String, pos_xz: Vector2, yaw_deg: float = 0.0, scl: float = 1.0, col_mode: String = "none", y_offset: float = 0.0) -> Node3D:

@@ -4,7 +4,7 @@
 |---:|---|---|---|
 | 0 | Project Audit and Architecture | **COMPLETE** | Audited at `4f0ba12`; `EXISTING_SYSTEMS_REPORT.md` & trackers created |
 | 1 | Advanced Character Movement | **COMPLETE** | Reusable `StaminaComponent`, sprint/dodge stamina, Crouch/Stealth + clearance check, 4-way Mixamo dodge (`75` clips), HUD stamina bar |
-| 2 | Climbing, Swimming and Gliding | **PARTIAL** | Climbing, mantle & 3D Glider complete; add gameplay Swimming in water volumes |
+| 2 | Climbing, Swimming and Gliding | **COMPLETE** | Climbing stamina & safe exhaustion release, Ledge Hanging + sideways shimmy (`mixamo/hanging`), WaterVolume3D + Crystal Pool swim/dive/surface (`mixamo/treading_water`, `mixamo/swimming_to_edge`, `mixamo/run_to_dive`, 78 Mixamo clips), Glider boost stamina fallback (`test_phase2_advanced_traversal.gd` 33/33) |
 | 3 | Open-World Exploration | **COMPLETE (v1)** | Verdant Reach (`96m×96m`), Sunfall Hamlet, Ruins, Overlook, Boss Sanctum |
 | 4 | Map and Navigation | **COMPLETE (v1)** | Handcrafted parchment World Map, Fog of War, Waystone fast travel, live Minimap |
 | 5 | Physics-Based Interaction | **NOT STARTED** | Push/pull blocks, pickup/carry/throw props, weight pressure plates |

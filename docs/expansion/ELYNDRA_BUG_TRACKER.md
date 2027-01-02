@@ -10,3 +10,4 @@
 - **Camera snapping behind hero hair on attack/skill** (`d364b1e`): Fixed `CombatFeedback` to shake via `Camera3D.h_offset`/`v_offset` instead of overwriting `SpringArm3D` child `position.z`.
 - **`HealthComponent.reset_full()` nonexistent function** (`53d15a4`): Implemented `reset_full()` cleanly in `HealthComponent`.
 - **LoadingScreen transitioning before reaching 100%** (`66111e5`): Added smooth 100% completion + fade-out hold before `change_scene_to_packed()`.
+- **Crystal Pool placement overlapping Warden's Overlook climb base** (Phase 2): Relocated Crystal Pool swim/dive basin to northern Whispering Brook (`-15.5, -16.0`) and synced `water_floor_y` to `_sample_height(-15.5, -16.0)` so climbing and swimming stay cleanly separated.

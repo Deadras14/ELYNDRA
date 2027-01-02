@@ -11,3 +11,9 @@
 - Created reusable `StaminaComponent` (`scripts/player/stamina_component.gd`) wired to sprint drain, exhaustion hysteresis, dodge cost, regeneration delay, and a new amber stamina bar in `CombatHUD`.
 - Implemented Crouch/Stealth (`KEY_CTRL`) in `PlayerController` with capsule resize (`1.75m <-> 1.12m`), overhead ceiling clearance raycast, and `CrouchIdle`/`CrouchWalk` animations.
 - Verified via `test_phase1_advanced_movement.gd`, `test_phase4_combat.gd`, and `test_all_buttons.gd`.
+
+## 2027-01-02 — Phase 2: Advanced Traversal System (Climbing Stamina, Ledge Hang, Swimming, Diving & Glider Boost)
+- Extracted & retargeted 3 new Mixamo traversal FBX clips (`Hanging.fbx` -> `hanging`, `Treading Water.fbx` -> `treading_water`, `Run To Dive.fbx` -> `run_to_dive`) into `ELYNDRA_MIXAMO_LIB.glb` (78 total Mixamo clips), wired into `PlayerAnimationController` (`LedgeHang`, `SwimIdle`, `SwimForward`, `SwimDive`) for both `HERO_MALE` and `HERO_FEMALE`.
+- Upgraded `PlayerTraversalController` with `StaminaComponent` drain/exhaustion release during climbing & ledge hanging, `LEDGE_HANGING` (sideways shimmy, mantle-up, drop), `SWIMMING` & `DIVING` (buoyancy, seabed clamp, mobile-safe underwater tint & bubbles, shore exit), and stamina-backed Glider Shift-boost fallback.
+- Created reusable `WaterVolume3D` (`scripts/world/water_volume_3d.gd`) and carved the **Crystal Pool** deep swim/dive basin along northern Whispering Brook in `verdant_reach_runtime.gd`.
+- Verified via `test_phase2_advanced_traversal.gd` (33/33 PASS), `test_phase7_traversal.gd` (33/33 PASS), `test_phase1_advanced_movement.gd` (27/27 PASS), `test_phase6_verdant_reach.gd` (PASS), and `test_phase4_combat.gd` (PASS).

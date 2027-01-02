@@ -511,6 +511,14 @@ func trigger_jump() -> void:
 		if _traversal.is_climbing():
 			_traversal.detach_climb(true)
 			return
+		if _traversal.is_ledge_hanging():
+			_traversal.climb_up_from_ledge()
+			return
+		if _traversal.is_diving():
+			_traversal.set_swim_up_held(true)
+			return
+		if _traversal.is_swimming():
+			return
 		if _traversal.is_gliding():
 			_traversal.stop_glide()
 			return
@@ -523,6 +531,8 @@ func trigger_jump() -> void:
 
 func release_jump() -> void:
 	_jump_held = false
+	if _traversal != null:
+		_traversal.set_swim_up_held(false)
 
 
 func trigger_climb_toggle() -> void:
@@ -530,6 +540,8 @@ func trigger_climb_toggle() -> void:
 		return
 	if _traversal.is_climbing():
 		_traversal.detach_climb(false)
+	elif _traversal.is_ledge_hanging():
+		_traversal.drop_from_ledge()
 	else:
 		_traversal.try_start_climb()
 
@@ -667,7 +679,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif event.keycode == KEY_F:
 				trigger_climb_toggle()
 			elif event.keycode == KEY_CTRL:
-				toggle_crouch()
+				if _traversal != null and _traversal.is_swimming():
+					_traversal.try_dive()
+				elif _traversal != null and _traversal.is_diving():
+					_traversal.set_swim_down_held(true)
+				elif _traversal != null and _traversal.is_ledge_hanging():
+					_traversal.drop_from_ledge()
+				else:
+					toggle_crouch()
 			elif event.keycode == KEY_C:
 				trigger_dodge()
 			elif event.keycode == KEY_J and _combat != null and (_traversal == null or not _traversal.is_active()):
@@ -684,7 +703,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			if event.keycode == KEY_Q and _combat != null:
 				_combat.set_block_held(false)
 			elif event.keycode == KEY_SPACE:
-				_jump_held = false
+				release_jump()
+			elif event.keycode == KEY_CTRL and _traversal != null:
+				_traversal.set_swim_down_held(false)
 
 
 func _apply_camera_rotation() -> void:
@@ -911,6 +932,15 @@ func _update_traversal_camera_framing(delta: float) -> void:
 		if _traversal.is_climbing() or _traversal.is_mantling():
 			target_len = 4.3
 			target_y = 1.66
+		elif _traversal.is_ledge_hanging():
+			target_len = 4.2
+			target_y = 1.62
+		elif _traversal.is_swimming():
+			target_len = 4.6
+			target_y = 1.48
+		elif _traversal.is_diving():
+			target_len = 4.2
+			target_y = 1.25
 		elif _traversal.is_gliding():
 			target_len = 5.6
 			target_y = 1.72

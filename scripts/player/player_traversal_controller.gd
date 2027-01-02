@@ -16,7 +16,10 @@ const AETHERWING_SCENE_PATH := "res://scenes/equipment/AetherwingMantle.tscn"
 enum Mode {
 	NONE,
 	CLIMBING,
+	LEDGE_HANGING,
 	MANTLING,
+	SWIMMING,
+	DIVING,
 	GLIDING,
 }
 
@@ -28,17 +31,31 @@ enum Mode {
 @export var climb_reentry_cooldown: float = 0.38
 @export var climb_jump_off_up: float = 5.4
 @export var climb_jump_off_out: float = 4.2
+@export var climb_stamina_drain_moving: float = 12.0
+@export var climb_stamina_drain_hold: float = 3.0
 
-# === LEDGE MANTLE TUNING ===
+# === LEDGE HANGING & MANTLE TUNING ===
+@export var ledge_shimmy_speed: float = 1.80
+@export var ledge_hang_y_offset: float = 1.48
 @export var mantle_duration: float = 0.42
 @export var mantle_forward_offset: float = 0.52
 @export var mantle_headroom_height: float = 1.65
+
+# === SWIMMING & DIVING TUNING ===
+@export var swim_speed: float = 3.85
+@export var dive_speed: float = 3.45
+@export var swim_vertical_speed: float = 2.65
+@export var swim_entry_depth: float = 0.85
+@export var swim_exit_depth: float = 0.62
+@export var swim_surface_offset: float = 1.15
+@export var min_dive_water_depth: float = 1.65
 
 # === AETHERWING GLIDING TUNING ===
 @export var glide_fall_speed: float = -2.05
 @export var glide_boost_fall_speed: float = -2.65
 @export var glide_forward_speed: float = 6.2
 @export var glide_boost_speed: float = 9.2
+@export var glide_boost_stamina_drain: float = 18.0
 @export var glide_steer_accel: float = 8.5
 @export var glide_air_drag: float = 2.6
 @export var glide_turn_speed: float = 5.5
@@ -53,6 +70,16 @@ var _wall_collider: Object = null
 var _climb_reentry_timer: float = 0.0
 var _climb_move_speed: float = 0.0
 var _climb_vertical_dir: float = 0.0
+var _ledge_landing_pos: Vector3 = Vector3.ZERO
+
+var _in_water_volume: bool = false
+var _water_surface_y: float = -0.30
+var _water_floor_y: float = -3.0
+var _swim_up_held: bool = false
+var _swim_down_held: bool = false
+var _underwater_layer: CanvasLayer
+var _underwater_tint: ColorRect
+var _underwater_bubbles: GPUParticles3D
 
 var _mantle_start: Vector3 = Vector3.ZERO
 var _mantle_apex: Vector3 = Vector3.ZERO
@@ -121,8 +148,24 @@ func is_climbing() -> bool:
 	return _mode == Mode.CLIMBING
 
 
+func is_ledge_hanging() -> bool:
+	return _mode == Mode.LEDGE_HANGING
+
+
 func is_mantling() -> bool:
 	return _mode == Mode.MANTLING
+
+
+func is_swimming() -> bool:
+	return _mode == Mode.SWIMMING
+
+
+func is_diving() -> bool:
+	return _mode == Mode.DIVING
+
+
+func is_in_water() -> bool:
+	return _mode == Mode.SWIMMING or _mode == Mode.DIVING
 
 
 func is_gliding() -> bool:
@@ -133,8 +176,14 @@ func get_mode_name() -> String:
 	match _mode:
 		Mode.CLIMBING:
 			return "climb"
+		Mode.LEDGE_HANGING:
+			return "ledge_hang"
 		Mode.MANTLING:
 			return "mantle"
+		Mode.SWIMMING:
+			return "swim"
+		Mode.DIVING:
+			return "dive"
 		Mode.GLIDING:
 			return "glide"
 		_:
@@ -168,7 +217,7 @@ func get_glider_node() -> AetherwingMantle:
 func can_start_climb() -> bool:
 	if _player == null or not _player.is_inside_tree() or _mode != Mode.NONE or _climb_reentry_timer > 0.0:
 		return false
-	if _is_player_dead():
+	if _is_player_dead() or not _has_climb_stamina():
 		return false
 	var hit: Dictionary = _probe_climbable_wall(_get_forward_dir())
 	return not hit.is_empty()
@@ -189,6 +238,8 @@ func can_start_glide() -> bool:
 func try_start_climb(prefer_dir: Vector3 = Vector3.ZERO) -> bool:
 	if _player == null or _mode != Mode.NONE or _climb_reentry_timer > 0.0 or _is_player_dead():
 		return false
+	if not _has_climb_stamina():
+		return false
 	var dir: Vector3 = prefer_dir
 	dir.y = 0.0
 	if dir.length() < 0.05:
@@ -200,6 +251,94 @@ func try_start_climb(prefer_dir: Vector3 = Vector3.ZERO) -> bool:
 	if hit.is_empty():
 		return false
 	_enter_climb(hit)
+	return true
+
+
+func try_grab_ledge(prefer_dir: Vector3 = Vector3.ZERO) -> bool:
+	if _player == null or _is_player_dead() or not _has_climb_stamina():
+		return false
+	if _mode != Mode.NONE and _mode != Mode.CLIMBING:
+		return false
+	var dir: Vector3 = prefer_dir
+	dir.y = 0.0
+	if dir.length() < 0.05:
+		dir = -_wall_normal if _mode == Mode.CLIMBING else _get_forward_dir()
+	else:
+		dir = dir.normalized()
+	var wall_hit: Dictionary = _probe_climbable_wall(dir)
+	if wall_hit.is_empty():
+		return false
+	var ledge: Dictionary = _probe_ledge_mantle(dir)
+	if ledge.is_empty():
+		return false
+	_enter_ledge_hang(wall_hit, ledge["landing"] as Vector3)
+	return true
+
+
+func climb_up_from_ledge() -> bool:
+	if _mode != Mode.LEDGE_HANGING:
+		return false
+	var ledge: Dictionary = _probe_ledge_mantle(-_wall_normal)
+	var target_landing: Vector3 = (ledge["landing"] as Vector3) if not ledge.is_empty() else _ledge_landing_pos
+	_enter_mantle(target_landing)
+	return true
+
+
+func drop_from_ledge() -> void:
+	if _mode != Mode.LEDGE_HANGING:
+		return
+	var away: Vector3 = _wall_normal
+	away.y = 0.0
+	away = away.normalized() if away.length() > 0.01 else -_get_forward_dir()
+	_set_mode(Mode.NONE)
+	_climb_reentry_timer = climb_reentry_cooldown
+	_climb_move_speed = 0.0
+	_wall_collider = null
+	_restore_weapon_after_traversal()
+	if _player != null:
+		_player.velocity = away * 1.4
+
+
+func enter_water_volume(surface_y: float, floor_y: float = -3.0) -> void:
+	_in_water_volume = true
+	_water_surface_y = surface_y
+	_water_floor_y = minf(floor_y, surface_y - 0.5)
+
+
+func exit_water_volume() -> void:
+	_in_water_volume = false
+	_swim_up_held = false
+	_swim_down_held = false
+	if is_in_water():
+		_exit_water()
+
+
+func set_swim_up_held(active: bool) -> void:
+	_swim_up_held = active
+
+
+func set_swim_down_held(active: bool) -> void:
+	_swim_down_held = active
+
+
+func try_dive() -> bool:
+	if _mode != Mode.SWIMMING or _player == null or _is_player_dead():
+		return false
+	if (_water_surface_y - _water_floor_y) < min_dive_water_depth:
+		return false
+	_set_mode(Mode.DIVING)
+	_player.velocity.y = -swim_vertical_speed * 0.85
+	_set_underwater_fx(true)
+	return true
+
+
+func try_surface() -> bool:
+	if _mode != Mode.DIVING:
+		return false
+	_set_mode(Mode.SWIMMING)
+	_set_underwater_fx(false)
+	if _player != null:
+		_player.velocity.y = maxf(_player.velocity.y, 1.2)
 	return true
 
 
@@ -256,9 +395,13 @@ func cancel_all(reset_cooldown: bool = false) -> void:
 	_climb_move_speed = 0.0
 	_wall_collider = null
 	_mantle_t = 0.0
+	_swim_up_held = false
+	_swim_down_held = false
+	_set_underwater_fx(false)
 	if reset_cooldown:
 		_climb_reentry_timer = 0.0
 		_glide_timer = 0.0
+		_in_water_volume = false
 	if _glider != null and is_instance_valid(_glider):
 		_glider.set_deployed(false, true)
 	_reset_visual_tilt()
@@ -275,12 +418,24 @@ func tick_passive(delta: float, input_vec: Vector2, move_dir: Vector3, on_floor:
 	if on_floor:
 		_glide_timer = 0.0
 
-	if not is_dodging and not _is_player_dead() and _climb_reentry_timer <= 0.0 and input_vec.length() > 0.35 and move_dir.length() > 0.1:
+	if not _is_player_dead() and _in_water_volume and _player != null:
+		if _player.global_position.y <= _water_surface_y - swim_entry_depth:
+			_enter_swim()
+			_emit_context_if_changed()
+			return true
+
+	if not is_dodging and not _is_player_dead() and _climb_reentry_timer <= 0.0 and _has_climb_stamina() and input_vec.length() > 0.35 and move_dir.length() > 0.1:
 		var hit: Dictionary = _probe_climbable_wall(move_dir)
 		if not hit.is_empty():
 			var hit_normal: Vector3 = hit["normal"] as Vector3
 			# Require deliberate push into the wall
 			if move_dir.dot(-hit_normal) > 0.45:
+				if not on_floor:
+					var ledge: Dictionary = _probe_ledge_mantle(-hit_normal)
+					if not ledge.is_empty():
+						_enter_ledge_hang(hit, ledge["landing"] as Vector3)
+						_emit_context_if_changed()
+						return true
 				_enter_climb(hit)
 				_emit_context_if_changed()
 				return true
@@ -295,11 +450,25 @@ func tick_active(delta: float, input_vec: Vector2, camera_move_dir: Vector3) -> 
 		cancel_all(false)
 		return
 
+	# Clean water-entry transition from gliding or climbing
+	if _in_water_volume and not is_in_water() and _player.global_position.y <= _water_surface_y - swim_entry_depth:
+		if _mode == Mode.GLIDING:
+			stop_glide(false)
+		_enter_swim()
+		_emit_context_if_changed()
+		return
+
 	match _mode:
 		Mode.CLIMBING:
 			_tick_climbing(delta, input_vec)
+		Mode.LEDGE_HANGING:
+			_tick_ledge_hanging(delta, input_vec)
 		Mode.MANTLING:
 			_tick_mantling(delta)
+		Mode.SWIMMING:
+			_tick_swimming(delta, input_vec, camera_move_dir)
+		Mode.DIVING:
+			_tick_diving(delta, input_vec, camera_move_dir)
 		Mode.GLIDING:
 			_tick_gliding(delta, input_vec, camera_move_dir)
 
@@ -366,6 +535,14 @@ func _tick_climbing(delta: float, input_vec: Vector2) -> void:
 	if move_2d.length() > 1.0:
 		move_2d = move_2d.normalized()
 
+	# Stamina consumption while climbing; release safely when exhausted
+	var stamina: StaminaComponent = _get_stamina()
+	if stamina != null:
+		var drain_rate: float = climb_stamina_drain_moving if move_2d.length() > 0.1 else climb_stamina_drain_hold
+		if not stamina.drain_continuous(drain_rate, delta):
+			detach_climb(false)
+			return
+
 	# Gentle standoff correction toward wall surface so player never drifts or clips
 	var target_xz: Vector3 = hit_pos + _wall_normal * wall_standoff
 	var to_wall := Vector3(target_xz.x - _player.global_position.x, 0.0, target_xz.z - _player.global_position.z)
@@ -383,6 +560,171 @@ func _tick_climbing(delta: float, input_vec: Vector2) -> void:
 	# Grounded exit when climbing downward onto a floor
 	if _player.is_on_floor() and climb_up_input < -0.2:
 		detach_climb(false)
+
+
+func _enter_ledge_hang(hit: Dictionary, landing_pos: Vector3) -> void:
+	var hit_pos: Vector3 = hit["position"] as Vector3
+	var hit_normal: Vector3 = (hit["normal"] as Vector3).normalized()
+	_wall_normal = Vector3(hit_normal.x, 0.0, hit_normal.z).normalized()
+	if _wall_normal.length() < 0.01:
+		_wall_normal = -_get_forward_dir()
+	_wall_collider = hit.get("collider", null)
+	_ledge_landing_pos = landing_pos
+	_climb_move_speed = 0.0
+	_climb_vertical_dir = 0.0
+	_stow_weapon_for_traversal()
+	if _glider != null and is_instance_valid(_glider):
+		_glider.set_deployed(false)
+	_reset_visual_tilt()
+	if _player != null:
+		_player.velocity = Vector3.ZERO
+		var snap_xz: Vector3 = hit_pos + _wall_normal * wall_standoff
+		_player.global_position = Vector3(snap_xz.x, landing_pos.y - ledge_hang_y_offset, snap_xz.z)
+	if _visual_root != null:
+		var face_dir: Vector3 = -_wall_normal
+		_visual_root.rotation.y = atan2(face_dir.x, face_dir.z)
+	_set_mode(Mode.LEDGE_HANGING)
+
+
+func _tick_ledge_hanging(delta: float, input_vec: Vector2) -> void:
+	var stamina: StaminaComponent = _get_stamina()
+	if stamina != null:
+		var rate: float = (climb_stamina_drain_moving * 0.70) if absf(input_vec.x) > 0.15 else (climb_stamina_drain_hold * 0.80)
+		if not stamina.drain_continuous(rate, delta):
+			drop_from_ledge()
+			return
+
+	# Push up to mantle onto ledge
+	if input_vec.y < -0.35:
+		climb_up_from_ledge()
+		return
+
+	# Push down to transition into climbing down (or drop if no wall below)
+	if input_vec.y > 0.55:
+		var lower_hit: Dictionary = _probe_climbable_wall(-_wall_normal)
+		if not lower_hit.is_empty():
+			_enter_climb(lower_hit)
+		else:
+			drop_from_ledge()
+		return
+
+	# Sideways shimmy along the ledge
+	var wall_right: Vector3 = Vector3.UP.cross(_wall_normal).normalized()
+	var shimmy_vel: Vector3 = wall_right * (input_vec.x * ledge_shimmy_speed)
+	_climb_move_speed = shimmy_vel.length()
+	_climb_vertical_dir = 0.0
+	if _visual_root != null:
+		var face_dir: Vector3 = -_wall_normal
+		_visual_root.rotation.y = lerp_angle(_visual_root.rotation.y, atan2(face_dir.x, face_dir.z), clampf(14.0 * delta, 0.0, 1.0))
+
+	if absf(input_vec.x) > 0.1:
+		var next_wall: Dictionary = _probe_climbable_wall(-_wall_normal)
+		if not next_wall.is_empty():
+			var hit_pos: Vector3 = next_wall["position"] as Vector3
+			var target_xz: Vector3 = hit_pos + _wall_normal * wall_standoff
+			var to_wall := Vector3(target_xz.x - _player.global_position.x, 0.0, target_xz.z - _player.global_position.z)
+			_player.velocity = shimmy_vel + to_wall * 6.0
+			_player.move_and_slide()
+			var updated_ledge: Dictionary = _probe_ledge_mantle(-_wall_normal)
+			if not updated_ledge.is_empty():
+				_ledge_landing_pos = updated_ledge["landing"] as Vector3
+		else:
+			_player.velocity = Vector3.ZERO
+	else:
+		_player.velocity = Vector3.ZERO
+
+
+func _enter_swim() -> void:
+	_stow_weapon_for_traversal()
+	if _glider != null and is_instance_valid(_glider):
+		_glider.set_deployed(false)
+	_reset_visual_tilt()
+	_set_underwater_fx(false)
+	_glide_timer = 0.0
+	_climb_move_speed = 0.0
+	_climb_vertical_dir = 0.0
+	if _player != null:
+		_player.velocity.y = clampf(_player.velocity.y, -2.0, 1.5)
+	_set_mode(Mode.SWIMMING)
+
+
+func _exit_water() -> void:
+	_swim_up_held = false
+	_swim_down_held = false
+	_set_underwater_fx(false)
+	_climb_move_speed = 0.0
+	_climb_vertical_dir = 0.0
+	_reset_visual_tilt()
+	_set_mode(Mode.NONE)
+	_restore_weapon_after_traversal()
+
+
+func _tick_swimming(delta: float, input_vec: Vector2, camera_move_dir: Vector3) -> void:
+	if not _in_water_volume:
+		_exit_water()
+		return
+
+	var move_vel := Vector3.ZERO
+	if camera_move_dir.length() > 0.05:
+		var dir: Vector3 = camera_move_dir.normalized()
+		move_vel = dir * swim_speed
+		if _visual_root != null:
+			var target_yaw: float = atan2(dir.x, dir.z)
+			_visual_root.rotation.y = lerp_angle(_visual_root.rotation.y, target_yaw, clampf(7.5 * delta, 0.0, 1.0))
+
+	_player.velocity.x = move_toward(_player.velocity.x, move_vel.x, 12.0 * delta)
+	_player.velocity.z = move_toward(_player.velocity.z, move_vel.z, 12.0 * delta)
+
+	# Buoyancy toward water surface
+	var target_y: float = maxf(_water_surface_y - swim_surface_offset, _water_floor_y + 0.15)
+	var dy: float = target_y - _player.global_position.y
+	_player.velocity.y = clampf(dy * 5.0, -3.0, 3.0)
+	_climb_move_speed = Vector2(_player.velocity.x, _player.velocity.z).length()
+	_climb_vertical_dir = 0.0
+
+	_player.move_and_slide()
+
+	# Smooth shore exit when reaching shallow ground
+	if _player.is_on_floor() and _player.global_position.y > _water_surface_y - swim_exit_depth:
+		_exit_water()
+
+
+func _tick_diving(delta: float, input_vec: Vector2, camera_move_dir: Vector3) -> void:
+	if not _in_water_volume:
+		_exit_water()
+		return
+
+	var move_vel := Vector3.ZERO
+	if camera_move_dir.length() > 0.05:
+		var dir: Vector3 = camera_move_dir.normalized()
+		move_vel = dir * dive_speed
+		if _visual_root != null:
+			var target_yaw: float = atan2(dir.x, dir.z)
+			_visual_root.rotation.y = lerp_angle(_visual_root.rotation.y, target_yaw, clampf(6.5 * delta, 0.0, 1.0))
+
+	var vy_target: float = 0.0
+	if _swim_up_held or Input.is_key_pressed(KEY_SPACE):
+		vy_target = swim_vertical_speed
+	elif _swim_down_held or Input.is_key_pressed(KEY_CTRL):
+		vy_target = -swim_vertical_speed
+
+	_player.velocity.x = move_toward(_player.velocity.x, move_vel.x, 10.0 * delta)
+	_player.velocity.z = move_toward(_player.velocity.z, move_vel.z, 10.0 * delta)
+	_player.velocity.y = move_toward(_player.velocity.y, vy_target, 10.0 * delta)
+
+	# Prevent seabed trapping
+	var min_y: float = _water_floor_y + 0.25
+	if _player.global_position.y <= min_y and _player.velocity.y < 0.0:
+		_player.velocity.y = 0.0
+		_player.global_position.y = min_y
+
+	_climb_move_speed = _player.velocity.length()
+	_climb_vertical_dir = clampf(_player.velocity.y / maxf(swim_vertical_speed, 0.1), -1.0, 1.0)
+	_player.move_and_slide()
+
+	# Surface cleanly when rising back to water surface
+	if _player.global_position.y >= _water_surface_y - swim_surface_offset + 0.05 and _player.velocity.y >= 0.0:
+		try_surface()
 
 
 func _enter_mantle(landing_pos: Vector3) -> void:
@@ -439,7 +781,12 @@ func _tick_gliding(delta: float, input_vec: Vector2, camera_move_dir: Vector3) -
 		stop_glide(false)
 		return
 
-	_glide_boosting = Input.is_key_pressed(KEY_SHIFT) or (_player != null and _player._touch_sprint)
+	var wants_boost: bool = Input.is_key_pressed(KEY_SHIFT) or (_player != null and _player._touch_sprint)
+	var stamina: StaminaComponent = _get_stamina()
+	if wants_boost and (stamina == null or stamina.drain_continuous(glide_boost_stamina_drain, delta)):
+		_glide_boosting = true
+	else:
+		_glide_boosting = false
 	var forward: Vector3 = _get_forward_dir()
 	var desired_dir: Vector3 = forward
 	var yaw_diff: float = 0.0
@@ -584,6 +931,70 @@ func _get_forward_dir() -> Vector3:
 		if fwd.length() > 0.01:
 			return fwd.normalized()
 	return Vector3.FORWARD
+
+
+func _get_stamina() -> StaminaComponent:
+	if _player == null:
+		return null
+	return _player.get_stamina_component()
+
+
+func _has_climb_stamina() -> bool:
+	var stamina: StaminaComponent = _get_stamina()
+	if stamina == null:
+		return true
+	return not stamina.is_exhausted and stamina.current_stamina > 2.0
+
+
+func _set_underwater_fx(active: bool) -> void:
+	if active:
+		if _underwater_layer == null and is_inside_tree():
+			_underwater_layer = CanvasLayer.new()
+			_underwater_layer.name = "UnderwaterFXLayer"
+			_underwater_layer.layer = 5
+			add_child(_underwater_layer)
+			_underwater_tint = ColorRect.new()
+			_underwater_tint.name = "UnderwaterTint"
+			_underwater_tint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			_underwater_tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_underwater_tint.color = Color(0.06, 0.34, 0.44, 0.24)
+			_underwater_layer.add_child(_underwater_tint)
+		if _underwater_tint != null:
+			_underwater_tint.visible = true
+		if _underwater_bubbles == null and _player != null and _player.is_inside_tree():
+			_underwater_bubbles = GPUParticles3D.new()
+			_underwater_bubbles.name = "UnderwaterBubbles"
+			_underwater_bubbles.amount = 14
+			_underwater_bubbles.lifetime = 1.15
+			_underwater_bubbles.position = Vector3(0.0, 1.35, 0.0)
+			var proc := ParticleProcessMaterial.new()
+			proc.direction = Vector3(0.0, 1.0, 0.0)
+			proc.spread = 22.0
+			proc.initial_velocity_min = 0.65
+			proc.initial_velocity_max = 1.35
+			proc.gravity = Vector3(0.0, 0.45, 0.0)
+			proc.scale_min = 0.03
+			proc.scale_max = 0.07
+			_underwater_bubbles.process_material = proc
+			var sphere := SphereMesh.new()
+			sphere.radius = 0.5
+			sphere.height = 1.0
+			sphere.radial_segments = 6
+			sphere.rings = 4
+			var bmat := StandardMaterial3D.new()
+			bmat.albedo_color = Color(0.75, 0.95, 1.0, 0.65)
+			bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			sphere.material = bmat
+			_underwater_bubbles.draw_pass_1 = sphere
+			_player.add_child(_underwater_bubbles)
+		if _underwater_bubbles != null and is_instance_valid(_underwater_bubbles):
+			_underwater_bubbles.emitting = true
+	else:
+		if _underwater_tint != null and is_instance_valid(_underwater_tint):
+			_underwater_tint.visible = false
+		if _underwater_bubbles != null and is_instance_valid(_underwater_bubbles):
+			_underwater_bubbles.emitting = false
 
 
 func _is_player_dead() -> bool:

@@ -4,12 +4,30 @@ extends CharacterBody3D
 signal state_changed(new_state: String)
 signal engaged_changed(is_engaged: bool)
 signal defeated(enemy: EnemyBase)
+signal alert_level_changed(new_level: float)
+signal sound_heard(world_pos: Vector3)
 
 @export var enemy_name: String = "Forest Scout"
+@export var profile: EnemyProfileData = null
+@export var difficulty_tier: String = "Standard"
 @export var model_path: String = "res://assets/enemies/forest_scout/FOREST_SCOUT.glb"
 @export var max_health: float = 80.0
 @export var detection_range: float = 11.0
 @export var lose_aggro_range: float = 16.0
+@export var vision_fov_degrees: float = 360.0
+@export var proximity_sense_radius: float = 2.8
+@export var hearing_radius: float = 10.0
+@export var crouch_detection_mult: float = 0.55
+@export var memory_duration: float = 5.5
+@export var search_duration: float = 4.0
+@export var block_chance: float = 0.0
+@export var block_duration: float = 0.75
+@export var block_cooldown: float = 4.5
+@export var retreat_hp_ratio: float = 0.0
+@export var retreat_duration: float = 2.4
+@export var group_alert_radius: float = 12.0
+@export var unique_id: String = ""
+@export var camp_id: String = ""
 @export var attack_range: float = 2.4
 @export var preferred_attack_distance: float = 1.95
 @export var attack_range_hysteresis: float = 0.45
@@ -38,7 +56,7 @@ signal defeated(enemy: EnemyBase)
 @export var region_name: String = "Forest of Clearing"
 
 const NON_LOOPING_ANIMS: Array[String] = ["ANIM_ALERT", "ANIM_TELEGRAPH", "ANIM_ATTACK", "ANIM_HURT", "ANIM_DEFEATED"]
-const INTERRUPTIBLE_STATES: Array[String] = ["idle", "patrol", "detect", "chase", "telegraph", "recovery"]
+const INTERRUPTIBLE_STATES: Array[String] = ["idle", "patrol", "investigate", "search", "retreat", "detect", "chase", "telegraph", "recovery"]
 
 var health: HealthComponent
 var hurtbox: HurtboxComponent
@@ -67,10 +85,25 @@ var _gravity: float = 24.0
 var home_position: Vector3 = Vector3.ZERO
 var _ai_tier_accum: float = 0.0
 var _returning_home: bool = false
+var alert_level: float = 0.0
+var last_known_player_pos: Vector3 = Vector3.ZERO
+var has_investigation_target: bool = false
+var _guard_timer: float = 0.0
+var _guard_cooldown_timer: float = 0.0
+var _retreat_triggered: bool = false
+var _reward_granted: bool = false
+var _base_max_health: float = 0.0
+var _base_attack_damage: float = 0.0
+var _base_detection_range: float = 0.0
+var _base_attack_cooldown: float = 0.0
 
 
 func _ready() -> void:
 	home_position = global_position
+	_base_max_health = max_health
+	_base_attack_damage = attack_damage
+	_base_detection_range = detection_range
+	_base_attack_cooldown = attack_cooldown
 	collision_layer = 1
 	collision_mask = 1
 	add_to_group("enemies")
@@ -80,6 +113,8 @@ func _ready() -> void:
 	_build_combat_components()
 	_build_navigation_and_los()
 	_build_state_machine()
+	if profile != null:
+		apply_profile(profile)
 
 	_flash_material = StandardMaterial3D.new()
 	_flash_material.albedo_color = Color(1.0, 0.92, 0.80)
@@ -208,6 +243,9 @@ func _build_state_machine() -> void:
 	var states: Array[EnemyState] = [
 		EnemyIdleState.new(),
 		EnemyPatrolState.new(),
+		EnemyInvestigateState.new(),
+		EnemySearchState.new(),
+		EnemyRetreatState.new(),
 		EnemyDetectState.new(),
 		EnemyChaseState.new(),
 		EnemyTelegraphState.new(),
@@ -251,6 +289,12 @@ func _physics_process(delta: float) -> void:
 		_attack_cooldown_timer = maxf(_attack_cooldown_timer - delta, 0.0)
 	if _hurt_cooldown_timer > 0.0:
 		_hurt_cooldown_timer = maxf(_hurt_cooldown_timer - delta, 0.0)
+	if _guard_cooldown_timer > 0.0:
+		_guard_cooldown_timer = maxf(_guard_cooldown_timer - delta, 0.0)
+	if _guard_timer > 0.0:
+		_guard_timer = maxf(_guard_timer - delta, 0.0)
+		if _guard_timer <= 0.0 and hurtbox != null:
+			hurtbox.is_blocking = false
 	if _slow_timer > 0.0:
 		_slow_timer = maxf(_slow_timer - delta, 0.0)
 		if _slow_timer <= 0.0:
@@ -262,13 +306,13 @@ func _physics_process(delta: float) -> void:
 	if state_machine != null:
 		# Distance-tiered AI update for mobile CPU optimization (full rate near player, throttled far away)
 		var dist_to_player: float = distance_to_target()
-		if dist_to_player > 42.0 and not _engaged:
+		if dist_to_player > 42.0 and not _engaged and not has_investigation_target:
 			_ai_tier_accum += delta
 			if _ai_tier_accum < 0.25:
 				return
 			delta = _ai_tier_accum
 			_ai_tier_accum = 0.0
-		elif dist_to_player > 24.0 and not _engaged:
+		elif dist_to_player > 24.0 and not _engaged and not has_investigation_target:
 			_ai_tier_accum += delta
 			if _ai_tier_accum < 0.10:
 				return
@@ -336,7 +380,186 @@ func has_line_of_sight_to_target() -> bool:
 
 
 func can_see_target(range_limit: float) -> bool:
-	return distance_to_target() <= range_limit and has_line_of_sight_to_target()
+	var t: Node3D = get_target()
+	if t == null:
+		return false
+	var dist: float = global_position.distance_to(t.global_position)
+	var effective_range: float = range_limit
+	if t.has_method("is_crouching") and bool(t.call("is_crouching")):
+		effective_range = maxf(range_limit * crouch_detection_mult, proximity_sense_radius)
+	if dist > effective_range:
+		return false
+	if dist > proximity_sense_radius and vision_fov_degrees < 359.0:
+		var half_cos: float = cos(deg_to_rad(vision_fov_degrees * 0.5))
+		if not is_facing_target(half_cos):
+			return false
+	return has_line_of_sight_to_target()
+
+
+func apply_profile(p: EnemyProfileData) -> void:
+	if p == null:
+		return
+	profile = p
+	difficulty_tier = p.difficulty_tier
+	var mults: Dictionary = EnemyProfileData.get_tier_multipliers(difficulty_tier)
+	var base_hp: float = _base_max_health if _base_max_health > 0.0 else max_health
+	var base_dmg: float = _base_attack_damage if _base_attack_damage > 0.0 else attack_damage
+	var base_det: float = _base_detection_range if _base_detection_range > 0.0 else detection_range
+	var base_cd: float = _base_attack_cooldown if _base_attack_cooldown > 0.0 else attack_cooldown
+
+	max_health = roundf(base_hp * float(mults.get("hp", 1.0)))
+	attack_damage = roundf(base_dmg * float(mults.get("damage", 1.0)))
+	detection_range = base_det * float(mults.get("detection", 1.0))
+	lose_aggro_range = maxf(lose_aggro_range, detection_range + 5.0)
+	attack_cooldown = maxf(base_cd * float(mults.get("cooldown", 1.0)), 0.45)
+
+	vision_fov_degrees = p.vision_fov_degrees
+	proximity_sense_radius = p.proximity_sense_radius
+	hearing_radius = p.hearing_radius
+	crouch_detection_mult = p.crouch_detection_mult
+	memory_duration = p.memory_duration
+	search_duration = p.search_duration
+	block_chance = clampf(p.block_chance + float(mults.get("block_bonus", 0.0)), 0.0, 0.75)
+	block_duration = p.block_duration
+	block_cooldown = p.block_cooldown
+	retreat_hp_ratio = p.retreat_hp_ratio
+	retreat_duration = p.retreat_duration
+	group_alert_radius = p.group_alert_radius
+	if p.is_unique and not p.unique_id.is_empty():
+		unique_id = p.unique_id
+
+	if health != null and not _is_defeated:
+		health.max_health = max_health
+		health.reset()
+
+
+func set_alert_level(level: float) -> void:
+	var clamped: float = clampf(level, 0.0, 1.0)
+	if not is_equal_approx(alert_level, clamped):
+		alert_level = clamped
+		alert_level_changed.emit(alert_level)
+
+
+func notify_sound_disturbance(world_pos: Vector3, sound_radius: float = 8.0) -> bool:
+	if _is_defeated or _engaged:
+		return false
+	var eff_radius: float = maxf(hearing_radius, sound_radius)
+	if global_position.distance_to(world_pos) > eff_radius:
+		return false
+	last_known_player_pos = world_pos
+	has_investigation_target = true
+	set_alert_level(maxf(alert_level, 0.6))
+	sound_heard.emit(world_pos)
+	if state_machine != null and not state_machine.is_locked():
+		var cur: String = state_machine.get_current_state_name()
+		if cur == "idle" or cur == "patrol" or cur == "search":
+			state_machine.transition_to("investigate")
+	return true
+
+
+static func broadcast_sound_disturbance(tree: SceneTree, world_pos: Vector3, sound_radius: float = 10.0) -> int:
+	if tree == null:
+		return 0
+	var alerted: int = 0
+	for n in tree.get_nodes_in_group("enemies"):
+		if n is EnemyBase and (n as EnemyBase).notify_sound_disturbance(world_pos, sound_radius):
+			alerted += 1
+	return alerted
+
+
+func receive_group_alert(alert_pos: Vector3, source_enemy: EnemyBase = null) -> bool:
+	if _is_defeated or source_enemy == self or _engaged:
+		return false
+	last_known_player_pos = alert_pos
+	has_investigation_target = true
+	set_alert_level(maxf(alert_level, 0.85))
+	if state_machine != null and not state_machine.is_locked():
+		if can_see_target(lose_aggro_range):
+			state_machine.transition_to("detect")
+		else:
+			var cur: String = state_machine.get_current_state_name()
+			if cur == "idle" or cur == "patrol" or cur == "search":
+				state_machine.transition_to("investigate")
+	return true
+
+
+func broadcast_group_alert(alert_pos: Vector3) -> int:
+	if group_alert_radius <= 0.0 or not is_inside_tree():
+		return 0
+	var count: int = 0
+	for n in get_tree().get_nodes_in_group("enemies"):
+		if not (n is EnemyBase) or n == self:
+			continue
+		var ally: EnemyBase = n as EnemyBase
+		if ally.is_defeated() or ally.is_engaged():
+			continue
+		if not camp_id.is_empty() and not ally.camp_id.is_empty() and ally.camp_id != camp_id:
+			continue
+		if global_position.distance_to(ally.global_position) <= group_alert_radius:
+			if ally.receive_group_alert(alert_pos, self):
+				count += 1
+	return count
+
+
+func get_investigation_point() -> Vector3:
+	return last_known_player_pos if has_investigation_target else home_position
+
+
+func clear_investigation_memory() -> void:
+	has_investigation_target = false
+	set_alert_level(0.0)
+
+
+func sweep_look_direction(yaw_offset_rad: float, delta: float) -> void:
+	if _visual_root == null:
+		return
+	_visual_root.rotation.y += yaw_offset_rad * delta
+
+
+func get_retreat_goal() -> Vector3:
+	var t: Node3D = get_target()
+	if t == null:
+		return home_position
+	var away: Vector3 = global_position - t.global_position
+	away.y = 0.0
+	if away.length_squared() < 0.01:
+		return home_position
+	var candidate: Vector3 = global_position + away.normalized() * 7.0
+	if candidate.distance_to(home_position) > territory_radius:
+		return home_position
+	return candidate
+
+
+func trigger_guard(duration: float = -1.0) -> void:
+	if _is_defeated or hurtbox == null:
+		return
+	_guard_timer = duration if duration > 0.0 else block_duration
+	_guard_cooldown_timer = block_cooldown
+	hurtbox.is_blocking = true
+
+
+func is_guarding() -> bool:
+	return _guard_timer > 0.0 and hurtbox != null and hurtbox.is_blocking
+
+
+func get_ai_debug_info() -> Dictionary:
+	var t: Node3D = get_target()
+	return {
+		"enemy_id": profile.enemy_id if profile != null else name,
+		"enemy_name": enemy_name,
+		"difficulty_tier": difficulty_tier,
+		"state": get_current_state_name(),
+		"engaged": _engaged,
+		"alert_level": alert_level,
+		"has_los": has_line_of_sight_to_target(),
+		"last_known_pos": last_known_player_pos,
+		"attack_cooldown": _attack_cooldown_timer,
+		"is_guarding": is_guarding(),
+		"camp_id": camp_id,
+		"unique_id": unique_id,
+		"territory_radius": territory_radius,
+		"distance_to_target": distance_to_target() if t != null else -1.0,
+	}
 
 
 func is_facing_target(min_dot: float = -1.0) -> bool:
@@ -447,6 +670,13 @@ func set_engaged(flag: bool) -> void:
 	if _engaged == flag:
 		return
 	_engaged = flag
+	if _engaged:
+		set_alert_level(1.0)
+		var t: Node3D = get_target()
+		if t != null:
+			last_known_player_pos = t.global_position
+			has_investigation_target = true
+			broadcast_group_alert(last_known_player_pos)
 	engaged_changed.emit(_engaged)
 
 
@@ -530,20 +760,33 @@ func _make_debug_ring(ring_name: String, radius: float, color: Color) -> MeshIns
 
 
 func disable_for_defeat() -> void:
+	if _is_defeated:
+		return
 	_is_defeated = true
 	_hit_flash_timer = 0.0
+	_guard_timer = 0.0
 	_slow_timer = 0.0
 	_move_speed_mult = 1.0
 	_set_flash_active(false)
 	deactivate_melee_hitbox()
 	velocity = Vector3.ZERO
 	if hurtbox != null:
+		hurtbox.is_blocking = false
 		hurtbox.set_deferred("monitorable", false)
 		hurtbox.set_deferred("monitoring", false)
 	if _body_col != null:
 		_body_col.set_deferred("disabled", true)
 	set_engaged(false)
+	set_alert_level(0.0)
 	CombatSlotManager.release_slot(get_instance_id())
+	if not _reward_granted:
+		_reward_granted = true
+		var store: Node = get_tree().root.get_node_or_null("CharacterStore") if is_inside_tree() else null
+		if store != null and not unique_id.is_empty() and store.has_method("mark_unique_enemy_defeated"):
+			store.call("mark_unique_enemy_defeated", unique_id)
+		var qm: Node = get_tree().root.get_node_or_null("QuestManager") if is_inside_tree() else null
+		if qm != null and qm.has_method("notify_event"):
+			qm.call("notify_event", "defeat", enemy_name, 1)
 	defeated.emit(self)
 
 
@@ -557,14 +800,25 @@ func _exit_tree() -> void:
 func _on_damaged(_info: DamageInfo) -> void:
 	if _is_defeated or (health != null and health.is_dead):
 		return
+	var t: Node3D = get_target()
+	if t != null:
+		last_known_player_pos = t.global_position
+		has_investigation_target = true
 	set_engaged(true)
 	_hit_flash_timer = 0.12
 	_set_flash_active(true)
 	if state_machine == null or state_machine.is_locked():
 		return
 	var cur_state: String = state_machine.get_current_state_name()
+	var hp_ratio: float = (health.current_health / maxf(health.max_health, 1.0)) if health != null else 1.0
+	if retreat_hp_ratio > 0.0 and not _retreat_triggered and health != null and hp_ratio <= retreat_hp_ratio:
+		_retreat_triggered = true
+		state_machine.transition_to("retreat")
+		return
+	if not is_guarding() and _guard_cooldown_timer <= 0.0 and block_chance > 0.0 and randf() < block_chance:
+		trigger_guard(block_duration)
 	# Explicit stagger & hyper-armor policy:
-	# - Interruptible: idle, patrol, detect, chase, telegraph, recovery
+	# - Interruptible: idle, patrol, investigate, search, retreat, detect, chase, telegraph, recovery
 	# - Hyper-armor (no cancel): active attack frames
 	# - Bounded cooldown prevents stun-lock from rapid hits
 	if _hurt_cooldown_timer <= 0.0 and INTERRUPTIBLE_STATES.has(cur_state):

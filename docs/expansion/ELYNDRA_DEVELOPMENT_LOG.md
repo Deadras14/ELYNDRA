@@ -73,3 +73,11 @@
 - Upgraded `PlayerCombatController` & `HurtboxComponent` with Charged Attacks (`[L]` hold/release, `1.2x–2.0x` damage, single stamina deduction, safe cancel), Timed Parry (`[Q]` window negating damage + opening counter window), Perfect Dodge (negates hit, `+15` stamina, counter window), Counterattack (`counter_1` -> `mixamo/standing_melee_attack_360_low`), and Aerial Attack (`aerial_1` -> `mixamo/jump_attack`, 1-per-jump guard + grounded reset).
 - Wired parry, perfect-dodge, and lock-on notifications into `CombatHUD`.
 - Verified via `test_phase10_action_combat.gd` (21/21 PASS), `test_phase4_combat.gd` (PASS, 0 failures), and `test_phase9_living_npcs.gd` (21/21 PASS).
+
+## 2027-01-02 — Phase 11: Advanced Enemy AI & Creature Behavior System
+- Audited existing enemy classes, state machine, `CombatSlotManager`, and spawning in `docs/expansion/ELYNDRA_ENEMY_AI_AUDIT.md`.
+- Created reusable `EnemyProfileData` Resource (`combat/data/enemy_profile_data.gd`) supporting 4 difficulty tiers (`Standard`, `Veteran`, `Elite`, `Champion`) and archetype presets (`forest_scout`, `goblin_skirmisher`, `stone_sentinel`, `blue_slime`).
+- Added 3 new enemy AI states (`EnemyInvestigateState`, `EnemySearchState`, `EnemyRetreatState`) and upgraded `EnemyBase` & `EnemyChaseState` with FOV cone + crouch stealth + LOS wall perception, sound disturbance investigation (`notify_sound_disturbance()` / `broadcast_sound_disturbance()`), short-term memory decay, non-omniscient LOS-break investigation, tactical guard/block (`hurtbox.is_blocking`), low-HP retreat, group alert propagation, unique enemy persistence, and `get_ai_debug_info()`.
+- Created `EnemyCampController` (`combat/enemies/enemy_camp_controller.gd`) managing camp roster, bounded group alerts, duplicate-proof camp clear rewards, and `QuestManager` notifications; added `cleared_camps` & `defeated_unique_enemies` persistence in `CharacterProfileStore`.
+- Integrated playable **Sunleaf Raider Camp** (`camp_sunleaf_raiders`, including Veteran unique `SunleafRaiderCaptain`) and profile presets into `VerdantReachRuntime`.
+- Verified via `test_phase11_enemy_ai.gd` (30/30 PASS), `test_phase10_action_combat.gd` (21/21 PASS), `test_phase4_combat.gd` (PASS, 0 failures), and `verdant_reach.tscn --quit --scene` (exit code 0).

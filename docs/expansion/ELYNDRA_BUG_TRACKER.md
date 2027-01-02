@@ -19,3 +19,4 @@
 - **Local variable name collision (`d_vb`) in `CombatHUD`** (Phase 8): Renamed dialogue container variable to `dlg_vb` so `CombatHUD` compiles cleanly with zero warnings.
 - **Phase 9 clean first-pass verification**: Zero new bugs or warnings introduced across `WorldTimeManager`, `NPCProfileData`, `QuestNPC`, `DialogueManager`, and `VerdantReachRuntime`.
 - **`LockOnController` querying `"enemy"` instead of `"enemies"` group** (Phase 10): Aligned to `EnemyBase`'s actual `"enemies"` group so Lock-On acquires all live enemies cleanly.
+- **`HealthComponent` ratio calculation & investigation AI throttling** (Phase 11): Replaced nonexistent `get_health_ratio()` call in `EnemyBase._on_damaged()` with `health.current_health / maxf(health.max_health, 1.0)` and exempted active investigation targets from far-distance AI throttling so investigate->search->patrol transitions complete responsively.

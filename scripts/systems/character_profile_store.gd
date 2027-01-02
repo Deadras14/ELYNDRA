@@ -256,7 +256,7 @@ func ensure_world_progress(profile: Dictionary) -> Dictionary:
 	if not profile.has("world_progress") or not (profile["world_progress"] is Dictionary):
 		profile["world_progress"] = _default_world_progress()
 	var wp: Dictionary = profile["world_progress"] as Dictionary
-	for k in ["discovered_locations", "discovered_regions", "discovered_lore", "opened_chests", "exploration_milestones", "explored_cells", "custom_markers", "destroyed_props", "completed_shrines", "solved_puzzles", "dungeon_keys", "unlocked_doors", "unlocked_waystones"]:
+	for k in ["discovered_locations", "discovered_regions", "discovered_lore", "opened_chests", "exploration_milestones", "explored_cells", "custom_markers", "destroyed_props", "completed_shrines", "solved_puzzles", "dungeon_keys", "unlocked_doors", "unlocked_waystones", "cleared_camps", "defeated_unique_enemies"]:
 		if not wp.has(k) or not (wp[k] is Array):
 			wp[k] = []
 	if not wp.has("mechanism_states") or not (wp["mechanism_states"] is Dictionary):
@@ -381,6 +381,58 @@ func mark_chest_opened(chest_id: String) -> bool:
 		return false
 	opened.append(chest_id)
 	wp["opened_chests"] = opened
+	save_store()
+	world_progress_changed.emit(p)
+	return true
+
+
+func is_camp_cleared(camp_id: String) -> bool:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return false
+	var wp: Dictionary = ensure_world_progress(p)
+	var cleared: Array = wp.get("cleared_camps", []) as Array
+	return cleared.has(camp_id)
+
+
+func mark_camp_cleared(camp_id: String) -> bool:
+	if camp_id.is_empty():
+		return false
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return false
+	var wp: Dictionary = ensure_world_progress(p)
+	var cleared: Array = wp.get("cleared_camps", []) as Array
+	if cleared.has(camp_id):
+		return false
+	cleared.append(camp_id)
+	wp["cleared_camps"] = cleared
+	save_store()
+	world_progress_changed.emit(p)
+	return true
+
+
+func is_unique_enemy_defeated(unique_id: String) -> bool:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return false
+	var wp: Dictionary = ensure_world_progress(p)
+	var defeated_list: Array = wp.get("defeated_unique_enemies", []) as Array
+	return defeated_list.has(unique_id)
+
+
+func mark_unique_enemy_defeated(unique_id: String) -> bool:
+	if unique_id.is_empty():
+		return false
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return false
+	var wp: Dictionary = ensure_world_progress(p)
+	var defeated_list: Array = wp.get("defeated_unique_enemies", []) as Array
+	if defeated_list.has(unique_id):
+		return false
+	defeated_list.append(unique_id)
+	wp["defeated_unique_enemies"] = defeated_list
 	save_store()
 	world_progress_changed.emit(p)
 	return true

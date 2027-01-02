@@ -53,6 +53,7 @@ var _mote_phases: Array[float] = []
 var _player: PlayerController
 var _scout: EnemyBase
 var _extra_enemies: Array[EnemyBase] = []
+var _raider_camp: EnemyCampController
 var _boss: InfernalDemonLordBoss
 var _mobile_controls: MobileControls
 var _combat_hud: CombatHUD
@@ -1535,18 +1536,58 @@ func _build_navigation_and_encounter() -> void:
 		Vector3(14.0, _sample_height(14.0, 4.0), 4.0),
 	]
 	add_child(_scout)
+	_scout.apply_profile(EnemyProfileData.create_preset("forest_scout", EnemyProfileData.TIER_STANDARD))
 
-	# Phase 6+7 Integrated Monster Encounters (Azure Slime, Goblin Skirmisher, Stone Sentinel, Infernal Demon Lord Boss)
+	# Phase 6+7+11 Integrated Monster Encounters (Azure Slime, Goblin Skirmisher, Stone Sentinel, Raider Camp, Boss)
 	_extra_enemies.clear()
-	_spawn_world_enemy(SLIME_SCENE_PATH, "BrookAzureSlime", Vector2(-9.5, 4.5), [
+	var slime_brook: EnemyBase = _spawn_world_enemy(SLIME_SCENE_PATH, "BrookAzureSlime", Vector2(-9.5, 4.5), [
 		Vector2(-10.5, 2.5), Vector2(-8.0, 6.0)
 	])
-	_spawn_world_enemy(GOBLIN_SCENE_PATH, "HollowGoblinSkirmisher", Vector2(-19.0, -3.0), [
-		Vector2(-21.0, -5.0), Vector2(-17.5, -1.0)
-	])
-	_spawn_world_enemy(SENTINEL_SCENE_PATH, "ShrineStoneSentinel", Vector2(-6.5, -15.0), [
+	if slime_brook != null:
+		slime_brook.apply_profile(EnemyProfileData.create_preset("blue_slime", EnemyProfileData.TIER_STANDARD))
+
+	var sentinel: EnemyBase = _spawn_world_enemy(SENTINEL_SCENE_PATH, "ShrineStoneSentinel", Vector2(-6.5, -15.0), [
 		Vector2(-8.0, -14.0), Vector2(-5.0, -16.5)
 	])
+	if sentinel != null:
+		sentinel.apply_profile(EnemyProfileData.create_preset("stone_sentinel", EnemyProfileData.TIER_VETERAN))
+
+	# Phase 11 Playable Enemy Camp: Sunleaf Raider Camp (coordinated group alert, unique captain, persistent clear)
+	_raider_camp = EnemyCampController.new()
+	_raider_camp.name = "SunleafRaiderCamp"
+	_raider_camp.camp_id = "camp_sunleaf_raiders"
+	_raider_camp.camp_name = "Sunleaf Raider Camp"
+	_raider_camp.position = Vector3(-18.5, _sample_height(-18.5, -2.5), -2.5)
+	_raider_camp.territory_radius = 16.0
+	_raider_camp.group_alert_radius = 14.0
+	add_child(_raider_camp)
+	if not _raider_camp.is_cleared():
+		var hollow_goblin: EnemyBase = _spawn_world_enemy(GOBLIN_SCENE_PATH, "HollowGoblinSkirmisher", Vector2(-19.0, -3.0), [
+			Vector2(-21.0, -5.0), Vector2(-17.5, -1.0)
+		])
+		if hollow_goblin != null:
+			hollow_goblin.apply_profile(EnemyProfileData.create_preset("goblin_skirmisher", EnemyProfileData.TIER_STANDARD))
+			_raider_camp.register_enemy(hollow_goblin)
+
+		var store: Node = get_tree().root.get_node_or_null("CharacterStore")
+		var captain_defeated: bool = store != null and store.has_method("is_unique_enemy_defeated") and bool(store.call("is_unique_enemy_defeated", "unique_sunleaf_raider_captain"))
+		if not captain_defeated:
+			var captain: EnemyBase = _spawn_world_enemy(GOBLIN_SCENE_PATH, "SunleafRaiderCaptain", Vector2(-16.5, -4.0), [
+				Vector2(-16.5, -4.0), Vector2(-18.5, -1.5)
+			])
+			if captain != null:
+				captain.enemy_name = "Sunleaf Raider Captain"
+				captain.region_name = "Sunleaf Raider Camp"
+				captain.apply_profile(EnemyProfileData.create_preset("goblin_skirmisher", EnemyProfileData.TIER_VETERAN, "unique_sunleaf_raider_captain"))
+				_raider_camp.register_enemy(captain)
+
+		var camp_slime: EnemyBase = _spawn_world_enemy(SLIME_SCENE_PATH, "CampAzureSlime", Vector2(-20.5, -1.0), [
+			Vector2(-20.5, -1.0), Vector2(-18.0, -3.5)
+		])
+		if camp_slime != null:
+			camp_slime.apply_profile(EnemyProfileData.create_preset("blue_slime", EnemyProfileData.TIER_STANDARD))
+			_raider_camp.register_enemy(camp_slime)
+
 	# Boss Approach Vanguard guarding the crystal arch into the Corrupted Boss Sanctum
 	var vanguard: EnemyBase = _spawn_world_enemy(GOBLIN_SCENE_PATH, "ApproachGoblinVanguard", Vector2(12.5, -14.5), [
 		Vector2(10.5, -13.0), Vector2(14.0, -16.0)
@@ -1554,7 +1595,7 @@ func _build_navigation_and_encounter() -> void:
 	if vanguard != null:
 		vanguard.enemy_name = "Ashen Vanguard"
 		vanguard.region_name = "Boss Approach"
-		vanguard.max_health = 85.0
+		vanguard.apply_profile(EnemyProfileData.create_preset("goblin_skirmisher", EnemyProfileData.TIER_VETERAN))
 
 	# Dedicated Corrupted Boss Sanctum (North-East Arena at 24.0, -23.0 — separated from forest paths)
 	var boss_inst: EnemyBase = _spawn_world_enemy(BOSS_SCENE_PATH, "SanctumInfernalDemonLord", Vector2(24.0, -23.0), [

@@ -1,0 +1,832 @@
+class_name VerdantReachRuntime
+extends Node3D
+
+## ELYNDRA — Phase 6 Open-World Vertical Slice: The Verdant Reach
+## Compact 96m x 96m explorable region featuring 7 authored zones,
+## 4 bespoke Blender 5.3.1 interactable landmarks, Forest Scout encounter,
+## subtle atmospheric variation, and scene-local checkpoint/session state.
+
+const NATURE_DIR := "res://assets/environments/stylized_nature/"
+const FOREST_DIR := "res://assets/environments/forgotten_forest/"
+const RUINS_DIR := "res://assets/models/ruins/mossback_ruins/"
+const VERDANT_DIR := "res://assets/environments/verdant_reach/"
+const STYLIZED_GRASS_MESH_PATH := "res://assets/models/vegetation/stylized_grass/grass.glb"
+const STYLIZED_GRASS_SHADER_PATH := "res://shaders/stylized/elyndra_grass.gdshader"
+const GROUND_SHADER_PATH := "res://assets/shaders/forest_ground.gdshader"
+const WATER_SHADER_PATH := "res://assets/shaders/water/toon_realist_water.gdshader"
+const WATER_CC0_SHADER_PATH := "res://assets/shaders/water/stylized_water_cc0/stylized_water.gdshader"
+const WATER_CC0_NORMAL_A := "res://assets/shaders/water/stylized_water_cc0/water_normal_a.png"
+const WATER_CC0_NORMAL_B := "res://assets/shaders/water/stylized_water_cc0/water_normal_b.png"
+const RIVERBED_SHADER_PATH := "res://assets/shaders/water/forest_riverbed.gdshader"
+const PLAYER_SCENE_PATH := "res://scenes/player/player.tscn"
+const SCOUT_SCENE_PATH := "res://scenes/enemies/forest_scout.tscn"
+const ToonShaderApplier = preload("res://scripts/apply_toon_shader.gd")
+
+const TERRAIN_SIZE: float = 96.0
+const TERRAIN_RES: int = 72
+const WATER_LEVEL: float = -0.30
+const BROOK_HALF_WIDTH: float = 3.2
+
+# Authoritative scene-local session state (no disk save format invented in Phase 6)
+var respawn_position: Vector3 = Vector3(0.0, 0.0, 22.0)
+var collected_relics: Array[StringName] = []
+var shrine_activated: bool = false
+var gate_opened: bool = false
+
+var _noise: FastNoiseLite
+var _noise_tex: NoiseTexture2D
+var _normal_tex: NoiseTexture2D
+var _sun: DirectionalLight3D
+var _sun_base_energy: float = 1.38
+var _atmo_time: float = 0.0
+var _motes_mm: MultiMeshInstance3D
+var _mote_origins: Array[Vector3] = []
+var _mote_phases: Array[float] = []
+
+var _player: PlayerController
+var _scout: EnemyBase
+var _mobile_controls: MobileControls
+var _combat_hud: CombatHUD
+var _combat_feedback: CombatFeedback
+var _sfx_bank: CombatSFXBank
+
+var _lore_tablet: LoreTabletInteractable
+var _shrine_seal: ShrineMechanismInteractable
+var _relic_pickup: CollectibleRelicInteractable
+var _ancient_gate: AncientGateInteractable
+var _checkpoint: CheckpointInteractable
+
+
+func _ready() -> void:
+	QualitySettings.detect_default_profile()
+	_init_noises()
+	_setup_environment()
+	_build_terrain_and_brook()
+	_build_landmarks_and_foliage()
+	_build_interactables()
+	_build_navigation_and_encounter()
+	_spawn_player_and_hud()
+	_refresh_exploration_quest()
+
+
+func _process(delta: float) -> void:
+	_atmo_time += delta
+	# Subtle, restrained daylight variation (warmth/intensity breathing, never darkens gameplay)
+	if _sun != null:
+		var pulse: float = sin(_atmo_time * 0.08) * 0.06
+		_sun.light_energy = _sun_base_energy + pulse
+	# Lightweight drifting forest pollen motes
+	if _motes_mm != null and _motes_mm.multimesh != null:
+		var mm: MultiMesh = _motes_mm.multimesh
+		for i in range(_mote_origins.size()):
+			var base: Vector3 = _mote_origins[i]
+			var ph: float = _mote_phases[i]
+			var pos := Vector3(
+				base.x + sin(_atmo_time * 0.45 + ph) * 0.65,
+				base.y + sin(_atmo_time * 0.80 + ph * 1.3) * 0.35,
+				base.z + cos(_atmo_time * 0.40 + ph) * 0.65
+			)
+			mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, pos))
+
+
+func _init_noises() -> void:
+	_noise = FastNoiseLite.new()
+	_noise.seed = 2026
+	_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_noise.frequency = 0.026
+	_noise.fractal_octaves = 3
+
+	var ground_noise := FastNoiseLite.new()
+	ground_noise.seed = 77
+	ground_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	ground_noise.frequency = 0.042
+	ground_noise.fractal_octaves = 3
+	_noise_tex = NoiseTexture2D.new()
+	_noise_tex.width = 256
+	_noise_tex.height = 256
+	_noise_tex.seamless = true
+	_noise_tex.noise = ground_noise
+
+	var wave_noise := FastNoiseLite.new()
+	wave_noise.seed = 109
+	wave_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	wave_noise.frequency = 0.06
+	wave_noise.fractal_octaves = 3
+	_normal_tex = NoiseTexture2D.new()
+	_normal_tex.width = 256
+	_normal_tex.height = 256
+	_normal_tex.seamless = true
+	_normal_tex.as_normal_map = true
+	_normal_tex.bump_strength = 4.0
+	_normal_tex.noise = wave_noise
+
+
+func _setup_environment() -> void:
+	var env := Environment.new()
+	var sky := Sky.new()
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color("#4694e6")
+	sky_mat.sky_horizon_color = Color("#d2eef8")
+	sky_mat.ground_bottom_color = Color("#6f9462")
+	sky_mat.ground_horizon_color = Color("#c8e3d6")
+	sky_mat.sun_angle_max = 20.0
+	sky_mat.sun_curve = 0.14
+	sky.sky_material = sky_mat
+
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 0.44
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 1.04
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_light_color = Color("#b8dff0")
+	env.fog_depth_begin = 26.0
+	env.fog_depth_end = 94.0
+	env.fog_depth_curve = 1.15
+	env.fog_density = 0.005
+	env.glow_enabled = true
+	env.glow_intensity = QualitySettings.get_glow_intensity()
+	env.glow_hdr_threshold = 1.12
+	env.ssao_enabled = QualitySettings.use_ssao()
+
+	var world_env := WorldEnvironment.new()
+	world_env.name = "WorldEnvironment"
+	world_env.environment = env
+	add_child(world_env)
+
+	_sun = DirectionalLight3D.new()
+	_sun.name = "Sun"
+	_sun.light_color = Color("#fff1d0")
+	_sun.light_energy = _sun_base_energy
+	_sun.shadow_enabled = true
+	_sun.directional_shadow_max_distance = QualitySettings.get_shadow_max_distance()
+	_sun.rotation_degrees = Vector3(-34.0, -28.0, 0.0)
+	add_child(_sun)
+
+	_spawn_ambient_pollen_motes()
+
+
+func _spawn_ambient_pollen_motes() -> void:
+	var count: int = 36
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.instance_count = count
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.045
+	sphere.height = 0.09
+	sphere.radial_segments = 6
+	sphere.rings = 4
+	mm.mesh = sphere
+
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.98, 0.94, 0.68, 0.72)
+	mat.emission_enabled = true
+	mat.emission = Color(0.95, 0.88, 0.56)
+	mat.emission_energy_multiplier = 1.35
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 606
+	for i in range(count):
+		var px: float
+		var pz: float
+		if i < 10:
+			# Extra golden motes guiding the eye into the Hidden Side Clearing
+			px = rng.randf_range(-27.0, -17.0)
+			pz = rng.randf_range(-8.0, 1.0)
+		else:
+			px = rng.randf_range(-26.0, 24.0)
+			pz = rng.randf_range(-32.0, 26.0)
+		var py: float = _sample_height(px, pz) + rng.randf_range(0.8, 3.2)
+		var origin := Vector3(px, py, pz)
+		_mote_origins.append(origin)
+		_mote_phases.append(rng.randf_range(0.0, TAU))
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, origin))
+
+	_motes_mm = MultiMeshInstance3D.new()
+	_motes_mm.name = "AmbientPollenMotes"
+	_motes_mm.multimesh = mm
+	_motes_mm.material_override = mat
+	_motes_mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_motes_mm)
+
+
+func _brook_center_x(z: float) -> float:
+	return -14.0 + sin(z * 0.10) * 2.2
+
+
+func _trail_center_x(z: float) -> float:
+	return sin(z * 0.12) * 1.6
+
+
+func _sample_height(x: float, z: float) -> float:
+	# Gentle natural bowl: flat playable interior, rising natural cliffs at outer rim (r > 36m)
+	var dist_origin: float = Vector2(x, z).length()
+	var rim_mask: float = smoothstep(35.0, 47.0, dist_origin)
+	var rim_cliff: float = rim_mask * 7.5
+
+	# Subtle rolling terrain in midground, kept flat at key clearings & shrine
+	var noise_h: float = (_noise.get_noise_2d(x, z) * 0.5 + 0.5) * 1.4
+	var arrival_flat: float = 1.0 - smoothstep(4.0, 11.0, Vector2(x, z - 22.0).length())
+	var shrine_flat: float = 1.0 - smoothstep(6.0, 14.0, Vector2(x, z + 24.0).length())
+	var hollow_flat: float = 1.0 - smoothstep(4.5, 9.5, Vector2(x + 24.0, z + 4.0).length())
+	var watchpost_flat: float = 1.0 - smoothstep(5.5, 11.0, Vector2(x - 16.0, z + 2.0).length())
+	var trail_flat: float = (1.0 - smoothstep(2.2, 5.2, absf(x - _trail_center_x(z)))) if (z > -26.0 and z < 24.0) else 0.0
+	var flatten: float = clampf(maxf(maxf(arrival_flat, shrine_flat), maxf(maxf(hollow_flat, watchpost_flat), trail_flat)), 0.0, 1.0)
+
+	# Elevated northern shrine terrace (+1.2m gentle ramp from z = -12 to z = -19)
+	var shrine_terrace: float = smoothstep(-10.0, -18.5, z) * (1.0 - smoothstep(11.0, 19.0, absf(x))) * 1.15
+
+	# Whispering Brook shallow channel along west flank (ford raised slightly near z = -4)
+	var dist_brook: float = absf(x - _brook_center_x(z))
+	var ford_mask: float = 1.0 - smoothstep(1.6, 4.2, absf(z + 4.0))
+	var cut_depth: float = lerpf(0.85, 0.42, ford_mask)
+	var brook_cut: float = (1.0 - smoothstep(1.0, BROOK_HALF_WIDTH + 1.6, dist_brook)) * cut_depth
+
+	return noise_h * (1.0 - flatten) + shrine_terrace + rim_cliff - brook_cut
+
+
+func _build_terrain_and_brook() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	var half: float = TERRAIN_SIZE * 0.5
+	var step: float = TERRAIN_SIZE / float(TERRAIN_RES)
+
+	for iz in range(TERRAIN_RES):
+		for ix in range(TERRAIN_RES):
+			var x0: float = -half + float(ix) * step
+			var z0: float = -half + float(iz) * step
+			var x1: float = x0 + step
+			var z1: float = z0 + step
+
+			var p00 := Vector3(x0, _sample_height(x0, z0), z0)
+			var p10 := Vector3(x1, _sample_height(x1, z0), z0)
+			var p01 := Vector3(x0, _sample_height(x0, z1), z1)
+			var p11 := Vector3(x1, _sample_height(x1, z1), z1)
+
+			var uv00 := Vector2(float(ix) / float(TERRAIN_RES), float(iz) / float(TERRAIN_RES))
+			var uv10 := Vector2(float(ix + 1) / float(TERRAIN_RES), float(iz) / float(TERRAIN_RES))
+			var uv01 := Vector2(float(ix) / float(TERRAIN_RES), float(iz + 1) / float(TERRAIN_RES))
+			var uv11 := Vector2(float(ix + 1) / float(TERRAIN_RES), float(iz + 1) / float(TERRAIN_RES))
+
+			st.set_uv(uv00); st.add_vertex(p00)
+			st.set_uv(uv10); st.add_vertex(p10)
+			st.set_uv(uv01); st.add_vertex(p01)
+			st.set_uv(uv10); st.add_vertex(p10)
+			st.set_uv(uv11); st.add_vertex(p11)
+			st.set_uv(uv01); st.add_vertex(p01)
+
+	st.generate_normals()
+	var terrain_mesh: ArrayMesh = st.commit()
+
+	var ground_mat := ShaderMaterial.new()
+	ground_mat.shader = load(GROUND_SHADER_PATH) as Shader
+	ground_mat.set_shader_parameter("noise_tex", _noise_tex)
+	ground_mat.set_shader_parameter("water_level", WATER_LEVEL)
+
+	var terrain_mi := MeshInstance3D.new()
+	terrain_mi.name = "VerdantTerrain"
+	terrain_mi.mesh = terrain_mesh
+	terrain_mi.material_override = ground_mat
+	add_child(terrain_mi)
+
+	var terrain_body := StaticBody3D.new()
+	terrain_body.name = "TerrainCollision"
+	terrain_body.collision_layer = 1
+	terrain_body.collision_mask = 0
+	var terrain_col := CollisionShape3D.new()
+	terrain_col.shape = terrain_mesh.create_trimesh_shape()
+	terrain_body.add_child(terrain_col)
+	add_child(terrain_body)
+
+	# Whispering Brook riverbed + stylized water surface
+	var rb_mesh := PlaneMesh.new()
+	rb_mesh.size = Vector2(18.0, 76.0)
+	rb_mesh.subdivide_width = 16
+	rb_mesh.subdivide_depth = 32
+	var rb_mat := ShaderMaterial.new()
+	rb_mat.shader = load(RIVERBED_SHADER_PATH) as Shader
+	rb_mat.set_shader_parameter("noise_tex", _noise_tex)
+	rb_mat.set_shader_parameter("normal_tex", _normal_tex)
+	var rb_mi := MeshInstance3D.new()
+	rb_mi.name = "WhisperingBrookRiverbed"
+	rb_mi.mesh = rb_mesh
+	rb_mi.material_override = rb_mat
+	rb_mi.position = Vector3(-14.0, -0.52, 0.0)
+	add_child(rb_mi)
+
+	var water_mesh := PlaneMesh.new()
+	water_mesh.size = Vector2(14.0, 76.0)
+	water_mesh.subdivide_width = 16
+	water_mesh.subdivide_depth = 32
+	var water_mat := ShaderMaterial.new()
+	var cc0_shader: Shader = load(WATER_CC0_SHADER_PATH) as Shader
+	var cc0_norm_a: Texture2D = load(WATER_CC0_NORMAL_A) as Texture2D
+	var cc0_norm_b: Texture2D = load(WATER_CC0_NORMAL_B) as Texture2D
+	if QualitySettings.use_depth_water_shader() and cc0_shader != null and cc0_norm_a != null and cc0_norm_b != null:
+		water_mat.shader = cc0_shader
+		water_mat.set_shader_parameter("normal_map_a", cc0_norm_a)
+		water_mat.set_shader_parameter("normal_map_b", cc0_norm_b)
+		water_mat.set_shader_parameter("shallow_color", Color(0.28, 0.76, 0.72, 0.40))
+		water_mat.set_shader_parameter("deep_color", Color(0.06, 0.30, 0.38, 0.88))
+		water_mat.set_shader_parameter("wave_height", 0.035)
+		water_mat.set_shader_parameter("wave_speed", 0.32)
+		water_mat.set_shader_parameter("foam_width", 0.20)
+	else:
+		water_mat.shader = load(WATER_SHADER_PATH) as Shader
+		water_mat.set_shader_parameter("wave_noise_texture", _normal_tex)
+		water_mat.set_shader_parameter("foam_noise_texture", _noise_tex)
+		water_mat.set_shader_parameter("shallow_color", Color(0.28, 0.72, 0.68, 0.28))
+		water_mat.set_shader_parameter("deep_color", Color(0.06, 0.30, 0.36, 0.86))
+		water_mat.set_shader_parameter("fresnel_color", Color("#a9e2f3"))
+
+	var water_mi := MeshInstance3D.new()
+	water_mi.name = "WhisperingBrookWater"
+	water_mi.mesh = water_mesh
+	water_mi.material_override = water_mat
+	water_mi.position = Vector3(-14.0, WATER_LEVEL, 0.0)
+	add_child(water_mi)
+
+
+func _place_prop(path: String, node_name: String, pos_xz: Vector2, yaw_deg: float = 0.0, scl: float = 1.0, col_mode: String = "none", y_offset: float = 0.0) -> Node3D:
+	var scene: PackedScene = load(path) as PackedScene
+	if scene == null:
+		push_warning("VerdantReach: missing asset %s" % path)
+		return null
+	var inst: Node3D = scene.instantiate() as Node3D
+	inst.name = node_name
+	inst.position = Vector3(pos_xz.x, _sample_height(pos_xz.x, pos_xz.y) + y_offset, pos_xz.y)
+	inst.rotation_degrees = Vector3(0.0, yaw_deg, 0.0)
+	inst.scale = Vector3.ONE * scl
+	add_child(inst)
+
+	if col_mode == "convex":
+		_add_convex_collision_recursive(inst)
+	elif col_mode == "trunk":
+		var sb := StaticBody3D.new()
+		sb.name = node_name + "_TrunkCol"
+		sb.collision_layer = 1
+		sb.collision_mask = 0
+		sb.position = Vector3(0.0, 1.5, 0.0)
+		var cs := CollisionShape3D.new()
+		var cyl := CylinderShape3D.new()
+		cyl.radius = 0.45
+		cyl.height = 3.0
+		cs.shape = cyl
+		sb.add_child(cs)
+		inst.add_child(sb)
+	return inst
+
+
+func _add_convex_collision_recursive(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.mesh != null:
+			mi.create_convex_collision(true, false)
+			for child in mi.get_children():
+				if child is StaticBody3D:
+					var sb: StaticBody3D = child as StaticBody3D
+					sb.collision_layer = 1
+					sb.collision_mask = 0
+	for child in node.get_children():
+		_add_convex_collision_recursive(child)
+
+
+func _build_landmarks_and_foliage() -> void:
+	# --- ZONE 2: Ancient Stone Trail flagstones & storytelling ruins ---
+	var slab_paths: Array[String] = [
+		FOREST_DIR + "stone_slab_01.glb",
+		FOREST_DIR + "stone_slab_02.glb",
+		FOREST_DIR + "stone_slab_03.glb",
+	]
+	for i in range(18):
+		var z: float = 18.0 - float(i) * 2.1
+		var x: float = _trail_center_x(z) + (0.35 if i % 2 == 0 else -0.35)
+		_place_prop(slab_paths[i % slab_paths.size()], "TrailSlab_%d" % i, Vector2(x, z), float((i * 37) % 180), 1.15, "none", 0.02)
+
+	# Trail-side broken columns & ruins framing the sightline to the Forgotten Shrine
+	_place_prop(RUINS_DIR + "MR_Column_Broken_Tall.gltf", "TrailColumnL1", Vector2(-3.6, 12.0), 18.0, 0.82, "convex")
+	_place_prop(RUINS_DIR + "MR_Column_Broken_Low.gltf", "TrailColumnR1", Vector2(4.4, 8.5), -24.0, 0.80, "convex")
+	_place_prop(RUINS_DIR + "MR_Column_Drum.gltf", "TrailDrum1", Vector2(-4.2, 2.5), 42.0, 0.85, "convex")
+	_place_prop(RUINS_DIR + "MR_Column_Broken_Mid.gltf", "TrailColumnR2", Vector2(4.6, -5.0), 12.0, 0.85, "convex")
+	_place_prop(RUINS_DIR + "MR_Wall_Stub.gltf", "TrailWallStubL", Vector2(-5.2, -10.5), 25.0, 0.78, "convex")
+
+	# --- ZONE 3: Whispering Brook stepping stones & west-bank ruined alcove ---
+	for j in range(5):
+		var fx: float = -10.5 - float(j) * 1.75
+		var fz: float = -4.0 + sin(float(j) * 1.1) * 0.45
+		_place_prop(slab_paths[j % 3], "BrookFordStone_%d" % j, Vector2(fx, fz), float(j * 28), 1.25, "none", 0.05)
+	_place_prop(RUINS_DIR + "MR_Alcove.gltf", "BrookAlcove", Vector2(-19.5, 6.5), 78.0, 0.75, "convex")
+
+	# --- ZONE 4: Hidden Side Clearing (Mossy Hollow) visual framing ---
+	_place_prop(RUINS_DIR + "MR_Gateway_Small.gltf", "HollowEntranceArch", Vector2(-18.8, -4.0), 90.0, 0.78, "none")
+	_place_prop(RUINS_DIR + "MR_Column_Fallen.gltf", "HollowFallenCol", Vector2(-21.5, -8.5), 32.0, 0.82, "convex")
+	_place_prop(RUINS_DIR + "MR_Column_Broken_Low.gltf", "HollowPillarW", Vector2(-27.8, -1.5), -15.0, 0.80, "convex")
+
+	# --- ZONE 5: Enemy Encounter Pocket (Sunken Watchpost) ---
+	_place_prop(RUINS_DIR + "MR_Wall_Short.gltf", "WatchpostWallN", Vector2(16.5, -9.5), 5.0, 0.85, "convex")
+	_place_prop(RUINS_DIR + "MR_Column_Broken_Tall.gltf", "WatchpostColE", Vector2(23.0, -2.5), -35.0, 0.85, "convex")
+	_place_prop(RUINS_DIR + "MR_Column_Broken_Mid.gltf", "WatchpostColS", Vector2(11.5, 3.5), 22.0, 0.82, "convex")
+	_place_prop(RUINS_DIR + "MR_Column_Drum.gltf", "WatchpostDrum", Vector2(19.0, 2.5), 60.0, 0.85, "convex")
+
+	# --- ZONE 6: Forgotten Shrine Monumental Landmark (Northern Ridge) ---
+	_place_prop(RUINS_DIR + "MR_Column_Whole.gltf", "ShrineColWL", Vector2(-6.2, -19.5), 0.0, 0.92, "convex")
+	_place_prop(RUINS_DIR + "MR_Column_Whole.gltf", "ShrineColWR", Vector2(6.2, -19.5), 0.0, 0.92, "convex")
+	_place_prop(RUINS_DIR + "MR_Column_Whole.gltf", "ShrineColNL", Vector2(-6.6, -26.5), 0.0, 0.95, "convex")
+	_place_prop(RUINS_DIR + "MR_Column_Whole.gltf", "ShrineColNR", Vector2(6.6, -26.5), 0.0, 0.95, "convex")
+	_place_prop(RUINS_DIR + "MR_Wall_Long.gltf", "ShrineFlankWallL", Vector2(-8.2, -28.0), 0.0, 0.88, "convex")
+	_place_prop(RUINS_DIR + "MR_Wall_Long.gltf", "ShrineFlankWallR", Vector2(8.2, -28.0), 0.0, 0.88, "convex")
+	_place_prop(RUINS_DIR + "MR_Temple_Dais.gltf", "SanctumOverlookDais", Vector2(0.0, -34.5), 0.0, 0.85, "none")
+
+	# --- Trees, Perimeter Forest & Stylized Boulders ---
+	var tree_paths: Array[String] = [
+		NATURE_DIR + "CommonTree_1.gltf",
+		NATURE_DIR + "CommonTree_2.gltf",
+		NATURE_DIR + "CommonTree_3.gltf",
+		NATURE_DIR + "Pine_1.gltf",
+		NATURE_DIR + "Pine_3.gltf",
+		NATURE_DIR + "TwistedTree_1.gltf",
+	]
+	var rock_paths: Array[String] = [
+		FOREST_DIR + "rock_01.glb",
+		FOREST_DIR + "rock_02.glb",
+	]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4096
+
+	# Natural perimeter ring of trees + boulders (avoids invisible walls)
+	for k in range(38):
+		var ang: float = (float(k) / 38.0) * TAU + rng.randf_range(-0.06, 0.06)
+		var rad: float = rng.randf_range(33.5, 42.0)
+		var tx: float = cos(ang) * rad
+		var tz: float = sin(ang) * rad
+		_place_prop(tree_paths[k % tree_paths.size()], "RimTree_%d" % k, Vector2(tx, tz), rng.randf_range(0.0, 360.0), rng.randf_range(1.05, 1.45), "trunk")
+
+	# Curated interior framing trees (keeping sightlines & trails clear)
+	var interior_trees: Array[Vector2] = [
+		Vector2(-9.5, 21.0), Vector2(9.2, 20.0), Vector2(-8.2, 11.5),
+		Vector2(9.8, 12.0), Vector2(-9.5, -13.0), Vector2(9.5, -13.5),
+		Vector2(-26.5, 5.0), Vector2(-28.0, -11.5), Vector2(25.5, -12.0),
+		Vector2(24.5, 9.0), Vector2(-11.0, -29.0), Vector2(11.5, -29.5),
+	]
+	for t_idx in range(interior_trees.size()):
+		var pt: Vector2 = interior_trees[t_idx]
+		_place_prop(tree_paths[(t_idx + 2) % tree_paths.size()], "GroveTree_%d" % t_idx, pt, rng.randf_range(0.0, 360.0), rng.randf_range(0.95, 1.25), "trunk")
+
+	# Boulders around brook banks, watchpost rim, and shrine ridge
+	var boulder_pts: Array[Vector2] = [
+		Vector2(-10.8, 14.0), Vector2(-17.2, 10.5), Vector2(-11.2, -10.5),
+		Vector2(-17.5, -14.0), Vector2(12.0, -16.5), Vector2(24.0, -8.0),
+		Vector2(-29.0, -5.5), Vector2(7.5, 25.5), Vector2(-7.8, 26.0),
+	]
+	for b_idx in range(boulder_pts.size()):
+		_place_prop(rock_paths[b_idx % rock_paths.size()], "Rock_%d" % b_idx, boulder_pts[b_idx], rng.randf_range(0.0, 360.0), rng.randf_range(1.1, 1.75), "convex")
+
+	# Wind-animated stylized grass MultiMesh (GPU-instanced, mobile-safe)
+	_build_stylized_grass(rng)
+
+
+func _build_stylized_grass(rng: RandomNumberGenerator) -> void:
+	var grass_scene: PackedScene = load(STYLIZED_GRASS_MESH_PATH) as PackedScene
+	var grass_shader: Shader = load(STYLIZED_GRASS_SHADER_PATH) as Shader
+	if grass_scene == null or grass_shader == null:
+		return
+	var temp_node: Node = grass_scene.instantiate()
+	var grass_mesh: Mesh = _find_first_mesh(temp_node)
+	temp_node.queue_free()
+	if grass_mesh == null:
+		return
+
+	var target_count: int = 380 if QualitySettings.get_grass_density_scale() >= 0.9 else 220
+	var transforms: Array[Transform3D] = []
+	for _i in range(target_count * 2):
+		if transforms.size() >= target_count:
+			break
+		var gx: float = rng.randf_range(-34.0, 34.0)
+		var gz: float = rng.randf_range(-34.0, 32.0)
+		# Keep brook water, main stone trail, and shrine center clear
+		if absf(gx - _brook_center_x(gz)) < BROOK_HALF_WIDTH + 0.6:
+			continue
+		if absf(gx - _trail_center_x(gz)) < 2.2 and gz > -28.0 and gz < 24.0:
+			continue
+		if Vector2(gx, gz + 22.0).length() < 6.0:
+			continue
+		var gy: float = _sample_height(gx, gz)
+		var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.8, 1.35))
+		transforms.append(Transform3D(basis, Vector3(gx, gy, gz)))
+
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.instance_count = transforms.size()
+	mm.mesh = grass_mesh
+	for i in range(transforms.size()):
+		mm.set_instance_transform(i, transforms[i])
+
+	var mat := ShaderMaterial.new()
+	mat.shader = grass_shader
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "VerdantStylizedGrass"
+	mmi.multimesh = mm
+	mmi.material_override = mat
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)
+
+
+func _find_first_mesh(node: Node) -> Mesh:
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.mesh != null:
+			return mi.mesh
+	for child in node.get_children():
+		var found: Mesh = _find_first_mesh(child)
+		if found != null:
+			return found
+	return null
+
+
+func _make_interact_sphere(radius: float = 2.0, y_center: float = 1.0) -> CollisionShape3D:
+	var cs := CollisionShape3D.new()
+	var sph := SphereShape3D.new()
+	sph.radius = radius
+	cs.shape = sph
+	cs.position = Vector3(0.0, y_center, 0.0)
+	return cs
+
+
+func _build_interactables() -> void:
+	# A. Ancient Lore Tablet (Arrival Clearing north-east edge)
+	var tablet_pos := Vector2(3.8, 17.0)
+	var tablet_vis: Node3D = _place_prop(VERDANT_DIR + "VERDANT_LORE_TABLET.glb", "LoreTabletModel", tablet_pos, -25.0, 1.0, "convex")
+	_lore_tablet = LoreTabletInteractable.new()
+	_lore_tablet.name = "AncientLoreTablet"
+	_lore_tablet.position = tablet_vis.position if tablet_vis != null else Vector3(tablet_pos.x, _sample_height(tablet_pos.x, tablet_pos.y), tablet_pos.y)
+	_lore_tablet.prompt_text = "Read Lore Tablet"
+	_lore_tablet.lore_title = "Chronicle of the Verdant Reach"
+	_lore_tablet.lore_body = (
+		"\"Beyond the Whispering Brook once stood the Wardens of the Reach, "
+		+ "who sealed the Northern Sanctum before the forest reclaimed their halls.\n\n"
+		+ "Seek the dormant Shrine Seal along the Stone Trail to unseal the Ancient Gate — "
+		+ "and follow the golden motes across the shallow ford if you wish to recover "
+		+ "the lost Sunleaf Sigil.\""
+	)
+	_lore_tablet.add_child(_make_interact_sphere(2.2, 1.1))
+	_lore_tablet.lore_requested.connect(_on_lore_requested)
+	add_child(_lore_tablet)
+
+	# B. Ancient Shrine Seal Mechanism (Forgotten Shrine)
+	var seal_pos := Vector2(0.0, -21.5)
+	var seal_vis: Node3D = _place_prop(VERDANT_DIR + "VERDANT_SHRINE_SEAL.glb", "ShrineSealModel", seal_pos, 0.0, 1.0, "convex")
+	var seal_light := OmniLight3D.new()
+	seal_light.name = "ShrineSealLight"
+	seal_light.light_color = Color("#46ece0")
+	seal_light.light_energy = 1.1
+	seal_light.omni_range = 6.5
+	seal_light.position = Vector3(0.0, 2.0, 0.0)
+	if seal_vis != null:
+		seal_vis.add_child(seal_light)
+	var crystal_node: Node3D = seal_vis.find_child("SealCrystal", true, false) as Node3D if seal_vis != null else null
+
+	_shrine_seal = ShrineMechanismInteractable.new()
+	_shrine_seal.name = "AncientShrineSeal"
+	_shrine_seal.position = seal_vis.position if seal_vis != null else Vector3(seal_pos.x, _sample_height(seal_pos.x, seal_pos.y), seal_pos.y)
+	_shrine_seal.bind_visuals(crystal_node, seal_light)
+	_shrine_seal.add_child(_make_interact_sphere(2.5, 1.1))
+	_shrine_seal.mechanism_activated.connect(_on_shrine_activated)
+	add_child(_shrine_seal)
+
+	# C. Collectible Relic — Sunleaf Sigil (Hidden Side Clearing)
+	var relic_pos := Vector2(-24.0, -4.0)
+	var relic_vis: Node3D = _place_prop(VERDANT_DIR + "VERDANT_RELIC_PEDESTAL.glb", "RelicPedestalModel", relic_pos, 90.0, 1.0, "none")
+	var relic_orb: Node3D = relic_vis.find_child("RelicOrb", true, false) as Node3D if relic_vis != null else null
+	var relic_light := OmniLight3D.new()
+	relic_light.name = "RelicGlowLight"
+	relic_light.light_color = Color("#ffd56b")
+	relic_light.light_energy = 2.0
+	relic_light.omni_range = 7.0
+	relic_light.position = Vector3(0.0, 1.7, 0.0)
+	if relic_vis != null:
+		relic_vis.add_child(relic_light)
+
+	_relic_pickup = CollectibleRelicInteractable.new()
+	_relic_pickup.name = "SunleafSigilRelic"
+	_relic_pickup.position = relic_vis.position if relic_vis != null else Vector3(relic_pos.x, _sample_height(relic_pos.x, relic_pos.y), relic_pos.y)
+	_relic_pickup.relic_id = &"sunleaf_sigil"
+	_relic_pickup.relic_name = "Sunleaf Sigil"
+	_relic_pickup.bind_visuals(relic_orb, relic_light)
+	_relic_pickup.add_child(_make_interact_sphere(2.2, 1.1))
+	_relic_pickup.relic_collected.connect(_on_relic_collected)
+	add_child(_relic_pickup)
+
+	# D. Ancient Gate (Guarding Sanctum Overlook at north end of Forgotten Shrine)
+	var gate_pos := Vector2(0.0, -28.0)
+	var gate_vis: Node3D = _place_prop(VERDANT_DIR + "VERDANT_ANCIENT_GATE.glb", "AncientGateModel", gate_pos, 0.0, 1.0, "none")
+	var door_left: Node3D = gate_vis.find_child("GateDoorLeft", true, false) as Node3D if gate_vis != null else null
+	var door_right: Node3D = gate_vis.find_child("GateDoorRight", true, false) as Node3D if gate_vis != null else null
+
+	# Permanent pillar colliders + removable center gate blocker
+	var gate_blocker_shape := CollisionShape3D.new()
+	if gate_vis != null:
+		var pillars_body := StaticBody3D.new()
+		pillars_body.name = "GatePillarsCollision"
+		pillars_body.collision_layer = 1
+		pillars_body.collision_mask = 0
+		for sx in [-2.25, 2.25]:
+			var pcs := CollisionShape3D.new()
+			var pbox := BoxShape3D.new()
+			pbox.size = Vector3(1.1, 4.6, 1.2)
+			pcs.shape = pbox
+			pcs.position = Vector3(sx, 2.3, 0.0)
+			pillars_body.add_child(pcs)
+		gate_vis.add_child(pillars_body)
+
+		var door_body := StaticBody3D.new()
+		door_body.name = "GateDoorBlocker"
+		door_body.collision_layer = 1
+		door_body.collision_mask = 0
+		var dbox := BoxShape3D.new()
+		dbox.size = Vector3(3.6, 4.0, 0.6)
+		gate_blocker_shape.name = "GateBlockerShape"
+		gate_blocker_shape.shape = dbox
+		gate_blocker_shape.position = Vector3(0.0, 2.0, 0.0)
+		door_body.add_child(gate_blocker_shape)
+		gate_vis.add_child(door_body)
+
+	var gate_light := OmniLight3D.new()
+	gate_light.name = "GateRuneLight"
+	gate_light.light_color = Color("#46ece0")
+	gate_light.light_energy = 0.8
+	gate_light.omni_range = 7.5
+	gate_light.position = Vector3(0.0, 4.2, 0.8)
+	if gate_vis != null:
+		gate_vis.add_child(gate_light)
+
+	_ancient_gate = AncientGateInteractable.new()
+	_ancient_gate.name = "AncientShrineGate"
+	_ancient_gate.position = gate_vis.position if gate_vis != null else Vector3(gate_pos.x, _sample_height(gate_pos.x, gate_pos.y), gate_pos.y)
+	_ancient_gate.bind_gate_parts(door_left, door_right, gate_blocker_shape, gate_light)
+	_ancient_gate.add_child(_make_interact_sphere(2.8, 1.4))
+	_ancient_gate.gate_opened.connect(_on_gate_opened)
+	add_child(_ancient_gate)
+
+	# E. Arrival Clearing Waystone (Scene-Local Checkpoint)
+	var cp_pos := Vector2(-3.5, 20.5)
+	var cp_vis: Node3D = _place_prop(FOREST_DIR + "rune_stone.glb", "ArrivalWaystoneModel", cp_pos, 22.0, 0.92, "convex")
+	var cp_light := OmniLight3D.new()
+	cp_light.name = "WaystoneLight"
+	cp_light.light_color = Color("#7ef2cc")
+	cp_light.light_energy = 1.15
+	cp_light.omni_range = 5.5
+	cp_light.position = Vector3(0.0, 1.3, 0.0)
+	if cp_vis != null:
+		cp_vis.add_child(cp_light)
+
+	respawn_position = Vector3(0.0, _sample_height(0.0, 22.0) + 0.1, 22.0)
+	_checkpoint = CheckpointInteractable.new()
+	_checkpoint.name = "ArrivalWaystone"
+	_checkpoint.position = cp_vis.position if cp_vis != null else Vector3(cp_pos.x, _sample_height(cp_pos.x, cp_pos.y), cp_pos.y)
+	_checkpoint.checkpoint_name = "Arrival Clearing Waystone"
+	_checkpoint.respawn_position = respawn_position
+	_checkpoint.add_child(_make_interact_sphere(2.2, 1.0))
+	_checkpoint.checkpoint_activated.connect(_on_checkpoint_activated)
+	add_child(_checkpoint)
+
+
+func _build_navigation_and_encounter() -> void:
+	# Lightweight baked NavigationMesh covering the Sunken Watchpost encounter pocket
+	var nav_region := NavigationRegion3D.new()
+	nav_region.name = "WatchpostNavRegion"
+	var nav_mesh := NavigationMesh.new()
+	var y_wp: float = _sample_height(16.0, -2.0)
+	nav_mesh.vertices = PackedVector3Array([
+		Vector3(7.0, y_wp, -11.0),
+		Vector3(24.0, y_wp, -11.0),
+		Vector3(24.0, y_wp, 8.0),
+		Vector3(7.0, y_wp, 8.0),
+	])
+	nav_mesh.add_polygon(PackedInt32Array([0, 1, 2]))
+	nav_mesh.add_polygon(PackedInt32Array([0, 2, 3]))
+	nav_region.navigation_mesh = nav_mesh
+	add_child(nav_region)
+
+	var scout_scene: PackedScene = load(SCOUT_SCENE_PATH) as PackedScene
+	if scout_scene == null:
+		push_warning("VerdantReach: missing Forest Scout scene %s" % SCOUT_SCENE_PATH)
+		return
+	_scout = scout_scene.instantiate() as EnemyBase
+	_scout.name = "WatchpostForestScout"
+	_scout.position = Vector3(16.0, _sample_height(16.0, -2.0) + 0.08, -2.0)
+	_scout.patrol_waypoints = [
+		Vector3(14.0, _sample_height(14.0, -6.0), -6.0),
+		Vector3(20.0, _sample_height(20.0, -2.0), -2.0),
+		Vector3(14.0, _sample_height(14.0, 4.0), 4.0),
+	]
+	add_child(_scout)
+
+
+func _spawn_player_and_hud() -> void:
+	var player_scene: PackedScene = load(PLAYER_SCENE_PATH) as PackedScene
+	if player_scene == null:
+		push_error("VerdantReach: failed to load %s" % PLAYER_SCENE_PATH)
+		return
+	_player = player_scene.instantiate() as PlayerController
+	_player.name = "Player"
+	_player.position = respawn_position
+	add_child(_player)
+
+	if _scout != null:
+		_scout.set_target(_player)
+
+	if _player.get_combat_controller() != null and _player.get_combat_controller().health != null:
+		_player.get_combat_controller().health.died.connect(_on_player_died)
+
+	_mobile_controls = MobileControls.new()
+	_mobile_controls.name = "MobileControls"
+	add_child(_mobile_controls)
+	_mobile_controls.bind_player(_player)
+
+	_combat_hud = CombatHUD.new()
+	_combat_hud.name = "CombatHUD"
+	add_child(_combat_hud)
+	_combat_hud.bind_actors(_player, _scout, null)
+	_combat_hud.show_region_banner("THE VERDANT REACH", "Forgotten Frontier of the Ancients")
+
+	_combat_feedback = CombatFeedback.new()
+	_combat_feedback.name = "CombatFeedback"
+	add_child(_combat_feedback)
+	_combat_feedback.bind_player(_player)
+	if _scout != null:
+		_combat_feedback.bind_enemy(_scout)
+
+	_sfx_bank = CombatSFXBank.new()
+	_sfx_bank.name = "CombatSFXBank"
+	add_child(_sfx_bank)
+	_sfx_bank.bind_feedback(_combat_feedback, _player.get_ability_controller())
+
+
+func _on_lore_requested(title: String, body: String) -> void:
+	if _combat_hud != null:
+		_combat_hud.show_lore_panel(title, body)
+
+
+func _on_shrine_activated() -> void:
+	shrine_activated = true
+	if _ancient_gate != null:
+		_ancient_gate.unlock_and_open()
+	if _combat_hud != null:
+		_combat_hud.show_notification("SHRINE SEAL AWAKENED — ANCIENT GATE UNSEALED!", 3.2)
+	if _combat_feedback != null and _shrine_seal != null:
+		_combat_feedback.sfx_hit_heavy.emit(_shrine_seal.global_position)
+	_refresh_exploration_quest()
+
+
+func _on_gate_opened() -> void:
+	gate_opened = true
+	if _combat_hud != null:
+		_combat_hud.show_notification("SANCTUM OVERLOOK ACCESSIBLE", 2.4)
+
+
+func _on_relic_collected(relic_id: StringName, relic_name: String) -> void:
+	if not collected_relics.has(relic_id):
+		collected_relics.append(relic_id)
+	if _combat_hud != null:
+		_combat_hud.show_notification("RELIC DISCOVERED: %s" % relic_name.to_upper(), 3.0)
+	if _combat_feedback != null and _relic_pickup != null:
+		_combat_feedback.sfx_block.emit(_relic_pickup.global_position)
+	_refresh_exploration_quest()
+
+
+func _on_checkpoint_activated(cp_name: String, pos: Vector3) -> void:
+	respawn_position = pos
+	if _combat_hud != null:
+		_combat_hud.show_notification("CHECKPOINT: %s" % cp_name, 2.4)
+
+
+func _on_player_died() -> void:
+	if _combat_hud != null:
+		_combat_hud.show_notification("RETURNING TO ARRIVAL WAYSTONE...", 2.2)
+	var timer: SceneTreeTimer = get_tree().create_timer(2.2)
+	timer.timeout.connect(_respawn_player_at_checkpoint)
+
+
+func _respawn_player_at_checkpoint() -> void:
+	if _player == null or not is_instance_valid(_player):
+		return
+	_player.global_position = respawn_position
+	_player.velocity = Vector3.ZERO
+	var combat: PlayerCombatController = _player.get_combat_controller()
+	if combat != null and combat.health != null:
+		combat.health.reset_full()
+	if _combat_hud != null:
+		_combat_hud.show_notification("RESTORED AT ARRIVAL WAYSTONE", 2.2)
+
+
+func _refresh_exploration_quest() -> void:
+	if _combat_hud == null:
+		return
+	var seal_line: String = "• Awaken Shrine Seal (1/1) ✓" if shrine_activated else "• Awaken Shrine Seal (0/1)"
+	var relic_line: String = "• Find Hidden Relic (1/1) ✓" if collected_relics.size() > 0 else "• Find Hidden Relic (0/1)"
+	_combat_hud.set_quest_text("%s\n%s" % [seal_line, relic_line])

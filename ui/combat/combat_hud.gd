@@ -34,6 +34,12 @@ var _quest_panel: PanelContainer
 var _quest_body_label: Label
 var _drawer_panel: PanelContainer
 var _drawer_label: Label
+var _lore_panel: PanelContainer
+var _lore_title_label: Label
+var _lore_body_label: Label
+var _region_banner_panel: PanelContainer
+var _region_title_label: Label
+var _region_sub_label: Label
 var _notif_label: Label
 var _notif_timer: float = 0.0
 
@@ -76,6 +82,7 @@ func _ready() -> void:
 	_build_utility_pill()
 	_build_minimap_and_quest()
 	_build_drawer_and_notifications()
+	_build_lore_and_region_panels()
 	_build_ability_bar()
 	_build_debug_overlay()
 
@@ -168,6 +175,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			set_debug_visible(not _debug_visible)
 		elif event.keycode == KEY_R and _dummy != null and is_instance_valid(_dummy):
 			_dummy.reset_dummy()
+		elif event.keycode == KEY_ESCAPE and is_lore_panel_open():
+			hide_lore_panel()
 		elif event.keycode == KEY_I:
 			_toggle_drawer("Inventory")
 		elif event.keycode == KEY_C:
@@ -946,3 +955,131 @@ func _on_dummy_reset() -> void:
 	if _enemy == null or not _enemy.is_engaged():
 		if _enemy_bar_panel != null:
 			_enemy_bar_panel.visible = false
+
+
+func _build_lore_and_region_panels() -> void:
+	# Dismissible Lore Reader Panel (centered upper-mid, safe from mobile controls)
+	_lore_panel = PanelContainer.new()
+	_lore_panel.name = "LoreReaderPanel"
+	_lore_panel.anchor_left = 0.5
+	_lore_panel.anchor_right = 0.5
+	_lore_panel.anchor_top = 0.0
+	_lore_panel.anchor_bottom = 0.0
+	_lore_panel.offset_left = -220.0
+	_lore_panel.offset_right = 220.0
+	_lore_panel.offset_top = 92.0
+	_lore_panel.offset_bottom = 290.0
+	_lore_panel.visible = false
+	var lore_style: StyleBoxFlat = _make_fantasy_panel_style(GOLD_BORDER, 10, 2)
+	lore_style.bg_color = Color(0.06, 0.09, 0.12, 0.92)
+	lore_style.content_margin_left = 18.0
+	lore_style.content_margin_right = 18.0
+	lore_style.content_margin_top = 14.0
+	lore_style.content_margin_bottom = 14.0
+	_lore_panel.add_theme_stylebox_override("panel", lore_style)
+	add_child(_lore_panel)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 8)
+	_lore_panel.add_child(vbox)
+
+	_lore_title_label = Label.new()
+	_lore_title_label.text = "Ancient Inscription"
+	_lore_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lore_title_label.add_theme_font_size_override("font_size", 15)
+	_lore_title_label.add_theme_color_override("font_color", Color("#f2d58b"))
+	vbox.add_child(_lore_title_label)
+
+	_lore_body_label = Label.new()
+	_lore_body_label.text = ""
+	_lore_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lore_body_label.add_theme_font_size_override("font_size", 12)
+	_lore_body_label.add_theme_color_override("font_color", Color(0.92, 0.91, 0.86))
+	vbox.add_child(_lore_body_label)
+
+	var close_btn := Button.new()
+	close_btn.name = "LoreCloseButton"
+	close_btn.text = "Close [ESC]"
+	close_btn.focus_mode = Control.FOCUS_NONE
+	close_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	close_btn.custom_minimum_size = Vector2(116.0, 30.0)
+	close_btn.add_theme_font_size_override("font_size", 11)
+	close_btn.add_theme_stylebox_override("normal", _make_fantasy_panel_style(GOLD_BORDER, 8, 1))
+	close_btn.pressed.connect(hide_lore_panel)
+	vbox.add_child(close_btn)
+
+	# Subtle Region Title Banner (top-center, auto-fades out)
+	_region_banner_panel = PanelContainer.new()
+	_region_banner_panel.name = "RegionBannerPanel"
+	_region_banner_panel.anchor_left = 0.5
+	_region_banner_panel.anchor_right = 0.5
+	_region_banner_panel.anchor_top = 0.0
+	_region_banner_panel.anchor_bottom = 0.0
+	_region_banner_panel.offset_left = -190.0
+	_region_banner_panel.offset_right = 190.0
+	_region_banner_panel.offset_top = 18.0
+	_region_banner_panel.offset_bottom = 70.0
+	_region_banner_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_region_banner_panel.visible = false
+	var banner_style: StyleBoxFlat = _make_fantasy_panel_style(GOLD_BORDER, 10, 1)
+	banner_style.bg_color = Color(0.06, 0.09, 0.12, 0.72)
+	_region_banner_panel.add_theme_stylebox_override("panel", banner_style)
+	add_child(_region_banner_panel)
+
+	var bvbox := VBoxContainer.new()
+	bvbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bvbox.add_theme_constant_override("separation", 1)
+	_region_banner_panel.add_child(bvbox)
+
+	_region_title_label = Label.new()
+	_region_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_region_title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_region_title_label.add_theme_font_size_override("font_size", 15)
+	_region_title_label.add_theme_color_override("font_color", Color("#f4dc96"))
+	bvbox.add_child(_region_title_label)
+
+	_region_sub_label = Label.new()
+	_region_sub_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_region_sub_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_region_sub_label.add_theme_font_size_override("font_size", 10)
+	_region_sub_label.add_theme_color_override("font_color", Color(0.84, 0.89, 0.86))
+	bvbox.add_child(_region_sub_label)
+
+
+func show_lore_panel(title: String, body: String) -> void:
+	if _lore_panel == null:
+		return
+	_lore_title_label.text = title
+	_lore_body_label.text = body
+	_lore_panel.visible = true
+
+
+func hide_lore_panel() -> void:
+	if _lore_panel != null:
+		_lore_panel.visible = false
+
+
+func is_lore_panel_open() -> bool:
+	return _lore_panel != null and _lore_panel.visible
+
+
+func show_region_banner(region_name: String, subtitle: String = "") -> void:
+	if _region_banner_panel == null:
+		return
+	_region_title_label.text = region_name
+	_region_sub_label.text = subtitle
+	_region_banner_panel.visible = true
+	_region_banner_panel.modulate = Color(1.0, 1.0, 1.0, 0.0)
+	var tw: Tween = create_tween()
+	tw.tween_property(_region_banner_panel, "modulate:a", 1.0, 0.65)
+	tw.tween_interval(2.6)
+	tw.tween_property(_region_banner_panel, "modulate:a", 0.0, 0.85)
+	tw.tween_callback(func() -> void:
+		if _region_banner_panel != null:
+			_region_banner_panel.visible = false
+	)
+
+
+func set_quest_text(text: String) -> void:
+	if _quest_body_label != null:
+		_quest_body_label.text = text

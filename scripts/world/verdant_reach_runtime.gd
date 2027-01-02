@@ -657,9 +657,9 @@ func _build_sunfall_hamlet_and_boss_sanctum() -> void:
 	_place_prop(SUNFALL_DIR + "hay-cart.glb", "SunfallHayCart", Vector2(7.6, 20.8), 18.0, 1.0, "convex")
 	_place_prop(SUNFALL_DIR + "teal-cottage.glb", "SunfallTealCottage", Vector2(9.2, 15.2), -55.0, 1.05, "convex")
 
-	# Downloaded Blacksmith Workshop, Quest Board & Healer Cauldron Props
+	# Downloaded Blacksmith Workshop (textured timber-stone cottage + PBR forge & anvil), Quest Board & Healer Cauldron Props
 	var vprops_dir: String = "res://assets/models/village_props/"
-	_place_prop(vprops_dir + "medieval-blacksmith-shop.glb", "SunfallBlacksmithShop", Vector2(-10.5, 13.0), 22.0, 1.85, "convex")
+	_place_prop(SUNFALL_DIR + "amber-cottage.glb", "SunfallBlacksmithShop", Vector2(-10.8, 12.6), 22.0, 1.02, "convex")
 	_place_prop(vprops_dir + "medieval-blacksmith-forge.glb", "SunfallBlacksmithForge", Vector2(-9.2, 13.2), 20.0, 0.95, "convex")
 	_place_prop(vprops_dir + "blacksmith-iron-anvil.glb", "SunfallBlacksmithAnvil", Vector2(-8.6, 14.3), 15.0, 0.72, "convex")
 	_place_prop(vprops_dir + "wooden-quest-board.glb", "SunfallQuestBoard", Vector2(-0.8, 17.2), -15.0, 0.92, "convex")
@@ -995,7 +995,12 @@ func _spawn_lore_note(parent: Node3D, node_name: String, lore_id: String, pos_xz
 	sm.size = Vector3(0.55, 0.92, 0.16)
 	stone.mesh = sm
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color("#72797e")
+	var stone_tex: Texture2D = load("res://assets/models/ruins/mossback_ruins/textures/MR_Stone_Albedo.png") as Texture2D
+	if stone_tex != null:
+		mat.albedo_texture = stone_tex
+		mat.uv1_triplanar = true
+		mat.uv1_scale = Vector3(0.8, 0.8, 0.8)
+	mat.albedo_color = Color("#9aa09a")
 	mat.roughness = 0.85
 	stone.material_override = mat
 	stone.position = Vector3(0.0, 0.46, 0.0)

@@ -421,15 +421,16 @@ func _build_npc_visual() -> void:
 
 	_quest_beacon = MeshInstance3D.new()
 	var bm := PrismMesh.new()
-	bm.size = Vector3(0.22, 0.32, 0.22)
+	bm.size = Vector3(0.11, 0.17, 0.11)
 	_quest_beacon.mesh = bm
 	var bmat := StandardMaterial3D.new()
-	bmat.albedo_color = Color("#ffd54f")
+	bmat.albedo_color = Color(0.96, 0.84, 0.44, 0.82)
 	bmat.emission_enabled = true
-	bmat.emission = Color("#ffd54f")
-	bmat.emission_energy_multiplier = 2.2
+	bmat.emission = Color("#e8c864")
+	bmat.emission_energy_multiplier = 0.95
+	bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_quest_beacon.material_override = bmat
-	_quest_beacon.position = Vector3(0.0, 2.25, 0.0)
+	_quest_beacon.position = Vector3(0.0, 2.22, 0.0)
 	_quest_beacon.visible = (npc_id == "elder_rowan" or npc_id == "scout_mara")
 	_body_pivot.add_child(_quest_beacon)
 

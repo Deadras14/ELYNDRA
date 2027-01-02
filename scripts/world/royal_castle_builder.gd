@@ -28,12 +28,13 @@ func build_castle(height_sampler: Callable) -> Dictionary:
 		QueenResidenceController.ZONE_ROYAL_BALCONY: CASTLE_CENTER_XZ + Vector2(0.0, -5.0),
 	}
 
-	var stone_mat := _make_mat(Color("#6b6d68"), 0.86, 0.05)
-	var dark_stone := _make_mat(Color("#474a48"), 0.88, 0.08)
-	var emerald_mat := _make_mat(Color("#1f7a56"), 0.58, 0.12)
-	var gold_mat := _make_mat(Color("#d8b056"), 0.30, 0.78)
+	var stone_tex: Texture2D = load("res://assets/models/ruins/mossback_ruins/textures/MR_Stone_Albedo.png") as Texture2D
+	var stone_mat := _make_mat(Color("#a8a498"), 0.84, 0.05, stone_tex, Vector3(0.32, 0.32, 0.32))
+	var dark_stone := _make_mat(Color("#767872"), 0.86, 0.08, stone_tex, Vector3(0.38, 0.38, 0.38))
+	var emerald_mat := _make_mat(Color("#1f7a56"), 0.56, 0.14)
+	var gold_mat := _make_mat(Color("#d8b056"), 0.28, 0.80)
 	var hedge_mat := _make_mat(Color("#2a6b3e"), 0.84, 0.0)
-	var wood_mat := _make_mat(Color("#5a3b26"), 0.78, 0.05)
+	var wood_mat := _make_mat(Color("#5a3b26"), 0.78, 0.05, stone_tex, Vector3(0.6, 0.6, 0.6))
 
 	# 1. Grand Castle Stone Foundation Platform (accessible from south causeway)
 	_add_solid_box("CastleFloor", Vector3(0.0, -0.25, 0.0), Vector3(19.0, 0.5, 13.0), stone_mat)
@@ -101,11 +102,15 @@ func get_castle_center_xz() -> Vector2:
 	return CASTLE_CENTER_XZ
 
 
-func _make_mat(col: Color, rough: float, met: float) -> StandardMaterial3D:
+func _make_mat(col: Color, rough: float, met: float, tex: Texture2D = null, uv_scl: Vector3 = Vector3.ONE) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = col
 	m.roughness = rough
 	m.metallic = met
+	if tex != null:
+		m.albedo_texture = tex
+		m.uv1_triplanar = true
+		m.uv1_scale = uv_scl
 	return m
 
 

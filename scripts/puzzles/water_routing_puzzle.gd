@@ -28,7 +28,12 @@ func _ready() -> void:
 
 func _build_hydraulic_structure() -> void:
 	var stone_mat := StandardMaterial3D.new()
-	stone_mat.albedo_color = Color("#546266")
+	var stone_tex: Texture2D = load("res://assets/models/ruins/mossback_ruins/textures/MR_Stone_Albedo.png") as Texture2D
+	if stone_tex != null:
+		stone_mat.albedo_texture = stone_tex
+		stone_mat.uv1_triplanar = true
+		stone_mat.uv1_scale = Vector3(0.45, 0.45, 0.45)
+	stone_mat.albedo_color = Color("#889496")
 	stone_mat.roughness = 0.86
 
 	var water_mat := StandardMaterial3D.new()

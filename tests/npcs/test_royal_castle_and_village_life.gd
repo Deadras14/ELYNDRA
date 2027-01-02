@@ -112,6 +112,12 @@ func _run_all() -> void:
 		var loaded_st: Dictionary = store.get_npc_state("lady_seraphina")
 		_check(str(loaded_st.get("zone", "")) == "THRONE_ROOM", "CharacterStore persists and restores Royal NPC residence state")
 
+	# 4. WORLD ASSET & VISUAL INTEGRITY VALIDATOR (Zero untextured gray structures, zero glaring floating rectangles, zero broken NPCs)
+	var vrep: Dictionary = WorldAssetValidator.validate_world(world)
+	_check(bool(vrep.get("valid", false)), "WorldAssetValidator passed (meshes=%d, npcs=%d, issues=%s)" % [int(vrep.get("checked_meshes", 0)), int(vrep.get("checked_npcs", 0)), str(vrep.get("issues", []))])
+	_check((vrep.get("untextured_gray_structures", []) as Array).is_empty(), "Zero untextured flat-gray structures in Verdant Reach")
+	_check((vrep.get("glaring_floating_blocks", []) as Array).is_empty(), "Zero glaring bright floating rectangles/prisms in Verdant Reach")
+
 	world.queue_free()
 	await _step(3)
 

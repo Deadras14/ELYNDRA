@@ -7,11 +7,14 @@ PROJECT_ROOT = "/Users/emerson/development/ELYNDRA"
 RIGGED_DIR = os.path.join(PROJECT_ROOT, "assets/npcs/rigged")
 
 TARGET_HEIGHTS = {
+    "anime-healer-girl.glb": 1.68,
     "dark-elf-warrior.glb": 1.82,
     "elf-mage-character.glb": 1.76,
     "fantasy-queen-character.glb": 1.75,
     "female-elf-warrior.glb": 1.74,
     "jungle-explorer.glb": 1.78,
+    "king-in-royal-robes.glb": 1.84,
+    "medieval-blacksmith-character.glb": 1.82,
     "medieval-merchant-character.glb": 1.78,
     "medieval-peasant-farmer.glb": 1.79,
     "medieval-peasant-woman.glb": 1.70,
@@ -22,6 +25,7 @@ TARGET_HEIGHTS = {
 # Models with wide gowns, staves, or merchant packs get gentler arm swing amplitude so hands never clip clothing
 GENTLE_ARM_MODELS = {
     "fantasy-queen-character.glb",
+    "king-in-royal-robes.glb",
     "old-wizard-with-staff.glb",
     "medieval-merchant-character.glb",
 }
@@ -146,12 +150,21 @@ def world_euler_to_bone_quat(pose_bone, pitch_deg, roll_deg, yaw_deg):
     return m_local.to_quaternion().normalized()
 
 
-def key_pose_world(arm_obj, frame, world_rot_map, loc_map=None):
+def key_pose_world(arm_obj, frame, world_rot_map, loc_map=None, arm_drop_deg=34.0):
     pb = arm_obj.pose.bones
+    # Base arm adduction lowers sculpted A-pose/T-pose arms naturally beside the torso
+    # Around world +Y (-Y forward): +roll rotates +X (Left arm) DOWN toward -Z; -roll rotates -X (Right arm) DOWN toward -Z
+    base_drop = {
+        "UpperArm_L": (0.0, arm_drop_deg, 0.0),
+        "UpperArm_R": (0.0, -arm_drop_deg, 0.0),
+        "LowerArm_L": (8.0, 4.0, 0.0),
+        "LowerArm_R": (8.0, -4.0, 0.0),
+    }
     for b in pb:
         b.rotation_mode = "QUATERNION"
         pry = world_rot_map.get(b.name, (0.0, 0.0, 0.0))
-        b.rotation_quaternion = world_euler_to_bone_quat(b, pry[0], pry[1], pry[2])
+        bd = base_drop.get(b.name, (0.0, 0.0, 0.0))
+        b.rotation_quaternion = world_euler_to_bone_quat(b, pry[0] + bd[0], pry[1] + bd[1], pry[2] + bd[2])
         b.keyframe_insert(data_path="rotation_quaternion", frame=frame)
         if loc_map and b.name in loc_map:
             b.location = Vector(loc_map[b.name])
@@ -289,13 +302,14 @@ def build_npc_actions(arm_obj, gentle_arms=False):
         ]),
     }
 
+    drop_deg = 22.0 if gentle_arms else 34.0
     for clip_name, (end_frame, keyframes) in clip_specs.items():
         act = bpy.data.actions.new(name=clip_name)
         arm_obj.animation_data.action = act
         bpy.context.scene.frame_start = 1
         bpy.context.scene.frame_end = end_frame
         for frame, rot_map, loc_map in keyframes:
-            key_pose_world(arm_obj, frame, rot_map, loc_map)
+            key_pose_world(arm_obj, frame, rot_map, loc_map, drop_deg)
         track = arm_obj.animation_data.nla_tracks.new()
         track.name = clip_name
         strip = track.strips.new(clip_name, 1, act)

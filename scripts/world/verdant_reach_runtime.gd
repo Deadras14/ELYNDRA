@@ -965,6 +965,24 @@ func _build_interactables() -> void:
 	_shrine_waystone.waystone_fast_travel_menu_requested.connect(_on_waystone_map_requested)
 	add_child(_shrine_waystone)
 
+	# G. Phase 8 Dungeon Entrance: The Hollowlight Sanctum (Ancient Ruins terrace)
+	var d_pos := Vector2(-9.5, -24.5)
+	_place_prop(HAND_PAINTED_DIR + "Ruin_Arch_Intact.glb", "HollowlightEntranceArch", d_pos, 18.0, 1.55, "convex")
+	var d_portal := DungeonPortalInteractable.new()
+	d_portal.name = "HollowlightDungeonPortal"
+	d_portal.target_scene_path = "res://scenes/dungeons/hollowlight_sanctum.tscn"
+	d_portal.destination_title = "The Hollowlight Sanctum"
+	d_portal.portal_prompt = "Enter The Hollowlight Sanctum"
+	d_portal.position = Vector3(d_pos.x, _sample_height(d_pos.x, d_pos.y), d_pos.y)
+	d_portal.add_child(_make_interact_sphere(2.8, 1.2))
+	add_child(d_portal)
+	var d_light := OmniLight3D.new()
+	d_light.light_color = Color("#46f4e4")
+	d_light.light_energy = 1.65
+	d_light.omni_range = 7.5
+	d_light.position = d_portal.position + Vector3(0.0, 1.8, 0.0)
+	add_child(d_light)
+
 
 func _build_navigation_and_encounter() -> void:
 	# Region-wide NavigationMesh covering Forest of Clearing, Watchpost, Ancient Ruins & Corrupted Boss Sanctum

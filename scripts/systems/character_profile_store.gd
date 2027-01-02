@@ -86,6 +86,12 @@ const VERDANT_LOCATIONS := {
 		"pos": Vector2(24.0, -23.0),
 		"desc": "Crystal-ringed volcanic clearing ruled by the towering Infernal Demon Lord.",
 	},
+	"hollowlight_sanctum": {
+		"name": "The Hollowlight Sanctum",
+		"type": "dungeon",
+		"pos": Vector2(-9.5, -24.5),
+		"desc": "Ancient subterranean temple sealed behind resonance puzzles and arcane conduits.",
+	},
 }
 
 var profiles: Array[Dictionary] = []
@@ -245,6 +251,14 @@ func set_world_flag(flag_name: String, val: bool) -> void:
 	wp[flag_name] = val
 	save_store()
 	world_progress_changed.emit(p)
+
+
+func get_world_flag(flag_name: String) -> bool:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return false
+	var wp: Dictionary = ensure_world_progress(p)
+	return bool(wp.get(flag_name, false))
 
 
 func get_quests(profile: Dictionary = {}) -> Array[Dictionary]:

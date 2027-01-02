@@ -45,11 +45,12 @@ static func make_toon_material_from_standard(src: StandardMaterial3D) -> ShaderM
 
 	# Material-aware shading parameters for rich fantasy anime-RPG presentation
 	if is_skin:
-		sm.set_shader_parameter("shadow_color", Color(0.80, 0.66, 0.64, 1.0))
-		sm.set_shader_parameter("shadow_softness", 0.18)
-		sm.set_shader_parameter("roughness_value", 0.86)
-		sm.set_shader_parameter("specular_strength", 0.04)
-		sm.set_shader_parameter("rim_strength", 0.24)
+		sm.set_shader_parameter("shadow_color", Color(0.72, 0.56, 0.54, 1.0))
+		sm.set_shader_parameter("shadow_threshold", 0.14)
+		sm.set_shader_parameter("shadow_softness", 0.20)
+		sm.set_shader_parameter("roughness_value", 0.88)
+		sm.set_shader_parameter("specular_strength", 0.03)
+		sm.set_shader_parameter("rim_strength", 0.14)
 	elif is_hair:
 		sm.set_shader_parameter("shadow_color", Color(0.54, 0.46, 0.56, 1.0))
 		sm.set_shader_parameter("shadow_softness", 0.12)
@@ -137,7 +138,7 @@ static func _apply_to_mesh_instance(mesh_instance: MeshInstance3D, accent_tint: 
 					if is_outfit and accent_tint != Color.WHITE:
 						sm.set_shader_parameter("tint_color", std.albedo_color * accent_tint)
 					elif lname.contains("skin") or lname.contains("face") or lname.contains("body"):
-						sm.set_shader_parameter("tint_color", std.albedo_color * Color(0.96, 0.90, 0.86, 1.0))
+						sm.set_shader_parameter("tint_color", std.albedo_color * Color(0.90, 0.77, 0.69, 1.0))
 					mesh_instance.set_surface_override_material(i, sm)
 			count += 1
 		elif src_mat is BaseMaterial3D:

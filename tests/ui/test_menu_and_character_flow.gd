@@ -22,6 +22,15 @@ func _run() -> void:
 	if store != null:
 		var count_before: int = store.profiles.size()
 		_check(count_before >= 2, "Default hero profiles seeded (count=%d)" % count_before)
+		var kaelen: Dictionary = store.get_profile_by_id("char_kaelen")
+		var lyra: Dictionary = store.get_profile_by_id("char_lyra")
+		if not kaelen.is_empty() and not lyra.is_empty():
+			var k_stats: Dictionary = store.get_total_stats(kaelen)
+			var l_stats: Dictionary = store.get_total_stats(lyra)
+			var k_eq: Dictionary = kaelen.get("equipped", {}) as Dictionary
+			var l_eq: Dictionary = lyra.get("equipped", {}) as Dictionary
+			_check(str(k_eq.get("weapon", "")) != str(l_eq.get("weapon", "")), "Kaelen and Lyra have distinct equipped weapons (%s vs %s)" % [str(k_eq.get("weapon", "")), str(l_eq.get("weapon", ""))])
+			_check(int(k_stats.get("atk", 0)) != int(l_stats.get("atk", 0)) or int(k_stats.get("hp", 0)) != int(l_stats.get("hp", 0)), "Kaelen and Lyra have distinct attributes")
 		var created: Dictionary = store.create_character("Aelindra", false, "Royal Cobalt")
 		var cid: String = str(created.get("id", ""))
 		_check(not cid.is_empty() and store.profiles.size() == count_before + 1, "Created custom character Aelindra (Female, Royal Cobalt)")

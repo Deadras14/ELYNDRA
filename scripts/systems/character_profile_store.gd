@@ -48,9 +48,39 @@ func _ready() -> void:
 
 func _seed_default_profiles() -> void:
 	profiles.clear()
-	profiles.append(_make_default_profile("char_kaelen", "Kaelen", true, "Classic"))
-	profiles.append(_make_default_profile("char_lyra", "Lyra", false, "Forest Emerald"))
+	profiles.append(_make_kaelen_profile())
+	profiles.append(_make_lyra_profile())
 	active_character_id = "char_kaelen"
+
+
+func _make_kaelen_profile() -> Dictionary:
+	var p: Dictionary = _make_default_profile("char_kaelen", "Kaelen", true, "Classic")
+	p["base_hp"] = 110
+	p["base_mp"] = 100
+	p["base_attack"] = 16
+	p["base_defense"] = 10
+	p["base_crit"] = 10
+	p["equipped"] = {
+		"weapon": "warden_blade",
+		"armor": "mossguard_brigandine",
+		"accessory": "amber_charm",
+	}
+	return p
+
+
+func _make_lyra_profile() -> Dictionary:
+	var p: Dictionary = _make_default_profile("char_lyra", "Lyra", false, "Forest Emerald")
+	p["base_hp"] = 95
+	p["base_mp"] = 120
+	p["base_attack"] = 18
+	p["base_defense"] = 7
+	p["base_crit"] = 15
+	p["equipped"] = {
+		"weapon": "oakhaven_longsword",
+		"armor": "verdant_tunic",
+		"accessory": "whispering_ring",
+	}
+	return p
 
 
 func _make_default_profile(char_id: String, char_name: String, is_male: bool, tint_name: String) -> Dictionary:
@@ -365,3 +395,34 @@ func load_store() -> void:
 		camera_shake_enabled = bool(sd.get("camera_shake_enabled", true))
 		audio_muted = bool(sd.get("audio_muted", false))
 		high_quality_graphics = bool(sd.get("high_quality_graphics", true))
+	_migrate_identical_default_heroes()
+
+
+func _migrate_identical_default_heroes() -> void:
+	# If an earlier save seeded Kaelen and Lyra with identical Lv.1 stats & gear,
+	# differentiate them cleanly without touching any user-created characters.
+	var kaelen: Dictionary = get_profile_by_id("char_kaelen")
+	var lyra: Dictionary = get_profile_by_id("char_lyra")
+	if kaelen.is_empty() or lyra.is_empty():
+		return
+	var k_eq: Dictionary = kaelen.get("equipped", {}) as Dictionary
+	var l_eq: Dictionary = lyra.get("equipped", {}) as Dictionary
+	if int(lyra.get("level", 1)) == 1 and int(lyra.get("base_attack", 16)) == 16 and str(l_eq.get("weapon", "")) == str(k_eq.get("weapon", "")):
+		lyra["base_hp"] = 95
+		lyra["base_mp"] = 120
+		lyra["base_attack"] = 18
+		lyra["base_defense"] = 7
+		lyra["base_crit"] = 15
+		lyra["equipped"] = {
+			"weapon": "oakhaven_longsword",
+			"armor": "verdant_tunic",
+			"accessory": "whispering_ring",
+		}
+		kaelen["base_hp"] = 110
+		kaelen["base_defense"] = 10
+		kaelen["equipped"] = {
+			"weapon": "warden_blade",
+			"armor": "mossguard_brigandine",
+			"accessory": "amber_charm",
+		}
+		save_store()

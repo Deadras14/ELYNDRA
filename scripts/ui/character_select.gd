@@ -1,38 +1,62 @@
 class_name CharacterSelectScene
 extends Node3D
 
-## ELYNDRA — Full-Body 3D Character Selection & Character Creation Screen.
-## Connects directly to CharacterStore (single authoritative persistence).
-## Supports rotation (drag or buttons), slot selection, creation, deletion with confirmation,
-## live outfit tint & model preview, equipment summary, and Enter World.
+## ELYNDRA — Polished Fantasy 3D Character Selection & Creation Showcase.
+## Features a sculpted Mossback Ruins sanctuary stage, natural studio 3-point lighting,
+## smooth drag/touch/button hero rotation with UI hit-guard + Reset View,
+## ornamental portrait roster cards, detailed stats + rarity-colored equipment panel,
+## and full CharacterStore persistence.
 
 const WORLD_SCENE_PATH := "res://scenes/world/verdant_reach.tscn"
 const MAIN_MENU_SCENE_PATH := "res://scenes/ui/main_menu.tscn"
 const HERO_MALE_PATH := "res://assets/characters/male/HERO_MALE_ANIMATED.glb"
 const HERO_FEMALE_PATH := "res://assets/characters/female/HERO_FEMALE_ANIMATED.glb"
+const LOGO_PATH := "res://assets/ui/elyndra_logo.png"
 const RUINS_DIR := "res://assets/models/ruins/mossback_ruins/"
+const NATURE_DIR := "res://assets/environments/stylized_nature/"
+const FOREST_DIR := "res://assets/environments/forgotten_forest/"
+const GROUND_SHADER_PATH := "res://assets/shaders/forest_ground.gdshader"
+const GRASS_MESH_PATH := "res://assets/models/vegetation/stylized_grass/grass.glb"
+const GRASS_SHADER_PATH := "res://shaders/stylized/elyndra_grass.gdshader"
 const ToonShaderApplier = preload("res://scripts/apply_toon_shader.gd")
 
-const SLATE_BG := Color(0.06, 0.09, 0.12, 0.86)
+const SLATE_BG := Color(0.06, 0.09, 0.12, 0.88)
 const GOLD_BORDER := Color("#c8a86b")
+const HP_GREEN := Color("#2ecc71")
+const MP_BLUE := Color("#3498db")
 
+var _noise_tex: NoiseTexture2D
 var _preview_pivot: Node3D
 var _preview_model: Node3D
 var _anim_ctrl: PlayerAnimationController
 var _camera: Camera3D
+var _motes_mm: MultiMeshInstance3D
+var _mote_origins: Array[Vector3] = []
+var _mote_phases: Array[float] = []
+var _time: float = 0.0
+
+var _target_yaw: float = 0.0
 var _dragging: bool = false
 var _last_drag_x: float = 0.0
 
 var _ui_layer: CanvasLayer
+var _left_panel: PanelContainer
 var _slot_list_box: VBoxContainer
 var _create_btn: Button
 var _delete_btn: Button
+var _rot_row: HBoxContainer
 
 var _detail_panel: PanelContainer
 var _detail_name: Label
 var _detail_meta: Label
+var _detail_hp_bar: ProgressBar
+var _detail_mp_bar: ProgressBar
+var _detail_hp_lbl: Label
+var _detail_mp_lbl: Label
 var _detail_stats: Label
-var _detail_gear: Label
+var _detail_weapon_lbl: Label
+var _detail_armor_lbl: Label
+var _detail_acc_lbl: Label
 
 var _create_panel: PanelContainer
 var _create_name_input: LineEdit
@@ -48,106 +72,181 @@ var _pending_delete_id: String = ""
 
 
 func _ready() -> void:
+	_init_noise()
 	_build_3d_stage()
 	_build_ui()
 	_refresh_slot_list()
 	_load_active_preview()
 
 
+func _init_noise() -> void:
+	var n := FastNoiseLite.new()
+	n.seed = 88
+	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	n.frequency = 0.048
+	n.fractal_octaves = 3
+	_noise_tex = NoiseTexture2D.new()
+	_noise_tex.width = 256
+	_noise_tex.height = 256
+	_noise_tex.seamless = true
+	_noise_tex.noise = n
+
+
 func _process(delta: float) -> void:
+	_time += delta
 	if _anim_ctrl != null:
 		_anim_ctrl.update_locomotion(delta, 0.0, 0.0, true)
+	if _preview_pivot != null:
+		_preview_pivot.rotation.y = lerp_angle(_preview_pivot.rotation.y, _target_yaw, clampf(12.0 * delta, 0.0, 1.0))
+	if _motes_mm != null and _motes_mm.multimesh != null:
+		var mm: MultiMesh = _motes_mm.multimesh
+		for i in range(_mote_origins.size()):
+			var b: Vector3 = _mote_origins[i]
+			var ph: float = _mote_phases[i]
+			var p := Vector3(b.x + sin(_time * 0.55 + ph) * 0.35, b.y + sin(_time * 0.85 + ph) * 0.25, b.z + cos(_time * 0.45 + ph) * 0.35)
+			mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, p))
+
+
+func _is_point_over_ui(pos: Vector2) -> bool:
+	for panel in [_left_panel, _detail_panel, _create_panel, _confirm_delete_panel, _rot_row]:
+		if panel != null and panel.visible and panel.get_global_rect().has_point(pos):
+			return true
+	return false
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT:
-			_dragging = mb.pressed
-			_last_drag_x = mb.position.x
+			if mb.pressed and not _is_point_over_ui(mb.position):
+				_dragging = true
+				_last_drag_x = mb.position.x
+			elif not mb.pressed:
+				_dragging = false
 	elif event is InputEventMouseMotion and _dragging:
 		var mm: InputEventMouseMotion = event as InputEventMouseMotion
 		var dx: float = mm.position.x - _last_drag_x
 		_last_drag_x = mm.position.x
-		if _preview_pivot != null:
-			_preview_pivot.rotate_y(dx * 0.012)
-	elif event is InputEventScreenDrag:
+		_target_yaw += dx * 0.012
+	elif event is InputEventScreenTouch:
+		var st: InputEventScreenTouch = event as InputEventScreenTouch
+		if st.pressed and not _is_point_over_ui(st.position):
+			_dragging = true
+			_last_drag_x = st.position.x
+		elif not st.pressed:
+			_dragging = false
+	elif event is InputEventScreenDrag and _dragging:
 		var sd: InputEventScreenDrag = event as InputEventScreenDrag
-		if _preview_pivot != null:
-			_preview_pivot.rotate_y(sd.relative.x * 0.012)
+		_target_yaw += sd.relative.x * 0.012
 
 
 func _build_3d_stage() -> void:
 	var env := Environment.new()
 	var sky := Sky.new()
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color("#2f68b5")
+	sky_mat.sky_top_color = Color("#2f6db8")
 	sky_mat.sky_horizon_color = Color("#bddcf0")
-	sky_mat.ground_bottom_color = Color("#324a34")
-	sky_mat.ground_horizon_color = Color("#8eb5a2")
+	sky_mat.ground_bottom_color = Color("#2c462e")
+	sky_mat.ground_horizon_color = Color("#8fb6a2")
 	sky.sky_material = sky_mat
 
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.42
+	env.ambient_light_energy = 0.28
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.98
+	env.tonemap_exposure = 0.94
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_light_color = Color("#a8cee0")
-	env.fog_depth_begin = 10.0
-	env.fog_depth_end = 36.0
+	env.fog_depth_begin = 9.0
+	env.fog_depth_end = 34.0
+	env.fog_density = 0.007
+	env.glow_enabled = true
+	env.glow_intensity = 0.16
+	env.glow_hdr_threshold = 1.25
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 
-	# Warm hero key light + subtle cool teal rim light for crisp facial & cloth modeling
+	# Balanced 3-point studio lighting (key from front-left, gentle rim from behind so skin never blows out)
 	var key_light := DirectionalLight3D.new()
-	key_light.light_color = Color("#ffecd0")
-	key_light.light_energy = 1.18
+	key_light.light_color = Color("#ffe5c2")
+	key_light.light_energy = 0.92
 	key_light.shadow_enabled = true
-	key_light.rotation_degrees = Vector3(-28.0, 26.0, 0.0)
+	key_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	key_light.shadow_blur = 1.2
+	key_light.rotation_degrees = Vector3(-30.0, 28.0, 0.0)
 	add_child(key_light)
 
 	var rim_light := OmniLight3D.new()
 	rim_light.light_color = Color("#5ce6dc")
-	rim_light.light_energy = 1.8
-	rim_light.omni_range = 8.0
-	rim_light.position = Vector3(-2.2, 2.3, -2.0)
+	rim_light.light_energy = 1.15
+	rim_light.omni_range = 7.0
+	rim_light.position = Vector3(-1.8, 2.2, -2.6)
 	add_child(rim_light)
 
+	# Textured mossy forest ground
 	var floor_mi := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(40.0, 40.0)
+	plane.size = Vector2(56.0, 56.0)
 	floor_mi.mesh = plane
-	var fmat := StandardMaterial3D.new()
-	fmat.albedo_color = Color(0.18, 0.30, 0.16)
-	fmat.roughness = 0.95
-	floor_mi.material_override = fmat
+	var gmat := ShaderMaterial.new()
+	gmat.shader = load(GROUND_SHADER_PATH) as Shader
+	gmat.set_shader_parameter("noise_tex", _noise_tex)
+	gmat.set_shader_parameter("path_half_width", 1.4)
+	gmat.set_shader_parameter("trail_amp", 0.0)
+	gmat.set_shader_parameter("water_level", -2.0)
+	floor_mi.material_override = gmat
 	add_child(floor_mi)
 
-	# Carved stone pedestal beneath hero
-	var ped := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 1.15
-	cyl.bottom_radius = 1.32
-	cyl.height = 0.24
-	cyl.radial_segments = 16
-	ped.mesh = cyl
+	# Stepped carved stone sanctuary platform (grounded cleanly at y=0)
+	var ped_base := MeshInstance3D.new()
+	var cyl1 := CylinderMesh.new()
+	cyl1.top_radius = 1.55
+	cyl1.bottom_radius = 1.72
+	cyl1.height = 0.16
+	cyl1.radial_segments = 16
+	ped_base.mesh = cyl1
 	var pmat := StandardMaterial3D.new()
-	pmat.albedo_color = Color(0.38, 0.40, 0.38)
-	pmat.roughness = 0.88
-	ped.material_override = pmat
-	ped.position = Vector3(0.0, 0.12, 0.0)
-	add_child(ped)
+	pmat.albedo_color = Color(0.48, 0.47, 0.42)
+	pmat.albedo_texture = _noise_tex
+	pmat.uv1_scale = Vector3(2.5, 2.5, 2.5)
+	pmat.roughness = 0.90
+	ped_base.material_override = pmat
+	ped_base.position = Vector3(0.0, 0.08, 0.0)
+	add_child(ped_base)
 
-	_place_prop(RUINS_DIR + "MR_Column_Broken_Tall.gltf", Vector3(-3.4, 0.0, -3.6), 20.0, 0.85)
-	_place_prop(RUINS_DIR + "MR_Column_Broken_Mid.gltf", Vector3(3.4, 0.0, -3.4), -30.0, 0.85)
+	var ped_top := MeshInstance3D.new()
+	var cyl2 := CylinderMesh.new()
+	cyl2.top_radius = 1.18
+	cyl2.bottom_radius = 1.30
+	cyl2.height = 0.12
+	cyl2.radial_segments = 16
+	ped_top.mesh = cyl2
+	ped_top.material_override = pmat
+	ped_top.position = Vector3(0.0, 0.22, 0.0)
+	add_child(ped_top)
+
+	# Ancient sanctuary colonnade & forest backdrop (all grounded at y=0)
+	_place_prop(RUINS_DIR + "MR_Gateway_Double.gltf", Vector3(0.0, 0.0, -5.6), 0.0, 0.78)
+	_place_prop(RUINS_DIR + "MR_Column_Whole.gltf", Vector3(-3.8, 0.0, -3.8), 18.0, 0.85)
+	_place_prop(RUINS_DIR + "MR_Column_Broken_Tall.gltf", Vector3(3.8, 0.0, -3.6), -24.0, 0.85)
+	_place_prop(RUINS_DIR + "MR_Column_Broken_Low.gltf", Vector3(-2.6, 0.0, -1.6), 40.0, 0.65)
+	_place_prop(RUINS_DIR + "MR_Column_Drum.gltf", Vector3(2.5, 0.0, -1.4), -35.0, 0.70)
+	_place_prop(FOREST_DIR + "rock_01.glb", Vector3(-4.5, 0.0, -1.0), 15.0, 1.05)
+	_place_prop(FOREST_DIR + "rock_02.glb", Vector3(4.6, 0.0, -1.2), -25.0, 1.10)
+	_place_prop(NATURE_DIR + "CommonTree_1.gltf", Vector3(-6.4, 0.0, -6.5), 15.0, 1.25)
+	_place_prop(NATURE_DIR + "Pine_1.gltf", Vector3(6.6, 0.0, -6.8), -20.0, 1.28)
+	_place_prop(NATURE_DIR + "CommonTree_3.gltf", Vector3(-1.8, 0.0, -11.5), 60.0, 1.32)
+	_place_prop(NATURE_DIR + "TwistedTree_1.gltf", Vector3(4.0, 0.0, -11.0), -35.0, 1.18)
+
+	_build_stage_grass()
+	_build_stage_motes()
 
 	_preview_pivot = Node3D.new()
 	_preview_pivot.name = "HeroPreviewPivot"
-	_preview_pivot.position = Vector3(0.0, 0.24, 0.0)
+	_preview_pivot.position = Vector3(0.0, 0.28, 0.0)
 	add_child(_preview_pivot)
 
 	_anim_ctrl = PlayerAnimationController.new()
@@ -156,11 +255,87 @@ func _build_3d_stage() -> void:
 
 	_camera = Camera3D.new()
 	_camera.name = "CharacterStageCamera"
-	_camera.fov = 42.0
+	_camera.fov = 40.0
 	_camera.current = true
-	_camera.position = Vector3(0.0, 1.38, 3.65)
+	_camera.position = Vector3(0.0, 1.40, 3.85)
 	add_child(_camera)
-	_camera.look_at(Vector3(0.0, 1.12, 0.0), Vector3.UP)
+	_camera.look_at(Vector3(0.0, 1.14, 0.0), Vector3.UP)
+
+
+func _build_stage_grass() -> void:
+	var gscene: PackedScene = load(GRASS_MESH_PATH) as PackedScene
+	var gshader: Shader = load(GRASS_SHADER_PATH) as Shader
+	if gscene == null or gshader == null:
+		return
+	var tmp: Node = gscene.instantiate()
+	var gmesh: Mesh = _find_first_mesh(tmp)
+	tmp.queue_free()
+	if gmesh == null:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 515
+	var xforms: Array[Transform3D] = []
+	for _i in range(180):
+		var gx: float = rng.randf_range(-9.0, 9.0)
+		var gz: float = rng.randf_range(-9.5, 2.2)
+		if Vector2(gx, gz).length() < 2.15:
+			continue
+		var xz_s: float = rng.randf_range(0.60, 0.95)
+		var y_s: float = rng.randf_range(0.38, 0.62)
+		var gbasis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(xz_s, y_s, xz_s))
+		xforms.append(Transform3D(gbasis, Vector3(gx, 0.0, gz)))
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.instance_count = xforms.size()
+	mm.mesh = gmesh
+	for i in range(xforms.size()):
+		mm.set_instance_transform(i, xforms[i])
+	var mat := ShaderMaterial.new()
+	mat.shader = gshader
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = mat
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)
+
+
+func _build_stage_motes() -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.instance_count = 24
+	var sph := SphereMesh.new()
+	sph.radius = 0.032
+	sph.height = 0.064
+	mm.mesh = sph
+	var mmat := StandardMaterial3D.new()
+	mmat.albedo_color = Color(0.95, 0.92, 0.68, 0.72)
+	mmat.emission_enabled = true
+	mmat.emission = Color(0.56, 0.94, 0.84)
+	mmat.emission_energy_multiplier = 1.4
+	mmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 717
+	for i in range(24):
+		var o := Vector3(rng.randf_range(-3.5, 3.5), rng.randf_range(0.5, 3.0), rng.randf_range(-4.5, 0.5))
+		_mote_origins.append(o)
+		_mote_phases.append(rng.randf_range(0.0, TAU))
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, o))
+	_motes_mm = MultiMeshInstance3D.new()
+	_motes_mm.multimesh = mm
+	_motes_mm.material_override = mmat
+	_motes_mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_motes_mm)
+
+
+func _find_first_mesh(node: Node) -> Mesh:
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+		return (node as MeshInstance3D).mesh
+	for c in node.get_children():
+		var f: Mesh = _find_first_mesh(c)
+		if f != null:
+			return f
+	return null
 
 
 func _place_prop(path: String, pos: Vector3, yaw_deg: float, scl: float) -> void:
@@ -184,6 +359,13 @@ func _make_panel_style(border_col: Color = GOLD_BORDER, radius: int = 12, border
 	s.content_margin_right = 14.0
 	s.content_margin_top = 12.0
 	s.content_margin_bottom = 12.0
+	return s
+
+
+func _make_bar_style(fill_col: Color) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = fill_col
+	s.set_corner_radius_all(3)
 	return s
 
 
@@ -220,7 +402,6 @@ func _build_ui() -> void:
 	_ui_layer.name = "CharacterSelectUI"
 	add_child(_ui_layer)
 
-	# Top Title Bar
 	var title := Label.new()
 	title.text = "CHARACTER SELECTION"
 	title.anchor_left = 0.5
@@ -236,23 +417,23 @@ func _build_ui() -> void:
 	title.add_theme_color_override("font_outline_color", Color(0.04, 0.06, 0.08, 0.9))
 	_ui_layer.add_child(title)
 
-	# Left Panel: Character Slots + Create / Delete / Back
-	var left_panel := PanelContainer.new()
-	left_panel.name = "CharacterSlotsPanel"
-	left_panel.anchor_left = 0.0
-	left_panel.anchor_right = 0.0
-	left_panel.anchor_top = 0.5
-	left_panel.anchor_bottom = 0.5
-	left_panel.offset_left = 18.0
-	left_panel.offset_right = 258.0
-	left_panel.offset_top = -170.0
-	left_panel.offset_bottom = 170.0
-	left_panel.add_theme_stylebox_override("panel", _make_panel_style())
-	_ui_layer.add_child(left_panel)
+	# Left Panel: Character Roster Cards
+	_left_panel = PanelContainer.new()
+	_left_panel.name = "CharacterSlotsPanel"
+	_left_panel.anchor_left = 0.0
+	_left_panel.anchor_right = 0.0
+	_left_panel.anchor_top = 0.5
+	_left_panel.anchor_bottom = 0.5
+	_left_panel.offset_left = 18.0
+	_left_panel.offset_right = 272.0
+	_left_panel.offset_top = -176.0
+	_left_panel.offset_bottom = 176.0
+	_left_panel.add_theme_stylebox_override("panel", _make_panel_style())
+	_ui_layer.add_child(_left_panel)
 
 	var lvbox := VBoxContainer.new()
 	lvbox.add_theme_constant_override("separation", 6)
-	left_panel.add_child(lvbox)
+	_left_panel.add_child(lvbox)
 
 	var slots_hdr := Label.new()
 	slots_hdr.text = "HERO ROSTER (MAX 4)"
@@ -262,7 +443,7 @@ func _build_ui() -> void:
 
 	_slot_list_box = VBoxContainer.new()
 	_slot_list_box.name = "SlotListBox"
-	_slot_list_box.add_theme_constant_override("separation", 5)
+	_slot_list_box.add_theme_constant_override("separation", 6)
 	_slot_list_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	lvbox.add_child(_slot_list_box)
 
@@ -278,52 +459,51 @@ func _build_ui() -> void:
 	back_btn.pressed.connect(func() -> void: get_tree().change_scene_to_file(MAIN_MENU_SCENE_PATH))
 	lvbox.add_child(back_btn)
 
-	# Bottom-Center Rotation Controls
-	var rot_row := HBoxContainer.new()
-	rot_row.anchor_left = 0.5
-	rot_row.anchor_right = 0.5
-	rot_row.anchor_top = 1.0
-	rot_row.anchor_bottom = 1.0
-	rot_row.offset_left = -105.0
-	rot_row.offset_right = 105.0
-	rot_row.offset_top = -46.0
-	rot_row.offset_bottom = -14.0
-	rot_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	rot_row.add_theme_constant_override("separation", 10)
-	_ui_layer.add_child(rot_row)
+	# Bottom-Center Rotation & Reset Controls
+	_rot_row = HBoxContainer.new()
+	_rot_row.anchor_left = 0.5
+	_rot_row.anchor_right = 0.5
+	_rot_row.anchor_top = 1.0
+	_rot_row.anchor_bottom = 1.0
+	_rot_row.offset_left = -132.0
+	_rot_row.offset_right = 132.0
+	_rot_row.offset_top = -46.0
+	_rot_row.offset_bottom = -14.0
+	_rot_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_rot_row.add_theme_constant_override("separation", 8)
+	_ui_layer.add_child(_rot_row)
 
 	var rot_l: Button = _make_button("RotateLeftButton", "◀ Rotate")
-	rot_l.custom_minimum_size = Vector2(96.0, 30.0)
-	rot_l.pressed.connect(func() -> void:
-		if _preview_pivot != null:
-			_preview_pivot.rotate_y(-0.55)
-	)
-	rot_row.add_child(rot_l)
+	rot_l.custom_minimum_size = Vector2(86.0, 30.0)
+	rot_l.pressed.connect(func() -> void: _target_yaw -= 0.65)
+	_rot_row.add_child(rot_l)
+
+	var reset_rot: Button = _make_button("ResetRotationButton", "↺ Reset")
+	reset_rot.custom_minimum_size = Vector2(72.0, 30.0)
+	reset_rot.pressed.connect(func() -> void: _target_yaw = 0.0)
+	_rot_row.add_child(reset_rot)
 
 	var rot_r: Button = _make_button("RotateRightButton", "Rotate ▶")
-	rot_r.custom_minimum_size = Vector2(96.0, 30.0)
-	rot_r.pressed.connect(func() -> void:
-		if _preview_pivot != null:
-			_preview_pivot.rotate_y(0.55)
-	)
-	rot_row.add_child(rot_r)
+	rot_r.custom_minimum_size = Vector2(86.0, 30.0)
+	rot_r.pressed.connect(func() -> void: _target_yaw += 0.65)
+	_rot_row.add_child(rot_r)
 
-	# Right Panel: Selected Character Details + Equipment Preview + Enter World
+	# Right Panel: Redesigned Character Information & Rarity-Colored Equipment Panel
 	_detail_panel = PanelContainer.new()
 	_detail_panel.name = "CharacterDetailPanel"
 	_detail_panel.anchor_left = 1.0
 	_detail_panel.anchor_right = 1.0
 	_detail_panel.anchor_top = 0.5
 	_detail_panel.anchor_bottom = 0.5
-	_detail_panel.offset_left = -268.0
+	_detail_panel.offset_left = -280.0
 	_detail_panel.offset_right = -18.0
-	_detail_panel.offset_top = -170.0
-	_detail_panel.offset_bottom = 170.0
+	_detail_panel.offset_top = -176.0
+	_detail_panel.offset_bottom = 176.0
 	_detail_panel.add_theme_stylebox_override("panel", _make_panel_style())
 	_ui_layer.add_child(_detail_panel)
 
 	var rvbox := VBoxContainer.new()
-	rvbox.add_theme_constant_override("separation", 8)
+	rvbox.add_theme_constant_override("separation", 6)
 	_detail_panel.add_child(rvbox)
 
 	_detail_name = Label.new()
@@ -336,23 +516,65 @@ func _build_ui() -> void:
 	_detail_meta.add_theme_color_override("font_color", Color("#8ff0b8"))
 	rvbox.add_child(_detail_meta)
 
+	# Visual HP & MP Bars
+	var bar_bg := StyleBoxFlat.new()
+	bar_bg.bg_color = Color(0.04, 0.06, 0.08, 0.92)
+	bar_bg.set_corner_radius_all(3)
+
+	_detail_hp_lbl = Label.new()
+	_detail_hp_lbl.add_theme_font_size_override("font_size", 10)
+	_detail_hp_lbl.add_theme_color_override("font_color", Color(0.88, 0.96, 0.90))
+	rvbox.add_child(_detail_hp_lbl)
+
+	_detail_hp_bar = ProgressBar.new()
+	_detail_hp_bar.custom_minimum_size = Vector2(0.0, 9.0)
+	_detail_hp_bar.show_percentage = false
+	_detail_hp_bar.max_value = 160.0
+	_detail_hp_bar.add_theme_stylebox_override("background", bar_bg)
+	_detail_hp_bar.add_theme_stylebox_override("fill", _make_bar_style(HP_GREEN))
+	rvbox.add_child(_detail_hp_bar)
+
+	_detail_mp_lbl = Label.new()
+	_detail_mp_lbl.add_theme_font_size_override("font_size", 10)
+	_detail_mp_lbl.add_theme_color_override("font_color", Color(0.84, 0.92, 0.98))
+	rvbox.add_child(_detail_mp_lbl)
+
+	_detail_mp_bar = ProgressBar.new()
+	_detail_mp_bar.custom_minimum_size = Vector2(0.0, 8.0)
+	_detail_mp_bar.show_percentage = false
+	_detail_mp_bar.max_value = 140.0
+	_detail_mp_bar.add_theme_stylebox_override("background", bar_bg)
+	_detail_mp_bar.add_theme_stylebox_override("fill", _make_bar_style(MP_BLUE))
+	rvbox.add_child(_detail_mp_bar)
+
 	_detail_stats = Label.new()
 	_detail_stats.add_theme_font_size_override("font_size", 11)
-	_detail_stats.add_theme_color_override("font_color", Color(0.92, 0.91, 0.86))
+	_detail_stats.add_theme_color_override("font_color", Color(0.94, 0.92, 0.86))
 	rvbox.add_child(_detail_stats)
 
-	_detail_gear = Label.new()
-	_detail_gear.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_detail_gear.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_detail_gear.add_theme_font_size_override("font_size", 11)
-	_detail_gear.add_theme_color_override("font_color", Color(0.84, 0.88, 0.92))
-	rvbox.add_child(_detail_gear)
+	var gear_hdr := Label.new()
+	gear_hdr.text = "EQUIPPED GEAR"
+	gear_hdr.add_theme_font_size_override("font_size", 10)
+	gear_hdr.add_theme_color_override("font_color", GOLD_BORDER)
+	rvbox.add_child(gear_hdr)
+
+	_detail_weapon_lbl = Label.new()
+	_detail_weapon_lbl.add_theme_font_size_override("font_size", 11)
+	rvbox.add_child(_detail_weapon_lbl)
+
+	_detail_armor_lbl = Label.new()
+	_detail_armor_lbl.add_theme_font_size_override("font_size", 11)
+	rvbox.add_child(_detail_armor_lbl)
+
+	_detail_acc_lbl = Label.new()
+	_detail_acc_lbl.add_theme_font_size_override("font_size", 11)
+	_detail_acc_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	rvbox.add_child(_detail_acc_lbl)
 
 	var enter_btn: Button = _make_button("EnterWorldFromSelectBtn", "Enter World", true)
 	enter_btn.pressed.connect(func() -> void: get_tree().change_scene_to_file(WORLD_SCENE_PATH))
 	rvbox.add_child(enter_btn)
 
-	# Right-Side Inline Character Creation Panel (replaces Detail Panel while creating)
 	_build_create_panel()
 	_build_delete_confirm_modal()
 
@@ -364,10 +586,10 @@ func _build_create_panel() -> void:
 	_create_panel.anchor_right = 1.0
 	_create_panel.anchor_top = 0.5
 	_create_panel.anchor_bottom = 0.5
-	_create_panel.offset_left = -268.0
+	_create_panel.offset_left = -280.0
 	_create_panel.offset_right = -18.0
-	_create_panel.offset_top = -170.0
-	_create_panel.offset_bottom = 170.0
+	_create_panel.offset_top = -176.0
+	_create_panel.offset_bottom = 176.0
 	_create_panel.visible = false
 	_create_panel.add_theme_stylebox_override("panel", _make_panel_style(Color("#7cf29c"), 12, 2))
 	_ui_layer.add_child(_create_panel)
@@ -483,22 +705,85 @@ func _refresh_slot_list() -> void:
 	if store == null:
 		return
 	var active_id: String = store.active_character_id
+	var emblem_tex: Texture2D = load(LOGO_PATH) as Texture2D
 	for p in store.profiles:
 		var cid: String = str(p.get("id", ""))
 		var is_sel: bool = cid == active_id
-		var label_str: String = "%s  (Lv.%d %s)" % [
-			str(p.get("name", "Hero")),
+		var card_btn := Button.new()
+		card_btn.name = "SlotBtn_" + cid
+		card_btn.focus_mode = Control.FOCUS_NONE
+		card_btn.custom_minimum_size = Vector2(0.0, 50.0)
+		var st := StyleBoxFlat.new()
+		st.bg_color = Color(0.13, 0.30, 0.22, 0.94) if is_sel else Color(0.09, 0.12, 0.16, 0.88)
+		st.border_color = Color("#f0d484") if is_sel else Color(0.55, 0.48, 0.34, 0.85)
+		st.set_border_width_all(2 if is_sel else 1)
+		st.set_corner_radius_all(9)
+		var hov := st.duplicate() as StyleBoxFlat
+		hov.bg_color = st.bg_color.lightened(0.12)
+		card_btn.add_theme_stylebox_override("normal", st)
+		card_btn.add_theme_stylebox_override("hover", hov)
+		card_btn.add_theme_stylebox_override("pressed", hov)
+
+		var row := HBoxContainer.new()
+		row.set_anchors_preset(Control.PRESET_FULL_RECT)
+		row.offset_left = 8.0
+		row.offset_right = -8.0
+		row.offset_top = 5.0
+		row.offset_bottom = -5.0
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_theme_constant_override("separation", 8)
+		card_btn.add_child(row)
+
+		var portrait_box := PanelContainer.new()
+		portrait_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var pb_style := StyleBoxFlat.new()
+		pb_style.bg_color = Color(0.05, 0.08, 0.10, 0.95)
+		pb_style.border_color = Color("#8ff0b8") if is_sel else GOLD_BORDER
+		pb_style.set_border_width_all(1)
+		pb_style.set_corner_radius_all(18)
+		portrait_box.add_theme_stylebox_override("panel", pb_style)
+		portrait_box.custom_minimum_size = Vector2(36.0, 36.0)
+		if emblem_tex != null:
+			var ptex := TextureRect.new()
+			ptex.texture = emblem_tex
+			ptex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			ptex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			ptex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			portrait_box.add_child(ptex)
+		row.add_child(portrait_box)
+
+		var info_col := VBoxContainer.new()
+		info_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		info_col.add_theme_constant_override("separation", 1)
+		info_col.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_child(info_col)
+
+		var name_l := Label.new()
+		name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		name_l.text = str(p.get("name", "Hero"))
+		name_l.add_theme_font_size_override("font_size", 13)
+		name_l.add_theme_color_override("font_color", Color("#fff4d2") if is_sel else Color(0.92, 0.91, 0.86))
+		info_col.add_child(name_l)
+
+		var meta_l := Label.new()
+		meta_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		meta_l.text = "Lv.%d %s · %s" % [
 			int(p.get("level", 1)),
-			"M" if bool(p.get("is_male", true)) else "F",
+			str(p.get("archetype", "Warden")),
+			"Male" if bool(p.get("is_male", true)) else "Female",
 		]
-		var slot_btn: Button = _make_button("SlotBtn_" + cid, label_str, is_sel)
-		slot_btn.pressed.connect(func() -> void:
+		meta_l.add_theme_font_size_override("font_size", 10)
+		meta_l.add_theme_color_override("font_color", Color("#8ff0b8") if is_sel else Color(0.72, 0.78, 0.76))
+		info_col.add_child(meta_l)
+
+		card_btn.pressed.connect(func() -> void:
 			_close_create_mode()
 			store.select_character(cid)
+			_target_yaw = 0.0
 			_refresh_slot_list()
 			_load_active_preview()
 		)
-		_slot_list_box.add_child(slot_btn)
+		_slot_list_box.add_child(card_btn)
 
 	_create_btn.disabled = store.profiles.size() >= CharacterProfileStore.MAX_SLOTS
 	_delete_btn.disabled = store.profiles.size() <= 1
@@ -516,30 +801,37 @@ func _load_active_preview() -> void:
 	_preview_hero_model(is_male, tint_name)
 
 	var stats: Dictionary = store.get_total_stats(p)
+	var hp_val: int = int(stats.get("hp", 100))
+	var mp_val: int = int(stats.get("mp", 100))
 	_detail_name.text = str(p.get("name", "Kaelen"))
 	_detail_meta.text = "Lv.%d %s · %s Style" % [
 		int(p.get("level", 1)),
 		str(p.get("archetype", "Warden")),
 		tint_name,
 	]
-	_detail_stats.text = "HP: %d  |  MP: %d\nATK: %d (+%d)  |  DEF: %d (+%d)\nCRIT: %d%%" % [
-		int(stats.get("hp", 100)),
-		int(stats.get("mp", 100)),
+	_detail_hp_lbl.text = "HP: %d  (Gear +%d)" % [hp_val, int(stats.get("bonus_hp", 0))]
+	_detail_hp_bar.value = float(hp_val)
+	_detail_mp_lbl.text = "MP: %d" % mp_val
+	_detail_mp_bar.value = float(mp_val)
+	_detail_stats.text = "ATK: %d (+%d)   |   DEF: %d (+%d)\nCRIT: %d%% (+%d%%)" % [
 		int(stats.get("atk", 16)),
 		int(stats.get("bonus_atk", 0)),
 		int(stats.get("def", 8)),
 		int(stats.get("bonus_def", 0)),
 		int(stats.get("crit", 10)),
+		int(stats.get("bonus_crit", 0)),
 	]
 	var eq: Dictionary = p.get("equipped", {}) as Dictionary
 	var w_item: Dictionary = store.get_item_by_id(p, str(eq.get("weapon", "")))
 	var a_item: Dictionary = store.get_item_by_id(p, str(eq.get("armor", "")))
 	var acc_item: Dictionary = store.get_item_by_id(p, str(eq.get("accessory", "")))
-	_detail_gear.text = "EQUIPPED GEAR:\n• Weapon: %s\n• Armor: %s\n• Accessory: %s" % [
-		str(w_item.get("name", "None")),
-		str(a_item.get("name", "None")),
-		str(acc_item.get("name", "None")),
-	]
+
+	_detail_weapon_lbl.text = "• Weapon: %s" % str(w_item.get("name", "None"))
+	_detail_weapon_lbl.add_theme_color_override("font_color", store.get_rarity_color(str(w_item.get("rarity", "Common"))))
+	_detail_armor_lbl.text = "• Armor: %s" % str(a_item.get("name", "None"))
+	_detail_armor_lbl.add_theme_color_override("font_color", store.get_rarity_color(str(a_item.get("rarity", "Common"))))
+	_detail_acc_lbl.text = "• Accessory: %s" % str(acc_item.get("name", "None"))
+	_detail_acc_lbl.add_theme_color_override("font_color", store.get_rarity_color(str(acc_item.get("rarity", "Common"))))
 
 
 func _preview_hero_model(is_male: bool, tint_name: String) -> void:
@@ -571,6 +863,7 @@ func _open_create_mode() -> void:
 	_create_is_male = true
 	_create_tint_name = "Classic"
 	_tint_label.text = "Outfit Style: Classic"
+	_target_yaw = 0.0
 	_preview_hero_model(_create_is_male, _create_tint_name)
 
 

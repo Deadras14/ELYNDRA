@@ -49,6 +49,7 @@ var _load_failed: bool = false
 var _loader_mgr: WorldLoadingManager = null
 var _stage_text: String = "INITIALIZING WORLD..."
 var _overlay_layer: CanvasLayer = null
+var _overlay_root: Control = null
 
 
 static func transition_to(tree: SceneTree, target_scene_path: String, title_text: String = "THE VERDANT REACH") -> Error:
@@ -61,7 +62,15 @@ static func transition_to(tree: SceneTree, target_scene_path: String, title_text
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	z_index = 4000
+	_overlay_layer = CanvasLayer.new()
+	_overlay_layer.name = "LoadingScreenTopLayer"
+	_overlay_layer.layer = 128
+	add_child(_overlay_layer)
+	_overlay_root = Control.new()
+	_overlay_root.name = "LoadingOverlayRoot"
+	_overlay_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_overlay_layer.add_child(_overlay_root)
+
 	_loader_mgr = WorldLoadingManager.new()
 	_loader_mgr.name = "WorldLoadingManager"
 	_loader_mgr.stage_changed.connect(_on_loader_stage_changed)
@@ -70,9 +79,9 @@ func _ready() -> void:
 	add_child(_loader_mgr)
 	_build_3d_sanctuary_backdrop()
 	_build_ui_overlay()
-	modulate.a = 0.0
+	_overlay_root.modulate.a = 0.0
 	var tw: Tween = create_tween()
-	tw.tween_property(self, "modulate:a", 1.0, 0.30).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_overlay_root, "modulate:a", 1.0, 0.30).set_ease(Tween.EASE_OUT)
 	start_threaded_load(pending_target_path, pending_title)
 
 
@@ -162,8 +171,11 @@ func _process(delta: float) -> void:
 			_finish_hold_timer += delta
 			if _finish_hold_timer >= 0.25:
 				_finishing_transition = false
+				if _loader_mgr != null:
+					_loader_mgr.reveal_world_ui()
+				var fade_target: Control = _overlay_root if _overlay_root != null else self
 				var fade_tw: Tween = create_tween()
-				fade_tw.tween_property(self, "modulate:a", 0.0, 0.25).set_ease(Tween.EASE_IN)
+				fade_tw.tween_property(fade_target, "modulate:a", 0.0, 0.25).set_ease(Tween.EASE_IN)
 				fade_tw.finished.connect(func() -> void:
 					if is_inside_tree():
 						queue_free()
@@ -206,12 +218,13 @@ func _handle_load_error(msg: String) -> void:
 
 
 func _build_3d_sanctuary_backdrop() -> void:
+	var host: Control = _overlay_root if _overlay_root != null else self
 	var svc := SubViewportContainer.new()
 	svc.name = "SanctuaryBackdropContainer"
 	svc.set_anchors_preset(Control.PRESET_FULL_RECT)
 	svc.stretch = true
 	svc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(svc)
+	host.add_child(svc)
 
 	var sv := SubViewport.new()
 	sv.name = "SanctuarySubViewport"
@@ -321,6 +334,7 @@ func _build_3d_sanctuary_backdrop() -> void:
 
 
 func _build_ui_overlay() -> void:
+	var host: Control = _overlay_root if _overlay_root != null else self
 	# Soft top & bottom cinematic gradient scrims for crisp readability
 	var top_scrim := ColorRect.new()
 	top_scrim.anchor_left = 0.0
@@ -330,7 +344,7 @@ func _build_ui_overlay() -> void:
 	top_scrim.offset_bottom = 170.0
 	top_scrim.color = Color(0.04, 0.07, 0.09, 0.56)
 	top_scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(top_scrim)
+	host.add_child(top_scrim)
 
 	var bot_scrim := ColorRect.new()
 	bot_scrim.anchor_left = 0.0
@@ -340,7 +354,7 @@ func _build_ui_overlay() -> void:
 	bot_scrim.offset_top = -175.0
 	bot_scrim.color = Color(0.04, 0.07, 0.09, 0.72)
 	bot_scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bot_scrim)
+	host.add_child(bot_scrim)
 
 	# Subtle drifting golden Aether motes
 	var rng := RandomNumberGenerator.new()
@@ -351,7 +365,7 @@ func _build_ui_overlay() -> void:
 		m.color = Color(0.92, 0.84, 0.52, rng.randf_range(0.28, 0.68))
 		m.position = Vector2(rng.randf_range(40.0, 1240.0), rng.randf_range(40.0, 680.0))
 		m.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(m)
+		host.add_child(m)
 		_motes.append(m)
 		_mote_speeds.append(rng.randf_range(16.0, 36.0))
 
@@ -365,7 +379,7 @@ func _build_ui_overlay() -> void:
 	top_box.offset_top = 18.0
 	top_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	top_box.add_theme_constant_override("separation", 4)
-	add_child(top_box)
+	host.add_child(top_box)
 
 	if ResourceLoader.exists(LOGO_PATH):
 		var logo := TextureRect.new()
@@ -393,7 +407,7 @@ func _build_ui_overlay() -> void:
 	bot_box.offset_top = -158.0
 	bot_box.offset_bottom = -14.0
 	bot_box.add_theme_constant_override("separation", 8)
-	add_child(bot_box)
+	host.add_child(bot_box)
 
 	var header_row := HBoxContainer.new()
 	header_row.add_theme_constant_override("separation", 10)

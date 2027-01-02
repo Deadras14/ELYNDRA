@@ -85,7 +85,19 @@ func _run_all() -> void:
 		_check(bool(rep.get("has_camera", false)) and bool(rep.get("has_player", false)) and bool(rep.get("player_pos_valid", false)), "Active Camera3D and valid Player spawn verified before entry")
 		_check(int(rep.get("npc_count", 0)) == 10, "All 10 realistic 3D NPCs initialized before entry (count=%d)" % int(rep.get("npc_count", 0)))
 
-	# 4. Verify NPC movement, wandering & velocity-animation sync on live loaded world
+		# Verify LoadingScreen renders on CanvasLayer 128 and world HUD/mobile buttons stay hidden until reveal!
+		var top_layer: CanvasLayer = ls.get_node_or_null("LoadingScreenTopLayer") as CanvasLayer
+		_check(top_layer != null and top_layer.layer >= 100, "LoadingScreen renders on top CanvasLayer (layer=%d)" % (top_layer.layer if top_layer != null else -1))
+		var any_world_hud_visible: bool = false
+		if _loaded_world != null:
+			for cl_n in _loaded_world.find_children("*", "CanvasLayer", true, false):
+				if (cl_n as CanvasLayer).visible:
+					any_world_hud_visible = true
+		_check(not any_world_hud_visible and mgr.are_world_huds_suppressed(), "All world HUD & mobile buttons suppressed during loading (zero bleed-through)")
+		mgr.reveal_world_ui()
+		_check(not mgr.are_world_huds_suppressed(), "World HUD & mobile buttons cleanly revealed on world entry")
+
+	# 4. Verify NPC movement, wandering, velocity-animation sync & SOLID OBSTACLE BLOCKING (no ghosting!)
 	if _loaded_world != null:
 		var hal: QuestNPC = _loaded_world.find_child("warden_hal", true, false) as QuestNPC
 		var maren: QuestNPC = _loaded_world.find_child("maren_villager", true, false) as QuestNPC
@@ -97,6 +109,7 @@ func _run_all() -> void:
 			var hinfo: Dictionary = hal.get_debug_info()
 			_check(moved > 0.05, "Patrolling Guard (Warden Hal) actively moves along route (moved=%.2fm)" % moved)
 			_check(str(hinfo.get("current_anim", "")) == "Walking", "Moving Guard plays Walking synchronized to horizontal velocity (spd=%.2f)" % float(hinfo.get("horiz_speed", 0.0)))
+			_check(hal.get_node_or_null("NPCBodyCollider") is StaticBody3D, "NPC has solid StaticBody3D collider (NPCBodyCollider)")
 		if maren != null:
 			_check(maren.wander_radius >= 4.0, "Villager (Maren) configured for town wandering (radius=%.1fm)" % maren.wander_radius)
 		if talia != null:
@@ -104,6 +117,34 @@ func _run_all() -> void:
 			var t_spd: float = float(tinfo.get("horiz_speed", 0.0))
 			var t_anim: String = str(tinfo.get("current_anim", ""))
 			_check(t_spd <= 0.12 and t_anim != "Walking" and t_anim != "Running", "Stationary Merchant does NOT walk in place (spd=%.2f, anim=%s)" % [t_spd, t_anim])
+
+	# 5. Isolated Solid Wall Blocking Test: NPC must NEVER ghost through a solid wall
+	var wall_test_root := Node3D.new()
+	root.add_child(wall_test_root)
+	var wall := StaticBody3D.new()
+	wall.name = "SolidStoneWall"
+	wall.collision_layer = 1
+	var wcol := CollisionShape3D.new()
+	var wbox := BoxShape3D.new()
+	wbox.size = Vector3(12.0, 4.0, 0.8)
+	wcol.shape = wbox
+	wcol.position = Vector3(0.0, 2.0, 2.0)
+	wall.add_child(wcol)
+	wall_test_root.add_child(wall)
+
+	var test_npc := QuestNPC.new()
+	test_npc.npc_id = "wall_test_npc"
+	test_npc.npc_name = "Wall Test Villager"
+	test_npc.wander_radius = 0.0
+	test_npc.position = Vector3(0.0, 0.0, 0.0)
+	wall_test_root.add_child(test_npc)
+	await _step(4)
+	# Try to walk straight through the solid wall at z = 2.0 toward z = 6.0
+	for _i in range(40):
+		test_npc._step_toward_xz(Vector2(0.0, 6.0), 3.0, 0.05)
+		await physics_frame
+	_check(test_npc.global_position.z < 1.65, "NPC blocked by solid wall and NEVER ghosts through (final_z=%.2f < wall_z=2.0)" % test_npc.global_position.z)
+	wall_test_root.queue_free()
 
 	if is_instance_valid(ls):
 		ls.queue_free()

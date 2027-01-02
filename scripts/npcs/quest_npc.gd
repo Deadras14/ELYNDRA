@@ -51,6 +51,7 @@ var _anim_player: AnimationPlayer = null
 var _anim_tree: AnimationTree = null
 var _anim_playback: AnimationNodeStateMachinePlayback = null
 var _nav_agent: NavigationAgent3D = null
+var _body_collider: StaticBody3D = null
 var _quest_beacon: MeshInstance3D
 var _clock: float = 0.0
 var _current_anim: String = "Idle"
@@ -197,9 +198,14 @@ func _default_wander_radius_for_role() -> float:
 
 func _pick_wander_destination() -> Vector2:
 	var anchor: Vector2 = profile.work_pos if profile != null else _spawn_anchor_xz
-	var ang: float = _rng.randf_range(0.0, TAU)
-	var r: float = _rng.randf_range(maxf(wander_radius * 0.4, 0.7), maxf(wander_radius, 0.9))
-	return anchor + Vector2(cos(ang) * r, sin(ang) * r)
+	var cur := Vector2(global_position.x, global_position.z)
+	for _attempt in range(6):
+		var ang: float = _rng.randf_range(0.0, TAU)
+		var r: float = _rng.randf_range(maxf(wander_radius * 0.4, 0.7), maxf(wander_radius, 0.9))
+		var cand: Vector2 = anchor + Vector2(cos(ang) * r, sin(ang) * r)
+		if not _is_segment_blocked_by_solid(cur, cand):
+			return cand
+	return anchor
 
 
 func get_shop_items() -> Array[Dictionary]:
@@ -424,6 +430,20 @@ func _build_npc_visual() -> void:
 	sph.radius = 2.4
 	col.shape = sph
 	add_child(col)
+
+	# Solid physical body collider so player/props cannot ghost through NPCs
+	_body_collider = StaticBody3D.new()
+	_body_collider.name = "NPCBodyCollider"
+	_body_collider.collision_layer = 1
+	_body_collider.collision_mask = 0
+	var bcol := CollisionShape3D.new()
+	var bcap := CapsuleShape3D.new()
+	bcap.radius = 0.34
+	bcap.height = 1.72
+	bcol.shape = bcap
+	bcol.position = Vector3(0.0, 0.86, 0.0)
+	_body_collider.add_child(bcol)
+	add_child(_body_collider)
 
 
 func _load_realistic_3d_model() -> bool:
@@ -716,8 +736,61 @@ func _step_toward_xz(target_xz: Vector2, speed: float, delta: float) -> void:
 			var dist: float = diff.length()
 			if dist > 0.001 and dist < 1.15:
 				next_xz += diff.normalized() * (1.15 - dist) * 0.35
+
+	# Solid obstacle collision check: NPCs must NEVER pass through walls, buildings, rocks, or trees like ghosts
+	var step_vec: Vector2 = next_xz - cur
+	var step_len: float = step_vec.length()
+	if step_len > 0.0005:
+		var dir2: Vector2 = step_vec / step_len
+		var look_dist: float = maxf(step_len + 0.58, 0.72)
+		if _is_segment_blocked_by_solid(cur, cur + dir2 * look_dist):
+			# Attempt smooth tangent detour around the solid obstacle
+			var found_detour: bool = false
+			for ang_deg in [50.0, -50.0, 88.0, -88.0]:
+				var alt_dir: Vector2 = dir2.rotated(deg_to_rad(ang_deg))
+				if not _is_segment_blocked_by_solid(cur, cur + alt_dir * look_dist):
+					next_xz = cur + alt_dir * step_len
+					found_detour = true
+					break
+			if not found_detour:
+				# Completely blocked by solid obstacle — stop cleanly rather than ghosting through
+				if behavior_state == "NPC_WANDERING":
+					_has_move_target = false
+					_wander_wait_timer = 1.6
+					_set_state("NPC_WAITING")
+				return
+
 	var move_d: Vector2 = next_xz - cur
 	if move_d.length() > 0.001:
 		rotation.y = lerp_angle(rotation.y, atan2(move_d.x, move_d.y), clampf(delta * 8.0, 0.0, 1.0))
 	var gy: float = float(_height_sampler.call(next_xz.x, next_xz.y)) if _height_sampler.is_valid() else global_position.y
 	global_position = Vector3(next_xz.x, gy, next_xz.y)
+
+
+func _is_segment_blocked_by_solid(from_xz: Vector2, to_xz: Vector2) -> bool:
+	if not is_inside_tree() or get_world_3d() == null:
+		return false
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	if space == null:
+		return false
+	var excludes: Array[RID] = [get_rid()]
+	if _body_collider != null and is_instance_valid(_body_collider):
+		excludes.append(_body_collider.get_rid())
+	if _player_ref != null and is_instance_valid(_player_ref) and _player_ref is CollisionObject3D:
+		excludes.append((_player_ref as CollisionObject3D).get_rid())
+	var y_base: float = global_position.y
+	for h_off in [0.50, 1.15]:
+		var p_from := Vector3(from_xz.x, y_base + h_off, from_xz.y)
+		var p_to := Vector3(to_xz.x, y_base + h_off, to_xz.y)
+		if p_from.distance_squared_to(p_to) < 0.0004:
+			continue
+		var q := PhysicsRayQueryParameters3D.create(p_from, p_to, 1, excludes)
+		q.collide_with_areas = false
+		q.collide_with_bodies = true
+		var hit: Dictionary = space.intersect_ray(q)
+		if not hit.is_empty():
+			var col_obj: Object = hit.get("collider", null)
+			if col_obj != null and col_obj is Node and (col_obj as Node).name == "TerrainCollision":
+				continue
+			return true
+	return false

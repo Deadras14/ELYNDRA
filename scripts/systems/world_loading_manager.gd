@@ -32,6 +32,7 @@ var _loading_threaded: bool = false
 var _elapsed: float = 0.0
 var _world_instance: Node = null
 var _failed: bool = false
+var _suppressed_layers: Array[CanvasLayer] = []
 
 
 func begin_load(scene_path: String) -> bool:
@@ -110,8 +111,10 @@ func _run_staged_world_initialization(packed: PackedScene) -> void:
 		return
 	_world_instance = inst
 
-	# Add world to root behind the LoadingScreen so _ready() initializes everything safely
+	# Add world to root behind the LoadingScreen & immediately suppress all world CanvasLayers
+	# (CombatHUD, MobileControls, PauseMenu) so zero gameplay buttons bleed through during loading.
 	tree.root.add_child(_world_instance)
+	_suppress_world_canvas_layers(_world_instance)
 	await tree.process_frame
 	if not is_inside_tree() or not is_instance_valid(_world_instance):
 		return
@@ -150,10 +153,37 @@ func _run_staged_world_initialization(packed: PackedScene) -> void:
 		_fail("World readiness check failed (%s)" % ", ".join(PackedStringArray(missing)))
 		return
 
-	# Stage 7: Enter World — promote world to current_scene BEFORE fading out loading screen
+	# Stage 7: Enter World — promote world to current_scene; HUD layers stay hidden until reveal_world_ui()
 	_set_stage(Stage.ENTER_WORLD, "ENTERING ELYNDRA...", 1.0)
 	tree.current_scene = _world_instance
 	load_completed.emit(_world_instance)
+
+
+func reveal_world_ui() -> void:
+	for cl in _suppressed_layers:
+		if is_instance_valid(cl):
+			cl.visible = true
+	_suppressed_layers.clear()
+
+
+func are_world_huds_suppressed() -> bool:
+	return not _suppressed_layers.is_empty()
+
+
+func _suppress_world_canvas_layers(world_root: Node) -> void:
+	_suppressed_layers.clear()
+	if world_root == null or not is_instance_valid(world_root):
+		return
+	var stack: Array[Node] = [world_root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is CanvasLayer:
+			var cl: CanvasLayer = n as CanvasLayer
+			if cl.visible:
+				cl.visible = false
+				_suppressed_layers.append(cl)
+		for c in n.get_children():
+			stack.append(c)
 
 
 static func verify_world_readiness(world_root: Node) -> Dictionary:

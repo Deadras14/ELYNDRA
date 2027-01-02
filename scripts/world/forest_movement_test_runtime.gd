@@ -701,3 +701,18 @@ func _spawn_player_and_hud() -> void:
 	hud.name = "MobileControls"
 	add_child(hud)
 	hud.bind_player(player)
+
+	var combat_hud := CombatHUD.new()
+	combat_hud.name = "CombatHUD"
+	add_child(combat_hud)
+	combat_hud.bind_actors(player, null, null)
+
+	var combat_feedback := CombatFeedback.new()
+	combat_feedback.name = "CombatFeedback"
+	add_child(combat_feedback)
+	combat_feedback.bind_player(player)
+
+	var sfx_bank := CombatSFXBank.new()
+	sfx_bank.name = "CombatSFXBank"
+	add_child(sfx_bank)
+	sfx_bank.bind_feedback(combat_feedback, player.get_ability_controller())

@@ -399,13 +399,16 @@ func _build_utility_pill() -> void:
 	_utility_row.offset_bottom = 48.0
 	_utility_row.alignment = BoxContainer.ALIGNMENT_END
 	_utility_row.add_theme_constant_override("separation", 6)
+	_utility_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_utility_row)
 
 	var bag_btn: Button = _make_pill_button("Bag [I]")
+	bag_btn.name = "BagButton"
 	bag_btn.pressed.connect(func() -> void: _toggle_drawer("Inventory"))
 	_utility_row.add_child(bag_btn)
 
 	var gear_btn: Button = _make_pill_button("Gear [C]")
+	gear_btn.name = "GearButton"
 	gear_btn.pressed.connect(func() -> void: _toggle_drawer("Equipment"))
 	_utility_row.add_child(gear_btn)
 
@@ -699,6 +702,7 @@ func _build_ability_bar() -> void:
 	_ability_row.offset_bottom = -28.0
 	_ability_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_ability_row.add_theme_constant_override("separation", 10)
+	_ability_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_ability_row)
 
 	var defs: Array = [

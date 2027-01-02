@@ -210,13 +210,18 @@ func _build_ui() -> void:
 	dodge_btn.button_down.connect(func() -> void:
 		if _player != null:
 			_player.trigger_dodge()
-			_dodge_cd_timer = 0.75
+			if _player.get_current_state() == "dodge":
+				_dodge_cd_timer = _player.dodge_duration + _player.dodge_cooldown
 	)
 
 	var jump_btn: TextureButton = _make_medallion_button("ActionJumpBtn", ART_DIR + "btn_jump.svg", Vector2(-274.0, -98.0), 60.0, Color(1.05, 1.22, 0.92))
 	jump_btn.button_down.connect(func() -> void:
 		if _player != null:
 			_player.trigger_jump()
+	)
+	jump_btn.button_up.connect(func() -> void:
+		if _player != null:
+			_player.release_jump()
 	)
 
 	_sprint_btn = _make_medallion_button("ActionSprintBtn", ART_DIR + "btn_sprint.svg", Vector2(-272.0, -162.0), 54.0, Color(1.10, 1.25, 0.88))
@@ -238,6 +243,7 @@ func _build_ui() -> void:
 
 	# Compact top-right Swap button aligned with CombatHUD utility pill
 	var hero_btn: Button = _make_pill_button("Swap", Vector2(-86.0, 16.0), Vector2(70.0, 32.0), true)
+	hero_btn.name = "SwapHeroButton"
 	hero_btn.pressed.connect(func() -> void:
 		if _player != null:
 			_player.toggle_character()
@@ -273,10 +279,10 @@ func _make_medallion_button(node_name: String, tex_path: String, btn_offset: Vec
 		tw.parallel().tween_property(btn, "modulate", active_tint, 0.06)
 	)
 	btn.button_up.connect(func() -> void:
-		var target_col: Color = Color(1.22, 1.28, 0.92) if (btn.toggle_mode and btn.button_pressed) else Color.WHITE
 		var tw: Tween = btn.create_tween()
 		tw.tween_property(btn, "scale", Vector2.ONE, 0.10).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
-		tw.parallel().tween_property(btn, "modulate", target_col, 0.10)
+		if not btn.toggle_mode:
+			tw.parallel().tween_property(btn, "modulate", Color.WHITE, 0.10)
 	)
 	add_child(btn)
 	_action_controls.append(btn)

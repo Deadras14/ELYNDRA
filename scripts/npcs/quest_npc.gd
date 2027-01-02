@@ -25,6 +25,10 @@ signal npc_social_interaction(npc_id: String, partner_id: String)
 @export var anim_cull_distance: float = 28.0
 @export var lod_visibility_distance: float = 52.0
 @export var social_cooldown: float = 16.0
+@export var wander_radius: float = -1.0 # <0 auto-selects role-appropriate wander radius
+
+const WALK_SPEED_THRESHOLD: float = 0.12
+const RUN_SPEED_THRESHOLD: float = 2.85
 
 const NPC_ANIM_CLIPS: Array[String] = [
 	"Idle", "Walking", "Running", "Talking", "Greeting",
@@ -53,6 +57,11 @@ var _current_anim: String = "Idle"
 var _gesture_timer: float = 0.0
 var _greet_cooldown: float = 0.0
 var _last_nav_goal: Vector3 = Vector3(1e+6, 1e+6, 1e+6)
+var _spawn_anchor_xz: Vector2 = Vector2.ZERO
+var _wander_wait_timer: float = 0.0
+var _current_horiz_speed: float = 0.0
+var _prev_xz: Vector2 = Vector2.ZERO
+var _rng := RandomNumberGenerator.new()
 
 var _move_target_xz: Vector2 = Vector2.ZERO
 var _has_move_target: bool = false
@@ -79,6 +88,12 @@ func _ready() -> void:
 	super._ready()
 	add_to_group("quest_npc")
 	add_to_group("living_npc")
+	_rng.randomize()
+	_spawn_anchor_xz = Vector2(global_position.x, global_position.z)
+	_prev_xz = _spawn_anchor_xz
+	if wander_radius < 0.0:
+		wander_radius = _default_wander_radius_for_role()
+	_wander_wait_timer = _rng.randf_range(2.5, 5.5)
 	_build_navigation()
 	_build_npc_visual()
 	_sync_animation_for_state(behavior_state)
@@ -150,7 +165,41 @@ func get_debug_info() -> Dictionary:
 		"has_animation_tree": _anim_tree != null,
 		"has_nav_agent": _nav_agent != null,
 		"current_anim": _current_anim,
+		"horiz_speed": _current_horiz_speed,
+		"wander_radius": wander_radius,
 	}
+
+
+func get_horizontal_speed() -> float:
+	return _current_horiz_speed
+
+
+func _default_wander_radius_for_role() -> float:
+	var occ: String = profile.occupation if profile != null else "Quest Giver"
+	match occ:
+		"Villager":
+			return 4.5
+		"Farmer":
+			return 3.4
+		"Healer":
+			return 2.2
+		"Royal":
+			return 2.6
+		"Merchant":
+			return 1.3
+		"Blacksmith":
+			return 1.6
+		"Guard", "Traveler":
+			return 0.0
+		_:
+			return 1.8
+
+
+func _pick_wander_destination() -> Vector2:
+	var anchor: Vector2 = profile.work_pos if profile != null else _spawn_anchor_xz
+	var ang: float = _rng.randf_range(0.0, TAU)
+	var r: float = _rng.randf_range(maxf(wander_radius * 0.4, 0.7), maxf(wander_radius, 0.9))
+	return anchor + Vector2(cos(ang) * r, sin(ang) * r)
 
 
 func get_shop_items() -> Array[Dictionary]:
@@ -245,7 +294,12 @@ func evaluate_schedule(hour: int) -> void:
 	_scheduled_arrival_state = target_state
 
 	if (target_state == "NPC_PATROLLING" or target_state == "NPC_TRAVELING") and not profile.patrol_waypoints.is_empty():
-		_move_target_xz = profile.patrol_waypoints[_patrol_index % profile.patrol_waypoints.size()]
+		var cur_xz := Vector2(global_position.x, global_position.z)
+		var wp: Vector2 = profile.patrol_waypoints[_patrol_index % profile.patrol_waypoints.size()]
+		if cur_xz.distance_to(wp) <= 0.55 and profile.patrol_waypoints.size() > 1:
+			_patrol_index = (_patrol_index + 1) % profile.patrol_waypoints.size()
+			wp = profile.patrol_waypoints[_patrol_index]
+		_move_target_xz = wp
 		_has_move_target = true
 		_set_state(target_state)
 		return
@@ -466,7 +520,7 @@ func _build_animation_tree(ap: AnimationPlayer) -> void:
 
 func _map_state_to_anim(st: String) -> String:
 	match st:
-		"NPC_WALKING", "NPC_PATROLLING", "NPC_TRAVELING", "NPC_ESCORTING":
+		"NPC_WALKING", "NPC_WANDERING", "NPC_RETURNING_HOME", "NPC_PATROLLING", "NPC_TRAVELING", "NPC_ESCORTING":
 			return "Walking"
 		"NPC_FLEEING", "NPC_RUNNING":
 			return "Running"
@@ -488,6 +542,39 @@ func _map_state_to_anim(st: String) -> String:
 			return "Interacting"
 		_:
 			return "Idle"
+
+
+func _sync_animation_to_velocity(horiz_speed: float) -> void:
+	if _gesture_timer > 0.0:
+		return
+	var desired_clip: String = "Idle"
+	if horiz_speed >= RUN_SPEED_THRESHOLD:
+		desired_clip = "Running"
+	elif horiz_speed > WALK_SPEED_THRESHOLD:
+		desired_clip = "Walking"
+	else:
+		match behavior_state:
+			"NPC_TALKING", "NPC_SOCIALIZING", "NPC_TRADING":
+				desired_clip = "Talking"
+			"NPC_WORKING":
+				desired_clip = "Working"
+			"NPC_INTERACTING":
+				desired_clip = "Interacting"
+			"NPC_RESTING", "NPC_SLEEPING", "NPC_SITTING":
+				desired_clip = "Sitting"
+			_:
+				desired_clip = "Idle"
+
+	if _anim_player != null:
+		if desired_clip == "Walking":
+			_anim_player.speed_scale = clampf(horiz_speed / 2.0, 0.72, 1.35)
+		elif desired_clip == "Running":
+			_anim_player.speed_scale = clampf(horiz_speed / 3.4, 0.85, 1.35)
+		else:
+			_anim_player.speed_scale = 1.0
+
+	if desired_clip != _current_anim:
+		_travel_animation(desired_clip)
 
 
 func _sync_animation_for_state(st: String) -> void:
@@ -556,23 +643,41 @@ func _process(delta: float) -> void:
 				_step_toward_xz(target_xz, escort_speed, delta)
 		return
 
-	# Schedule / Patrol / Travel / Flee movement
+	# Schedule / Patrol / Travel / Wander / Return-Home / Flee movement
+	var prev_pos_xz := Vector2(global_position.x, global_position.z)
 	if _has_move_target:
 		if _patrol_pause > 0.0:
 			_patrol_pause = maxf(_patrol_pause - delta, 0.0)
-			return
-		var spd: float = (profile.walk_speed if profile != null else 2.1) * (1.55 if behavior_state == "NPC_FLEEING" else 1.0)
-		var cur_p := Vector2(global_position.x, global_position.z)
-		if cur_p.distance_to(_move_target_xz) <= 0.45:
-			if (behavior_state == "NPC_PATROLLING" or behavior_state == "NPC_TRAVELING") and profile != null and not profile.patrol_waypoints.is_empty():
-				_patrol_index = (_patrol_index + 1) % profile.patrol_waypoints.size()
-				_move_target_xz = profile.patrol_waypoints[_patrol_index]
-				_patrol_pause = 2.5
-			else:
-				_has_move_target = false
-				_set_state(_scheduled_arrival_state)
 		else:
-			_step_toward_xz(_move_target_xz, spd, delta)
+			var spd: float = (profile.walk_speed if profile != null else 2.1) * (1.55 if (behavior_state == "NPC_FLEEING" or behavior_state == "NPC_RUNNING") else 1.0)
+			var cur_p := Vector2(global_position.x, global_position.z)
+			if cur_p.distance_to(_move_target_xz) <= 0.45:
+				if (behavior_state == "NPC_PATROLLING" or behavior_state == "NPC_TRAVELING") and profile != null and not profile.patrol_waypoints.is_empty():
+					_patrol_index = (_patrol_index + 1) % profile.patrol_waypoints.size()
+					_move_target_xz = profile.patrol_waypoints[_patrol_index]
+					_patrol_pause = 2.5
+				elif behavior_state == "NPC_WANDERING":
+					_has_move_target = false
+					_wander_wait_timer = _rng.randf_range(3.5, 6.5)
+					_set_state("NPC_WAITING")
+				else:
+					_has_move_target = false
+					_set_state(_scheduled_arrival_state)
+			else:
+				_step_toward_xz(_move_target_xz, spd, delta)
+	elif wander_radius > 0.5 and (behavior_state == "NPC_IDLE" or behavior_state == "NPC_WAITING"):
+		_wander_wait_timer = maxf(_wander_wait_timer - delta, 0.0)
+		if _wander_wait_timer <= 0.0:
+			_move_target_xz = _pick_wander_destination()
+			_has_move_target = true
+			_scheduled_arrival_state = "NPC_IDLE"
+			_set_state("NPC_WANDERING")
+
+	# Velocity-synchronized animation (prevents walking-in-place and idle-sliding)
+	var new_pos_xz := Vector2(global_position.x, global_position.z)
+	_current_horiz_speed = new_pos_xz.distance_to(prev_pos_xz) / maxf(delta, 0.001)
+	_prev_xz = new_pos_xz
+	_sync_animation_to_velocity(_current_horiz_speed)
 
 	# Lightweight social interaction check when socializing in community area
 	if full_sim and behavior_state == "NPC_SOCIALIZING" and _social_cd_timer <= 0.0:
@@ -601,6 +706,16 @@ func _step_toward_xz(target_xz: Vector2, speed: float, delta: float) -> void:
 				var next_pt: Vector3 = _nav_agent.get_next_path_position()
 				steer_xz = Vector2(next_pt.x, next_pt.z)
 	var next_xz: Vector2 = cur.move_toward(steer_xz, speed * delta)
+	# Soft NPC-to-NPC collision avoidance to prevent overcrowding & bumping
+	if is_inside_tree():
+		for n in get_tree().get_nodes_in_group("living_npc"):
+			if n == self or not (n is Node3D):
+				continue
+			var other_p: Vector3 = (n as Node3D).global_position
+			var diff := Vector2(next_xz.x - other_p.x, next_xz.y - other_p.z)
+			var dist: float = diff.length()
+			if dist > 0.001 and dist < 1.15:
+				next_xz += diff.normalized() * (1.15 - dist) * 0.35
 	var move_d: Vector2 = next_xz - cur
 	if move_d.length() > 0.001:
 		rotation.y = lerp_angle(rotation.y, atan2(move_d.x, move_d.y), clampf(delta * 8.0, 0.0, 1.0))

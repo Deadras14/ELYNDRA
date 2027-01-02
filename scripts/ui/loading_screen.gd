@@ -46,6 +46,9 @@ var _finishing_transition: bool = false
 var _finish_hold_timer: float = 0.0
 var _loaded_scene: PackedScene = null
 var _load_failed: bool = false
+var _loader_mgr: WorldLoadingManager = null
+var _stage_text: String = "INITIALIZING WORLD..."
+var _overlay_layer: CanvasLayer = null
 
 
 static func transition_to(tree: SceneTree, target_scene_path: String, title_text: String = "THE VERDANT REACH") -> Error:
@@ -58,12 +61,23 @@ static func transition_to(tree: SceneTree, target_scene_path: String, title_text
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	z_index = 4000
+	_loader_mgr = WorldLoadingManager.new()
+	_loader_mgr.name = "WorldLoadingManager"
+	_loader_mgr.stage_changed.connect(_on_loader_stage_changed)
+	_loader_mgr.load_completed.connect(_on_loader_completed)
+	_loader_mgr.load_failed.connect(_on_loader_failed)
+	add_child(_loader_mgr)
 	_build_3d_sanctuary_backdrop()
 	_build_ui_overlay()
 	modulate.a = 0.0
 	var tw: Tween = create_tween()
-	tw.tween_property(self, "modulate:a", 1.0, 0.35).set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "modulate:a", 1.0, 0.30).set_ease(Tween.EASE_OUT)
 	start_threaded_load(pending_target_path, pending_title)
+
+
+func get_loading_manager() -> WorldLoadingManager:
+	return _loader_mgr
 
 
 func start_threaded_load(scene_path: String, title_text: String = "THE VERDANT REACH") -> bool:
@@ -75,27 +89,42 @@ func start_threaded_load(scene_path: String, title_text: String = "THE VERDANT R
 	_loaded_scene = null
 	_display_pct = 0.0
 	_target_pct = 0.0
+	_stage_text = "INITIALIZING WORLD..."
 	if _title_label != null:
 		_title_label.text = "ENTERING %s" % title_text.to_upper()
 	if _status_label != null:
-		_status_label.text = "Initializing World..."
+		_status_label.text = _stage_text
 	if _error_label != null:
 		_error_label.visible = false
 	if _retry_btn != null:
 		_retry_btn.visible = false
 	_apply_progress_visual(0.0)
 
-	if _target_path.is_empty() or not ResourceLoader.exists(_target_path):
-		_handle_load_error("Scene resource not found: %s" % _target_path)
+	if _loader_mgr == null:
+		_handle_load_error("WorldLoadingManager not initialized.")
 		return false
+	var ok: bool = _loader_mgr.begin_load(_target_path)
+	_loading_active = ok
+	return ok
 
-	var err: Error = ResourceLoader.load_threaded_request(_target_path, "PackedScene", false)
-	if err != OK:
-		_handle_load_error("Failed to start threaded load (error %d)" % int(err))
-		return false
 
-	_loading_active = true
-	return true
+func _on_loader_stage_changed(_stage_idx: int, stage_label: String, progress: float) -> void:
+	_stage_text = stage_label
+	_target_pct = maxf(_target_pct, clampf(progress, 0.0, 1.0))
+	if _status_label != null:
+		_status_label.text = _stage_text
+
+
+func _on_loader_completed(_world_node: Node) -> void:
+	_loading_active = false
+	_target_pct = 1.0
+	_stage_text = "ENTERING ELYNDRA..."
+	_finishing_transition = true
+	_finish_hold_timer = 0.0
+
+
+func _on_loader_failed(error_message: String) -> void:
+	_handle_load_error(error_message)
 
 
 func is_loading_failed() -> bool:
@@ -126,48 +155,27 @@ func _process(delta: float) -> void:
 			m.position.y = vp_h + 12.0
 
 	if _finishing_transition:
-		_display_pct = move_toward(_display_pct, 1.0, delta * 2.2)
+		_display_pct = move_toward(_display_pct, 1.0, delta * 2.4)
 		_apply_progress_visual(_display_pct)
 		if _display_pct >= 0.999:
 			_apply_progress_visual(1.0)
 			_finish_hold_timer += delta
-			if _finish_hold_timer >= 0.30 and _loaded_scene != null:
+			if _finish_hold_timer >= 0.25:
 				_finishing_transition = false
-				var target_packed: PackedScene = _loaded_scene
-				_loaded_scene = null
 				var fade_tw: Tween = create_tween()
-				fade_tw.tween_property(self, "modulate:a", 0.0, 0.22).set_ease(Tween.EASE_IN)
+				fade_tw.tween_property(self, "modulate:a", 0.0, 0.25).set_ease(Tween.EASE_IN)
 				fade_tw.finished.connect(func() -> void:
-					if is_inside_tree() and target_packed != null:
-						get_tree().change_scene_to_packed(target_packed)
+					if is_inside_tree():
+						queue_free()
 				)
 		return
 
 	if not _loading_active:
 		return
 
-	var progress: Array = []
-	var status: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(_target_path, progress)
-	match status:
-		ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			var real_pct: float = clampf(float(progress[0]) if not progress.is_empty() else 0.0, 0.0, 0.99)
-			_target_pct = maxf(_target_pct, real_pct)
-			_display_pct = move_toward(_display_pct, _target_pct, delta * 1.6)
-			_apply_progress_visual(_display_pct)
-		ResourceLoader.THREAD_LOAD_LOADED:
-			_loading_active = false
-			var packed: PackedScene = ResourceLoader.load_threaded_get(_target_path) as PackedScene
-			if packed == null:
-				_handle_load_error("Loaded resource is not a valid PackedScene.")
-				return
-			# Hold transition until the progress bar visibly reaches 100% and fades cleanly
-			_loaded_scene = packed
-			_target_pct = 1.0
-			_finishing_transition = true
-			_finish_hold_timer = 0.0
-		ResourceLoader.THREAD_LOAD_FAILED, ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			_loading_active = false
-			_handle_load_error("Failed to load scene: %s" % _target_path)
+	# Smoothly advance displayed percentage toward real completed WorldLoadingManager stage
+	_display_pct = move_toward(_display_pct, minf(_target_pct, 0.99), delta * 1.8)
+	_apply_progress_visual(_display_pct)
 
 
 func _update_progress(ratio: float) -> void:
@@ -183,18 +191,7 @@ func _apply_progress_visual(ratio: float) -> void:
 	if _pct_label != null:
 		_pct_label.text = "%d%%" % pct_int
 	if _status_label != null:
-		if pct_int < 18:
-			_status_label.text = "Initializing World..."
-		elif pct_int < 40:
-			_status_label.text = "Preparing Environment..."
-		elif pct_int < 65:
-			_status_label.text = "Loading Animations..."
-		elif pct_int < 88:
-			_status_label.text = "Preparing Game Systems..."
-		elif pct_int < 100:
-			_status_label.text = "Synchronizing World..."
-		else:
-			_status_label.text = "Almost Ready..."
+		_status_label.text = _stage_text
 
 
 func _handle_load_error(msg: String) -> void:

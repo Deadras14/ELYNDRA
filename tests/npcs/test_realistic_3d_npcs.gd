@@ -92,6 +92,7 @@ func _run_all() -> void:
 		bram.play_gesture("Pointing", 1.0)
 		_check(str(bram.get_debug_info().get("current_anim", "")) == "Pointing", "NPC plays Pointing gesture cleanly")
 	if hal != null:
+		await _step(12)
 		_check(str(hal.get_debug_info().get("current_anim", "")) == "Walking", "Patrolling Guard maps to Walking animation")
 
 	# 4. Verify distance-based AnimationTree culling

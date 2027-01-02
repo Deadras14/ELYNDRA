@@ -19,7 +19,7 @@ const CLIP_CANDIDATES := {
 	"fall": ["mixamo/falling_idle", "Fall", "ANIM_FALL_LOOP"],
 	"land": ["mixamo/falling_to_landing", "ANIM_LAND_SOFT", "Land"],
 	"land_roll": ["mixamo/falling_to_roll", "ANIM_DODGE_FORWARD"],
-	"dodge_fwd": ["ANIM_DODGE_FORWARD", "mixamo/falling_to_roll"],
+	"dodge_fwd": ["mixamo/falling_to_roll", "ANIM_DODGE_FORWARD"],
 	"dodge_left": ["ANIM_DODGE_LEFT"],
 	"dodge_right": ["ANIM_DODGE_RIGHT"],
 	"standing_jump_mixamo": ["mixamo/standing_jump"],
@@ -48,7 +48,7 @@ const LOOPING_KEYS := ["idle", "walk", "run", "sprint", "fall", "crouch_idle", "
 @export var walk_speed_point := 2.4
 @export var run_speed_point := 5.2
 @export var sprint_speed_point := 8.2
-@export var blend_damp_speed := 10.0
+@export var blend_damp_speed := 18.0
 
 var anim_player: AnimationPlayer
 var anim_tree: AnimationTree
@@ -88,10 +88,9 @@ func setup(hero_root: Node, events_node: PlayerAnimationEvents = null) -> bool:
 		push_warning("PlayerAnimationController: missing idle clip on %s" % hero_root.name)
 		return false
 
-	if _resolved_clips.has("land"):
-		_plant_clip_feet(hero_root, _resolved_clips["land"] as StringName)
-	if _resolved_clips.has("land_roll"):
-		_plant_clip_feet(hero_root, _resolved_clips["land_roll"] as StringName)
+	for plant_key in ["land", "land_roll", "dodge_fwd"]:
+		if _resolved_clips.has(plant_key):
+			_plant_clip_feet(hero_root, _resolved_clips[plant_key] as StringName)
 
 	for key in CLIP_CANDIDATES.keys():
 		if _resolved_clips.has(key):
@@ -271,7 +270,15 @@ func update_locomotion(delta: float, horizontal_speed: float, vertical_velocity:
 		return
 
 	_smoothed_speed = move_toward(_smoothed_speed, horizontal_speed, blend_damp_speed * delta)
-	anim_tree.set("parameters/Locomotion/blend_position", _smoothed_speed)
+	anim_tree.set("parameters/Locomotion/loco_bs/blend_position", _smoothed_speed)
+	# Match locomotion playback speed to actual movement speed to eliminate foot sliding
+	var loco_scale: float = 1.0
+	if _smoothed_speed > 0.35:
+		if _smoothed_speed < run_speed_point:
+			loco_scale = clampf(_smoothed_speed / maxf(walk_speed_point, 0.5), 0.85, 1.15)
+		else:
+			loco_scale = clampf(_smoothed_speed / maxf(run_speed_point, 0.5), 0.92, 1.18)
+	anim_tree.set("parameters/Locomotion/time_scale/scale", loco_scale)
 
 	if _dodge_timer > 0.0:
 		_dodge_timer = maxf(_dodge_timer - delta, 0.0)
@@ -578,11 +585,12 @@ func _add_scaled_anim_state(sm: AnimationNodeStateMachine, state_name: StringNam
 func _build_animation_tree() -> void:
 	var sm := AnimationNodeStateMachine.new()
 
-	# Grounded BlendSpace1D: Idle -> Walk -> Run -> Sprint
+	# Grounded BlendSpace1D: Idle -> Walk -> Run -> Sprint (phase-synced + speed-scaled)
 	var bs := AnimationNodeBlendSpace1D.new()
 	bs.min_space = 0.0
 	bs.max_space = sprint_speed_point
 	bs.blend_mode = AnimationNodeBlendSpace1D.BLEND_MODE_INTERPOLATED
+	bs.sync = true
 
 	var pts := [
 		["idle", 0.0],
@@ -598,7 +606,13 @@ func _build_animation_tree() -> void:
 			node.animation = _resolved_clips[key]
 			bs.add_blend_point(node, pos, -1, StringName(key))
 
-	sm.add_node(&"Locomotion", bs, Vector2(0.0, 0.0))
+	var loco_bt := AnimationNodeBlendTree.new()
+	var loco_ts := AnimationNodeTimeScale.new()
+	loco_bt.add_node(&"loco_bs", bs, Vector2(-180.0, 0.0))
+	loco_bt.add_node(&"time_scale", loco_ts, Vector2(60.0, 0.0))
+	loco_bt.connect_node(&"time_scale", 0, &"loco_bs")
+	loco_bt.connect_node(&"output", 0, &"time_scale")
+	sm.add_node(&"Locomotion", loco_bt, Vector2(0.0, 0.0))
 
 	_add_scaled_anim_state(sm, &"Jump", "jump", Vector2(200.0, -90.0))
 	_add_anim_state(sm, &"Fall", "fall", Vector2(200.0, 0.0))

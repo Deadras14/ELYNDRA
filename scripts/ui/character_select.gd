@@ -42,6 +42,8 @@ var _mote_phases: Array[float] = []
 var _time: float = 0.0
 
 var _target_yaw: float = 0.0
+var _target_cam_dist: float = 3.85
+var _cam_dist: float = 3.85
 var _dragging: bool = false
 var _last_drag_x: float = 0.0
 
@@ -73,6 +75,7 @@ var _create_tint_name: String = "Classic"
 var _male_btn: Button
 var _female_btn: Button
 var _tint_label: Label
+var _tint_buttons: Dictionary = {}
 
 var _confirm_delete_panel: PanelContainer
 var _confirm_delete_label: Label
@@ -108,6 +111,13 @@ func _process(delta: float) -> void:
 		_preview_model.position.z = 0.0
 	if _preview_pivot != null:
 		_preview_pivot.rotation.y = lerp_angle(_preview_pivot.rotation.y, _target_yaw, clampf(12.0 * delta, 0.0, 1.0))
+	if _camera != null:
+		_cam_dist = lerpf(_cam_dist, _target_cam_dist, clampf(10.0 * delta, 0.0, 1.0))
+		var zoom_t: float = clampf((3.85 - _cam_dist) / 1.45, 0.0, 1.0)
+		var cam_y: float = lerpf(1.40, 1.56, zoom_t)
+		var look_y: float = lerpf(1.14, 1.42, zoom_t)
+		_camera.position = Vector3(0.0, cam_y, _cam_dist)
+		_camera.look_at(Vector3(0.0, look_y, 0.0), Vector3.UP)
 	if _motes_mm != null and _motes_mm.multimesh != null:
 		var mm: MultiMesh = _motes_mm.multimesh
 		for i in range(_mote_origins.size()):
@@ -133,6 +143,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				_last_drag_x = mb.position.x
 			elif not mb.pressed:
 				_dragging = false
+		elif mb.pressed and not _is_point_over_ui(mb.position):
+			if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
+				_target_cam_dist = clampf(_target_cam_dist - 0.30, 2.40, 4.30)
+			elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+				_target_cam_dist = clampf(_target_cam_dist + 0.30, 2.40, 4.30)
 	elif event is InputEventMouseMotion and _dragging:
 		var mm: InputEventMouseMotion = event as InputEventMouseMotion
 		var dx: float = mm.position.x - _last_drag_x
@@ -286,13 +301,13 @@ func _build_stage_grass() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 515
 	var xforms: Array[Transform3D] = []
-	for _i in range(180):
+	for _i in range(140):
 		var gx: float = rng.randf_range(-9.0, 9.0)
-		var gz: float = rng.randf_range(-9.5, 2.2)
-		if Vector2(gx, gz).length() < 2.15:
+		var gz: float = rng.randf_range(-9.5, -0.6)
+		if Vector2(gx, gz).length() < 3.15:
 			continue
-		var xz_s: float = rng.randf_range(0.60, 0.95)
-		var y_s: float = rng.randf_range(0.38, 0.62)
+		var xz_s: float = rng.randf_range(0.58, 0.90)
+		var y_s: float = rng.randf_range(0.34, 0.56)
 		var gbasis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(xz_s, y_s, xz_s))
 		xforms.append(Transform3D(gbasis, Vector3(gx, 0.0, gz)))
 	var mm := MultiMesh.new()
@@ -600,32 +615,45 @@ func _build_ui() -> void:
 	back_btn.pressed.connect(func() -> void: get_tree().change_scene_to_file(MAIN_MENU_SCENE_PATH))
 	lvbox.add_child(back_btn)
 
-	# Bottom-Center Rotation & Reset Controls
+	# Bottom-Center Rotation, Zoom & Camera Reset Controls
 	_rot_row = HBoxContainer.new()
 	_rot_row.anchor_left = 0.5
 	_rot_row.anchor_right = 0.5
 	_rot_row.anchor_top = 1.0
 	_rot_row.anchor_bottom = 1.0
-	_rot_row.offset_left = -132.0
-	_rot_row.offset_right = 132.0
+	_rot_row.offset_left = -195.0
+	_rot_row.offset_right = 195.0
 	_rot_row.offset_top = -46.0
 	_rot_row.offset_bottom = -14.0
 	_rot_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_rot_row.add_theme_constant_override("separation", 8)
+	_rot_row.add_theme_constant_override("separation", 6)
 	_ui_layer.add_child(_rot_row)
 
-	var rot_l: Button = _make_button("RotateLeftButton", "◀ Rotate")
-	rot_l.custom_minimum_size = Vector2(86.0, 30.0)
+	var rot_l: Button = _make_button("RotateLeftButton", "◀")
+	rot_l.custom_minimum_size = Vector2(44.0, 30.0)
 	rot_l.pressed.connect(func() -> void: _target_yaw -= 0.65)
 	_rot_row.add_child(rot_l)
 
+	var zoom_in: Button = _make_button("ZoomInButton", "Zoom +")
+	zoom_in.custom_minimum_size = Vector2(66.0, 30.0)
+	zoom_in.pressed.connect(func() -> void: _target_cam_dist = clampf(_target_cam_dist - 0.45, 2.40, 4.30))
+	_rot_row.add_child(zoom_in)
+
 	var reset_rot: Button = _make_button("ResetRotationButton", "↺ Reset")
-	reset_rot.custom_minimum_size = Vector2(72.0, 30.0)
-	reset_rot.pressed.connect(func() -> void: _target_yaw = 0.0)
+	reset_rot.custom_minimum_size = Vector2(70.0, 30.0)
+	reset_rot.pressed.connect(func() -> void:
+		_target_yaw = 0.0
+		_target_cam_dist = 3.85
+	)
 	_rot_row.add_child(reset_rot)
 
-	var rot_r: Button = _make_button("RotateRightButton", "Rotate ▶")
-	rot_r.custom_minimum_size = Vector2(86.0, 30.0)
+	var zoom_out: Button = _make_button("ZoomOutButton", "Zoom −")
+	zoom_out.custom_minimum_size = Vector2(66.0, 30.0)
+	zoom_out.pressed.connect(func() -> void: _target_cam_dist = clampf(_target_cam_dist + 0.45, 2.40, 4.30))
+	_rot_row.add_child(zoom_out)
+
+	var rot_r: Button = _make_button("RotateRightButton", "▶")
+	rot_r.custom_minimum_size = Vector2(44.0, 30.0)
 	rot_r.pressed.connect(func() -> void: _target_yaw += 0.65)
 	_rot_row.add_child(rot_r)
 
@@ -809,7 +837,8 @@ func _build_create_panel() -> void:
 	_male_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_male_btn.pressed.connect(func() -> void:
 		_create_is_male = true
-		_preview_hero_model(_create_is_male, _create_tint_name)
+		_refresh_create_highlights()
+		_preview_hero_model(_create_is_male, _create_tint_name, true)
 	)
 	model_row.add_child(_male_btn)
 
@@ -817,19 +846,36 @@ func _build_create_panel() -> void:
 	_female_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_female_btn.pressed.connect(func() -> void:
 		_create_is_male = false
-		_preview_hero_model(_create_is_male, _create_tint_name)
+		_refresh_create_highlights()
+		_preview_hero_model(_create_is_male, _create_tint_name, true)
 	)
 	model_row.add_child(_female_btn)
 
 	_tint_label = Label.new()
 	_tint_label.text = "Outfit Style: Classic"
 	_tint_label.add_theme_font_size_override("font_size", 11)
-	_tint_label.add_theme_color_override("font_color", Color(0.90, 0.92, 0.88))
+	_tint_label.add_theme_color_override("font_color", GOLD_BORDER)
 	cvbox.add_child(_tint_label)
 
-	var tint_btn: Button = _make_button("CycleTintButton", "Cycle Outfit Style ▶")
-	tint_btn.pressed.connect(_cycle_create_tint)
-	cvbox.add_child(tint_btn)
+	var tint_grid := GridContainer.new()
+	tint_grid.columns = 2
+	tint_grid.add_theme_constant_override("h_separation", 5)
+	tint_grid.add_theme_constant_override("v_separation", 5)
+	cvbox.add_child(tint_grid)
+	for t_key in CharacterProfileStore.OUTFIT_TINTS.keys():
+		var tname: String = String(t_key)
+		var tbtn: Button = _make_button("OutfitBtn_" + tname.replace(" ", "_"), tname)
+		tbtn.custom_minimum_size = Vector2(0.0, 26.0)
+		tbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tbtn.add_theme_font_size_override("font_size", 10)
+		tbtn.pressed.connect(func() -> void:
+			_create_tint_name = tname
+			_tint_label.text = "Outfit Style: %s" % tname
+			_refresh_create_highlights()
+			_preview_hero_model(_create_is_male, _create_tint_name, true)
+		)
+		tint_grid.add_child(tbtn)
+		_tint_buttons[tname] = tbtn
 
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -839,9 +885,19 @@ func _build_create_panel() -> void:
 	confirm_create.pressed.connect(_confirm_create_character)
 	cvbox.add_child(confirm_create)
 
+	var bottom_row := HBoxContainer.new()
+	bottom_row.add_theme_constant_override("separation", 6)
+	cvbox.add_child(bottom_row)
+
+	var reset_app_btn: Button = _make_button("ResetAppearanceButton", "Reset")
+	reset_app_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	reset_app_btn.pressed.connect(_reset_create_appearance)
+	bottom_row.add_child(reset_app_btn)
+
 	var cancel_create: Button = _make_button("CancelCreateButton", "Cancel")
+	cancel_create.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cancel_create.pressed.connect(_close_create_mode)
-	cvbox.add_child(cancel_create)
+	bottom_row.add_child(cancel_create)
 
 
 func _build_delete_confirm_modal() -> void:
@@ -1102,12 +1158,29 @@ func _open_create_mode() -> void:
 	_create_panel.visible = true
 	if _rot_row != null:
 		_rot_row.visible = true
+	_reset_create_appearance()
+
+
+func _reset_create_appearance() -> void:
 	_create_name_input.text = ""
 	_create_is_male = true
 	_create_tint_name = "Classic"
 	_tint_label.text = "Outfit Style: Classic"
 	_target_yaw = 0.0
+	_target_cam_dist = 3.85
+	_refresh_create_highlights()
 	_preview_hero_model(_create_is_male, _create_tint_name, false)
+
+
+func _refresh_create_highlights() -> void:
+	if _male_btn != null:
+		_male_btn.modulate = Color(1.22, 1.26, 0.94) if _create_is_male else Color(0.84, 0.86, 0.88)
+	if _female_btn != null:
+		_female_btn.modulate = Color(1.22, 1.26, 0.94) if not _create_is_male else Color(0.84, 0.86, 0.88)
+	for tname in _tint_buttons.keys():
+		var b: Button = _tint_buttons[tname] as Button
+		if b != null:
+			b.modulate = Color(1.24, 1.28, 0.94) if String(tname) == _create_tint_name else Color(0.84, 0.86, 0.88)
 
 
 func _close_create_mode() -> void:

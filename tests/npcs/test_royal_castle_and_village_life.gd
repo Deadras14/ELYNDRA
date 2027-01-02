@@ -112,7 +112,44 @@ func _run_all() -> void:
 		var loaded_st: Dictionary = store.get_npc_state("lady_seraphina")
 		_check(str(loaded_st.get("zone", "")) == "THRONE_ROOM", "CharacterStore persists and restores Royal NPC residence state")
 
-	# 4. WORLD ASSET & VISUAL INTEGRITY VALIDATOR (Zero untextured gray structures, zero glaring floating rectangles, zero broken NPCs)
+	# 4. PHASE 12 ASSET INTEGRATION VERIFICATION (AN Castle, Medieval Buildings, Ruins, LastWizard Interiors/Props/Knights/Fire VFX)
+	if castle != null:
+		var an_floor: Node3D = castle.find_child("Floor_0_0", true, false) as Node3D
+		var an_wall: Node3D = castle.find_child("NorthWall_0", true, false) as Node3D
+		var an_col: Node3D = castle.find_child("Column_-3_-6", true, false) as Node3D
+		var an_banner: Node3D = castle.find_child("EntranceBanner_-4", true, false) as Node3D
+		_check(an_floor != null and an_wall != null and an_col != null and an_banner != null, "AN Castle Vol4 modular floors, walls, columns, and banner stands built in Royal Castle")
+
+		var throne: Node3D = castle.find_child("QueenMedievalThrone", true, false) as Node3D
+		var fireplace: Node3D = castle.find_child("RoyalChamberFireplace", true, false) as Node3D
+		var council_tbl: Node3D = castle.find_child("CouncilTable", true, false) as Node3D
+		var candlestick: Node3D = castle.find_child("CouncilCandlestick", true, false) as Node3D
+		var wall_torch: Node3D = castle.find_child("CastleWallTorch_0", true, false) as Node3D
+		var fire_vfx: Node3D = castle.find_child("CastleFire_fireplace", true, false) as Node3D
+		_check(throne != null, "Medieval Throne GLB placed on Royal Castle dais")
+		_check(fireplace != null and council_tbl != null and candlestick != null and wall_torch != null, "LastWizard interior fireplace, council table, candlestick, and wall torches placed")
+		_check(fire_vfx != null, "CastleFireVFX flames active inside Royal Castle")
+
+	var avonmere: Node3D = world.find_child("AvonmereVillageHouse", true, false) as Node3D
+	var watchtower: Node3D = world.find_child("GraniteLegionWatchtower", true, false) as Node3D
+	var barracks: Node3D = world.find_child("WolfholdRoyalBarracks", true, false) as Node3D
+	_check(avonmere != null and watchtower != null and barracks != null, "Medieval Buildings Sampler (Avonmere House, Granite Watchtower, Wolfhold Barracks) placed in world")
+
+	var monolith: Node3D = world.find_child("ShrineEngravedMonolith", true, false) as Node3D
+	var temple_ruins: Node3D = world.find_child("AncientTempleRuins", true, false) as Node3D
+	var castle_ruins: Node3D = world.find_child("HighlandCastleRuins", true, false) as Node3D
+	var watermill: Node3D = world.find_child("BrookMedievalWatermill", true, false) as Node3D
+	_check(monolith != null and temple_ruins != null and castle_ruins != null and watermill != null, "Medieval Ruins GLBs (Engraved Stone, Temple Ruins, Castle Ruins, Watermill) placed in world")
+
+	var guard_w: QuestNPC = world.find_child("royal_guard_west", true, false) as QuestNPC
+	var guard_e: QuestNPC = world.find_child("royal_guard_east", true, false) as QuestNPC
+	if guard_w != null and guard_e != null:
+		var gw_info: Dictionary = guard_w.get_debug_info()
+		var ge_info: Dictionary = guard_e.get_debug_info()
+		_check(guard_w.model_path.ends_with("SK_Knight_Animated.glb") and guard_e.model_path.ends_with("SK_Knight_Animated.glb"), "Both Royal Guards use animated SK_Knight_Animated.glb")
+		_check(int(gw_info.get("bone_count", 0)) >= 60 and int(gw_info.get("animation_count", 0)) >= 4 and int(ge_info.get("animation_count", 0)) >= 4, "Knight Royal Guards have 67-bone rig and 4 animations (Idle, Walking, Attack, Death)")
+
+	# 5. WORLD ASSET & VISUAL INTEGRITY VALIDATOR (Zero untextured gray structures, zero glaring floating rectangles, zero broken NPCs)
 	var vrep: Dictionary = WorldAssetValidator.validate_world(world)
 	_check(bool(vrep.get("valid", false)), "WorldAssetValidator passed (meshes=%d, npcs=%d, issues=%s)" % [int(vrep.get("checked_meshes", 0)), int(vrep.get("checked_npcs", 0)), str(vrep.get("issues", []))])
 	_check((vrep.get("untextured_gray_structures", []) as Array).is_empty(), "Zero untextured flat-gray structures in Verdant Reach")

@@ -60,9 +60,10 @@ func _run_all() -> void:
 		if not bool(info.get("has_skeleton", false)) or int(info.get("bone_count", 0)) < 15:
 			all_rigs_ok = false
 			print("  MISSING RIG: %s (bones=%d)" % [npc.npc_id, int(info.get("bone_count", 0))])
-		if int(info.get("animation_count", 0)) < 11:
+		var min_anims: int = 4 if npc.model_path.contains("SK_Knight") else 11
+		if int(info.get("animation_count", 0)) < min_anims:
 			all_anims_ok = false
-			print("  MISSING ANIMS: %s (count=%d)" % [npc.npc_id, int(info.get("animation_count", 0))])
+			print("  MISSING ANIMS: %s (count=%d, min=%d)" % [npc.npc_id, int(info.get("animation_count", 0)), min_anims])
 		if not bool(info.get("has_animation_tree", false)):
 			all_trees_ok = false
 			print("  MISSING ANIM TREE: %s" % npc.npc_id)

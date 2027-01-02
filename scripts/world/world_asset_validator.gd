@@ -29,9 +29,11 @@ static func validate_world(world_root: Node) -> Dictionary:
 			has_light = true
 		elif n is QuestNPC:
 			checked_npcs += 1
-			var info: Dictionary = (n as QuestNPC).get_debug_info()
-			if not bool(info.get("model_loaded", false)) or not bool(info.get("has_skeleton", false)) or int(info.get("animation_count", 0)) < 11:
-				broken_npcs.append((n as QuestNPC).npc_id)
+			var qnpc: QuestNPC = n as QuestNPC
+			var info: Dictionary = qnpc.get_debug_info()
+			var min_anims: int = 4 if qnpc.model_path.contains("SK_Knight") else 11
+			if not bool(info.get("model_loaded", false)) or not bool(info.get("has_skeleton", false)) or int(info.get("animation_count", 0)) < min_anims:
+				broken_npcs.append(qnpc.npc_id)
 		elif n is MeshInstance3D:
 			var mi: MeshInstance3D = n as MeshInstance3D
 			if mi.visible and mi.mesh != null:

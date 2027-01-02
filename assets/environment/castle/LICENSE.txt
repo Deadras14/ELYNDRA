@@ -1,0 +1,23 @@
+AN GAME ASSETS - END USER LICENSE (v1.0, draft pending owner approval)
+
+GRANT: The purchaser may use the included 3D model files and textures
+("Assets") in an unlimited number of commercial and non-commercial projects
+(games, films, visualizations), including projects sold for revenue, as
+embedded/compiled parts of those projects.
+
+RESTRICTIONS: The purchaser may NOT (1) redistribute, resell, sublicense or
+give away the Assets in raw/source form, alone or bundled as a competing
+model/asset pack; (2) upload the Assets to stock libraries, asset stores or
+file-sharing sites; (3) use the Assets to train machine-learning/image models;
+(4) claim authorship of the Assets.
+
+OWNERSHIP: Copyright remains with AN Game Assets. This license is
+non-exclusive and non-transferable. Where a marketplace's standard license
+conflicts with this text, the marketplace license governs copies bought there.
+
+DISCLAIMER: The Assets are provided "AS IS", without warranty of any kind,
+express or implied, including but not limited to warranties of
+merchantability, fitness for a particular purpose, or non-infringement.
+To the maximum extent permitted by applicable law, AN Game Assets shall not
+be liable for any damages arising from the use of the Assets. Nothing in this
+license constitutes legal advice or a guarantee of any specific result.

@@ -33,10 +33,11 @@ const RUN_SPEED_THRESHOLD: float = 2.85
 
 const NPC_ANIM_CLIPS: Array[String] = [
 	"Idle", "Walking", "Running", "Talking", "Greeting",
-	"Waving", "Pointing", "Sitting", "Standing", "Working", "Interacting"
+	"Waving", "Pointing", "Sitting", "Standing", "Working", "Interacting",
+	"Attack", "Death"
 ]
 const NON_LOOPING_NPC_ANIMS: Array[String] = [
-	"Greeting", "Waving", "Pointing", "Standing", "Interacting"
+	"Greeting", "Waving", "Pointing", "Standing", "Interacting", "Attack", "Death"
 ]
 
 var behavior_state: String = "NPC_IDLE"
@@ -469,6 +470,10 @@ func _load_realistic_3d_model() -> bool:
 		inst.scale = Vector3.ONE * model_scale
 	_body_pivot.add_child(inst)
 	_model_instance = inst
+	# Ensure feet sit flush on ground for characters whose GLB pivot is centered (e.g. SK_Knight)
+	var min_y: float = _compute_model_min_y(inst, Transform3D.IDENTITY)
+	if is_finite(min_y) and absf(min_y) > 0.05:
+		inst.position.y = -min_y
 
 	_configure_npc_meshes_and_lod(inst)
 	_skeleton = _find_skeleton(inst)
@@ -498,6 +503,25 @@ func _find_skeleton(node: Node) -> Skeleton3D:
 		if found != null:
 			return found
 	return null
+
+
+func _compute_model_min_y(node: Node, parent_xform: Transform3D) -> float:
+	var cur: Transform3D = parent_xform
+	if node is Node3D:
+		cur = parent_xform * (node as Node3D).transform
+	var best: float = 1e+64
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.mesh != null:
+			var aabb: AABB = mi.mesh.get_aabb()
+			for ix in [0.0, 1.0]:
+				for iy in [0.0, 1.0]:
+					for iz in [0.0, 1.0]:
+						var pt: Vector3 = aabb.position + Vector3(aabb.size.x * ix, aabb.size.y * iy, aabb.size.z * iz)
+						best = minf(best, (cur * pt).y)
+	for c in node.get_children():
+		best = minf(best, _compute_model_min_y(c, cur))
+	return best
 
 
 func _find_animation_player(node: Node) -> AnimationPlayer:

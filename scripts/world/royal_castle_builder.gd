@@ -1,16 +1,24 @@
 class_name RoyalCastleBuilder
 extends Node3D
 
-## Phase 4 — Royal Castle of Elyndra Environment.
-## Builds an accessible, solid-collision medieval fantasy Royal Castle overlooking Sunfall Hamlet
-## with Throne Room, Audience Chamber, Private Royal Chamber, Council Chamber, Restricted Royal Garden,
-## and Royal Balcony, styled in carved stone with emerald and gold royal accents.
+## Phases 2, 3, 7, 8 — Modular Royal Castle of Elyndra.
+## Built using the supplied AN Castle Environment Vol4 2m modular kit (CastleFloor, CastleWall,
+## CastleWallWindow, CastleColumn, BannerStand), medieval-throne.glb, LastWizard modular
+## interior props (SM_Fireplace, SM_Table, SM_Loot_Candlestick, SM_Loot_GoldChalice,
+## SM_Loot_PhilosophersStone, SM_Container_Reliquary, SM_PoorRug, SM_Banner, SM_WallTorch),
+## and live CastleFireVFX flames. Zero untextured flat-gray placeholder blocks.
 
 const CASTLE_CENTER_XZ := Vector2(2.0, 32.5)
 const CASTLE_RADIUS: float = 13.5
 
+const AN_DIR := "res://assets/environment/castle/"
+const RUINS_DIR := "res://assets/environment/ruins/"
+const INT_DIR := "res://assets/environment/interiors/"
+const PROPS_DIR := "res://assets/props/"
+
 var _base_y: float = 0.0
 var _zones: Dictionary = {}
+var _cache: Dictionary = {}
 
 
 func build_castle(height_sampler: Callable) -> Dictionary:
@@ -18,7 +26,6 @@ func build_castle(height_sampler: Callable) -> Dictionary:
 	_base_y = float(height_sampler.call(CASTLE_CENTER_XZ.x, CASTLE_CENTER_XZ.y)) if height_sampler.is_valid() else 0.0
 	position = Vector3(CASTLE_CENTER_XZ.x, _base_y, CASTLE_CENTER_XZ.y)
 
-	# Define exact world-space XZ coordinates for all 6 authorized royal zones
 	_zones = {
 		QueenResidenceController.ZONE_THRONE_ROOM: CASTLE_CENTER_XZ + Vector2(0.0, 2.2),
 		QueenResidenceController.ZONE_AUDIENCE_CHAMBER: CASTLE_CENTER_XZ + Vector2(0.0, -1.6),
@@ -28,68 +35,91 @@ func build_castle(height_sampler: Callable) -> Dictionary:
 		QueenResidenceController.ZONE_ROYAL_BALCONY: CASTLE_CENTER_XZ + Vector2(0.0, -5.0),
 	}
 
+	# 1. Modular 2m-grid AN Castle Floor (CastleFloor origin is its top walking surface at y=0.0)
+	for gx in range(-4, 5):
+		for gz in range(-3, 4):
+			_place_glb(AN_DIR + "SM_AN_CastleV4_CastleFloor.glb", "Floor_%d_%d" % [gx, gz], Vector3(float(gx) * 2.0, 0.0, float(gz) * 2.0), 0.0, 1.0, false)
+	# Approach Causeway (2m modular floor tiles leading into the Grand South Entrance)
+	for gz in [-4, -5]:
+		for gx in [-1, 0, 1]:
+			_place_glb(AN_DIR + "SM_AN_CastleV4_CastleFloor.glb", "Causeway_%d_%d" % [gx, gz], Vector3(float(gx) * 2.0, -0.02, float(gz) * 2.0), 0.0, 1.0, false)
+	# Single solid walkable floor collision slab matching the modular floor footprint
+	_add_invisible_collider("CastleWalkFloorCol", Vector3(0.0, -0.25, -0.5), Vector3(18.5, 0.5, 16.5))
+
+	# 2. Modular 2m-grid AN Castle Perimeter Walls & Windowed Walls (bottom-center origin y=0.0)
+	# North Wall (z = +7.0)
+	for gx in range(-4, 5):
+		var wall_file: String = "SM_AN_CastleV4_CastleWallWindow.glb" if (gx % 2 == 0) else "SM_AN_CastleV4_CastleWall.glb"
+		_place_glb(AN_DIR + wall_file, "NorthWall_%d" % gx, Vector3(float(gx) * 2.0, 0.0, 7.0), 180.0, 1.0, true)
+	# West Wall (x = -9.0) & East Wall (x = +9.0)
+	for gz in range(-3, 4):
+		var wf: String = "SM_AN_CastleV4_CastleWallWindow.glb" if (gz % 2 == 0) else "SM_AN_CastleV4_CastleWall.glb"
+		_place_glb(AN_DIR + wf, "WestWall_%d" % gz, Vector3(-9.0, 0.0, float(gz) * 2.0), 90.0, 1.0, true)
+		_place_glb(AN_DIR + wf, "EastWall_%d" % gz, Vector3(9.0, 0.0, float(gz) * 2.0), -90.0, 1.0, true)
+	# South Wall (z = -7.0) with wide 6m Grand Royal Entrance open at gx = -1, 0, +1
+	for gx in [-4, -3, -2, 2, 3, 4]:
+		var swf: String = "SM_AN_CastleV4_CastleWallWindow.glb" if (absi(gx) == 3) else "SM_AN_CastleV4_CastleWall.glb"
+		_place_glb(AN_DIR + swf, "SouthWall_%d" % gx, Vector3(float(gx) * 2.0, 0.0, -7.0), 0.0, 1.0, true)
+
+	# 3. AN Castle Columns & Banner Stands framing Entrance, Corridors & Throne Room
+	for cx in [-3.4, 3.4]:
+		for cz in [-6.4, -2.8, 1.2, 5.2]:
+			_place_glb(AN_DIR + "SM_AN_CastleV4_CastleColumn.glb", "Column_%d_%d" % [int(cx), int(cz)], Vector3(cx, 0.0, cz), 0.0, 1.0, true)
+	for bx in [-4.2, 4.2]:
+		_place_glb(AN_DIR + "SM_AN_CastleV4_BannerStand.glb", "EntranceBanner_%d" % int(bx), Vector3(bx, 0.0, -5.8), 0.0, 1.0, false)
+		_place_glb(AN_DIR + "SM_AN_CastleV4_BannerStand.glb", "ThroneBanner_%d" % int(bx), Vector3(bx, 0.0, 3.8), 0.0, 1.0, false)
+
+	# 4. Royal Throne Room — Elevated Stone Dais + medieval-throne.glb (Queen & King) + Reliquary + Rug
 	var stone_tex: Texture2D = load("res://assets/models/ruins/mossback_ruins/textures/MR_Stone_Albedo.png") as Texture2D
-	var stone_mat := _make_mat(Color("#a8a498"), 0.84, 0.05, stone_tex, Vector3(0.32, 0.32, 0.32))
-	var dark_stone := _make_mat(Color("#767872"), 0.86, 0.08, stone_tex, Vector3(0.38, 0.38, 0.38))
-	var emerald_mat := _make_mat(Color("#1f7a56"), 0.56, 0.14)
-	var gold_mat := _make_mat(Color("#d8b056"), 0.28, 0.80)
-	var hedge_mat := _make_mat(Color("#2a6b3e"), 0.84, 0.0)
-	var wood_mat := _make_mat(Color("#5a3b26"), 0.78, 0.05, stone_tex, Vector3(0.6, 0.6, 0.6))
+	var dais_mat := StandardMaterial3D.new()
+	if stone_tex != null:
+		dais_mat.albedo_texture = stone_tex
+		dais_mat.uv1_triplanar = true
+		dais_mat.uv1_scale = Vector3(0.4, 0.4, 0.4)
+	dais_mat.albedo_color = Color("#949084")
+	dais_mat.roughness = 0.84
+	_add_solid_textured_box("ThroneDais", Vector3(0.0, 0.14, 4.6), Vector3(5.8, 0.28, 2.8), dais_mat)
+	# Twin medieval-throne.glb seats on dais
+	_place_glb(RUINS_DIR + "medieval-throne.glb", "QueenMedievalThrone", Vector3(-0.95, 0.28, 4.9), 180.0, 2.05, true)
+	_place_glb(RUINS_DIR + "medieval-throne.glb", "KingMedievalThrone", Vector3(0.95, 0.28, 4.9), 180.0, 2.05, true)
+	_place_glb(PROPS_DIR + "SM_PoorRug.glb", "ThroneRoomRug", Vector3(0.0, 0.02, 0.6), 0.0, 1.6, false)
+	_place_glb(PROPS_DIR + "SM_Container_Reliquary.glb", "RoyalReliquary", Vector3(-3.0, 0.0, 5.2), 25.0, 1.0, true)
 
-	# 1. Grand Castle Stone Foundation Platform (accessible from south causeway)
-	_add_solid_box("CastleFloor", Vector3(0.0, -0.25, 0.0), Vector3(19.0, 0.5, 13.0), stone_mat)
-	# Approach Royal Causeway connecting Sunfall Hamlet to Royal Balcony entrance
-	_add_solid_box("RoyalCauseway", Vector3(0.0, -0.30, -8.2), Vector3(4.6, 0.4, 5.2), dark_stone)
+	# 5. Royal Council Chamber (East Wing) — LastWizard SM_Table, Candlestick, GoldChalice, PhilosophersStone
+	_place_glb(PROPS_DIR + "SM_Table.glb", "CouncilTable", Vector3(6.2, 0.0, 3.2), 0.0, 1.05, true)
+	_place_glb(PROPS_DIR + "SM_Loot_Candlestick.glb", "CouncilCandlestick", Vector3(6.2, 0.88, 3.2), 0.0, 1.0, false)
+	_place_glb(PROPS_DIR + "SM_Loot_GoldChalice.glb", "CouncilGoldChalice", Vector3(5.7, 0.88, 3.0), 18.0, 1.0, false)
+	_place_glb(PROPS_DIR + "SM_Loot_PhilosophersStone.glb", "CouncilPhilosophersStone", Vector3(6.6, 0.88, 3.3), 0.0, 1.0, false)
+	var candle_fx: CastleFireVFX = CastleFireVFX.create_fire("candle")
+	candle_fx.position = Vector3(6.2, 1.18, 3.2)
+	add_child(candle_fx)
 
-	# 2. Emerald & Gold Royal Carpet leading from Audience Chamber to Twin Thrones
-	_add_visual_box("RoyalCarpet", Vector3(0.0, 0.02, -0.4), Vector3(2.4, 0.03, 8.8), emerald_mat)
-	_add_visual_box("RoyalCarpetTrimL", Vector3(-1.26, 0.025, -0.4), Vector3(0.14, 0.03, 8.8), gold_mat)
-	_add_visual_box("RoyalCarpetTrimR", Vector3(1.26, 0.025, -0.4), Vector3(0.14, 0.03, 8.8), gold_mat)
+	# 6. Royal Private Chambers (West Wing) — LastWizard SM_Fireplace + Live Fire VFX + Banners
+	_place_glb(INT_DIR + "SM_Fireplace.glb", "RoyalChamberFireplace", Vector3(-8.2, 0.0, 3.2), 90.0, 0.95, true)
+	var fp_fx: CastleFireVFX = CastleFireVFX.create_fire("fireplace")
+	fp_fx.position = Vector3(-7.7, 0.35, 3.2)
+	add_child(fp_fx)
+	_place_glb(PROPS_DIR + "SM_Banner.glb", "PrivateChamberBanner", Vector3(-8.6, 2.2, 0.0), 90.0, 1.0, false)
+	_place_glb(PROPS_DIR + "SM_Banner.glb", "CouncilChamberBanner", Vector3(8.6, 2.2, 0.0), -90.0, 1.0, false)
 
-	# 3. Throne Dais & Twin Royal Thrones (Queen Seraphina & King Aldric)
-	_add_solid_box("ThroneDais", Vector3(0.0, 0.16, 3.6), Vector3(5.6, 0.32, 2.8), dark_stone)
-	_add_solid_box("QueenThroneSeat", Vector3(-0.9, 0.58, 4.1), Vector3(0.95, 0.52, 0.85), gold_mat)
-	_add_solid_box("QueenThroneBack", Vector3(-0.9, 1.38, 4.45), Vector3(0.95, 1.35, 0.18), emerald_mat)
-	_add_solid_box("KingThroneSeat", Vector3(0.9, 0.58, 4.1), Vector3(0.95, 0.52, 0.85), gold_mat)
-	_add_solid_box("KingThroneBack", Vector3(0.9, 1.38, 4.45), Vector3(0.95, 1.35, 0.18), emerald_mat)
+	# 7. Wall Torches with Live Fire VFX lighting the Grand Entrance & Throne Hall
+	var torch_spots: Array[Dictionary] = [
+		{"pos": Vector3(-3.0, 1.9, -6.5), "yaw": 0.0},
+		{"pos": Vector3(3.0, 1.9, -6.5), "yaw": 0.0},
+		{"pos": Vector3(-3.0, 2.0, 1.2), "yaw": 90.0},
+		{"pos": Vector3(3.0, 2.0, 1.2), "yaw": -90.0},
+	]
+	for idx in range(torch_spots.size()):
+		var tp: Vector3 = torch_spots[idx]["pos"] as Vector3
+		var ty: float = float(torch_spots[idx]["yaw"])
+		_place_glb(PROPS_DIR + "SM_WallTorch.glb", "CastleWallTorch_%d" % idx, tp, ty, 1.0, false)
+		var tfx: CastleFireVFX = CastleFireVFX.create_fire("torch")
+		tfx.position = tp + Vector3(0.0, 0.32, 0.0)
+		add_child(tfx)
 
-	# 4. Castle Perimeter Walls & Corner Towers (wide open south archway for player entry!)
-	_add_solid_box("NorthCastleWall", Vector3(0.0, 2.6, 6.2), Vector3(19.0, 5.2, 0.7), stone_mat)
-	_add_solid_box("WestCastleWall", Vector3(-9.2, 2.4, 0.0), Vector3(0.7, 4.8, 12.6), stone_mat)
-	_add_solid_box("EastCastleWall", Vector3(9.2, 2.4, 0.0), Vector3(0.7, 4.8, 12.6), stone_mat)
-	# South wall split around 4.8m wide grand entrance arch
-	_add_solid_box("SouthCastleWallL", Vector3(-5.8, 2.2, -6.2), Vector3(6.8, 4.4, 0.7), stone_mat)
-	_add_solid_box("SouthCastleWallR", Vector3(5.8, 2.2, -6.2), Vector3(6.8, 4.4, 0.7), stone_mat)
-	_add_visual_box("SouthEntranceLintel", Vector3(0.0, 4.1, -6.2), Vector3(5.2, 0.9, 0.9), dark_stone)
-
-	# Four Corner Castle Towers
-	for tx in [-9.2, 9.2]:
-		for tz in [-6.2, 6.2]:
-			_add_solid_cyl("CastleTower_%d_%d" % [int(tx), int(tz)], Vector3(tx, 3.6, tz), 1.35, 7.2, dark_stone)
-
-	# Throne Hall Colonnade Pillars & Royal Emerald/Gold Banners
-	for px in [-3.4, 3.4]:
-		for pz in [-2.6, 1.4]:
-			_add_solid_cyl("HallPillar_%d_%d" % [int(px), int(pz)], Vector3(px, 2.2, pz), 0.38, 4.4, stone_mat)
-			_add_visual_box("RoyalBanner_%d_%d" % [int(px), int(pz)], Vector3(px, 2.5, pz - 0.42), Vector3(0.65, 1.9, 0.06), emerald_mat)
-			_add_visual_box("BannerTrim_%d_%d" % [int(px), int(pz)], Vector3(px, 1.52, pz - 0.43), Vector3(0.68, 0.14, 0.07), gold_mat)
-
-	# 5. Private Royal Chamber Furnishings (West Wing)
-	_add_solid_box("RoyalBedFrame", Vector3(-7.4, 0.42, 4.0), Vector3(2.2, 0.84, 1.6), wood_mat)
-	_add_visual_box("RoyalBedCanopy", Vector3(-7.4, 0.92, 4.0), Vector3(2.0, 0.18, 1.45), emerald_mat)
-
-	# 6. Royal Council Chamber Table (East Wing)
-	_add_solid_cyl("CouncilTable", Vector3(6.4, 0.48, 3.2), 1.25, 0.96, wood_mat)
-
-	# 7. Restricted Royal Garden (South-East Terrace)
-	_add_solid_box("GardenHedgeN", Vector3(6.2, 0.6, -0.3), Vector3(4.2, 1.2, 0.45), hedge_mat)
-	_add_solid_cyl("GardenFountain", Vector3(6.4, 0.45, -3.2), 0.85, 0.90, stone_mat)
-
-	# 8. Warm Royal Interior Lighting (Throne Hall, Private Chamber, Council Chamber)
-	_add_royal_light("ThroneRoomLight", Vector3(0.0, 3.8, 1.8), Color("#ffdfa0"), 2.1, 14.0)
-	_add_royal_light("AudienceHallLight", Vector3(0.0, 3.4, -3.0), Color("#ffe4b5"), 1.6, 12.0)
-	_add_royal_light("PrivateChamberLight", Vector3(-6.2, 3.0, 2.5), Color("#ffd699"), 1.3, 9.0)
-	_add_royal_light("RoyalGardenLight", Vector3(6.2, 2.8, -2.2), Color("#7cf2be"), 1.2, 9.0)
+	# 8. Warm Royal Hall Overhead Fill Lighting
+	_add_royal_light("ThroneRoomOverhead", Vector3(0.0, 4.2, 2.4), Color("#ffe4b0"), 1.85, 16.0)
+	_add_royal_light("AudienceHallOverhead", Vector3(0.0, 3.8, -2.8), Color("#ffebd0"), 1.45, 14.0)
 
 	return _zones
 
@@ -102,30 +132,38 @@ func get_castle_center_xz() -> Vector2:
 	return CASTLE_CENTER_XZ
 
 
-func _make_mat(col: Color, rough: float, met: float, tex: Texture2D = null, uv_scl: Vector3 = Vector3.ONE) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = col
-	m.roughness = rough
-	m.metallic = met
-	if tex != null:
-		m.albedo_texture = tex
-		m.uv1_triplanar = true
-		m.uv1_scale = uv_scl
-	return m
+func _place_glb(path: String, node_name: String, pos: Vector3, yaw_deg: float, scl: float, with_collision: bool) -> Node3D:
+	if not ResourceLoader.exists(path):
+		push_warning("RoyalCastleBuilder: missing asset %s" % path)
+		return null
+	var ps: PackedScene = _cache.get(path, null) as PackedScene
+	if ps == null:
+		ps = load(path) as PackedScene
+		_cache[path] = ps
+	if ps == null:
+		return null
+	var inst: Node3D = ps.instantiate() as Node3D
+	inst.name = node_name
+	inst.position = pos
+	inst.rotation_degrees = Vector3(0.0, yaw_deg, 0.0)
+	if not is_equal_approx(scl, 1.0):
+		inst.scale = Vector3.ONE * scl
+	add_child(inst)
+	if with_collision:
+		_add_mesh_colliders_recursive(inst)
+	return inst
 
 
-func _add_visual_box(bname: String, pos: Vector3, sz: Vector3, mat: Material) -> void:
-	var mi := MeshInstance3D.new()
-	mi.name = bname
-	var bm := BoxMesh.new()
-	bm.size = sz
-	mi.mesh = bm
-	mi.material_override = mat
-	mi.position = pos
-	add_child(mi)
+func _add_mesh_colliders_recursive(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.mesh != null:
+			mi.create_convex_collision(true, false)
+	for c in node.get_children():
+		_add_mesh_colliders_recursive(c)
 
 
-func _add_solid_box(bname: String, pos: Vector3, sz: Vector3, mat: Material) -> void:
+func _add_solid_textured_box(bname: String, pos: Vector3, sz: Vector3, mat: Material) -> void:
 	var sb := StaticBody3D.new()
 	sb.name = bname
 	sb.collision_layer = 1
@@ -145,26 +183,16 @@ func _add_solid_box(bname: String, pos: Vector3, sz: Vector3, mat: Material) -> 
 	add_child(sb)
 
 
-func _add_solid_cyl(cname: String, pos: Vector3, rad: float, h: float, mat: Material) -> void:
+func _add_invisible_collider(cname: String, pos: Vector3, sz: Vector3) -> void:
 	var sb := StaticBody3D.new()
 	sb.name = cname
 	sb.collision_layer = 1
 	sb.collision_mask = 0
 	sb.position = pos
-	var mi := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = rad
-	cm.bottom_radius = rad * 1.06
-	cm.height = h
-	cm.radial_segments = 14
-	mi.mesh = cm
-	mi.material_override = mat
-	sb.add_child(mi)
 	var col := CollisionShape3D.new()
-	var cs := CylinderShape3D.new()
-	cs.radius = rad
-	cs.height = h
-	col.shape = cs
+	var bs := BoxShape3D.new()
+	bs.size = sz
+	col.shape = bs
 	sb.add_child(col)
 	add_child(sb)
 

@@ -665,10 +665,24 @@ func _build_sunfall_hamlet_and_boss_sanctum() -> void:
 	_place_prop(vprops_dir + "wooden-quest-board.glb", "SunfallQuestBoard", Vector2(-0.8, 17.2), -15.0, 0.92, "convex")
 	_place_prop(vprops_dir + "cast-iron-hanging-cauldron.glb", "SunfallHealerCauldron", Vector2(-5.8, 21.0), 10.0, 0.85, "convex")
 
-	# Dedicated Royal Castle of Elyndra (overlooking Sunfall Hamlet from the Citadel plateau)
+	# Dedicated Royal Castle of Elyndra (modular AN Castle + medieval-throne + LastWizard interiors & fire VFX)
 	_royal_castle = RoyalCastleBuilder.new()
 	add_child(_royal_castle)
 	_royal_castle.build_castle(Callable(self, "_sample_height"))
+
+	# Phase 4 & 5 Integrated Medieval Buildings Sampler & Castle Ruins Pack
+	var bld_dir: String = "res://assets/environment/buildings/"
+	var ruins_dir: String = "res://assets/environment/ruins/"
+	_place_prop(bld_dir + "Avonmere_House_II.glb", "AvonmereVillageHouse", Vector2(11.8, 19.6), -42.0, 0.72, "convex")
+	_place_prop(bld_dir + "Granite_Legion_Watchtower_III.glb", "GraniteLegionWatchtower", Vector2(-15.8, 19.8), 35.0, 0.80, "convex")
+	_place_prop(bld_dir + "Wolfhold_Barracks_II.glb", "WolfholdRoyalBarracks", Vector2(-13.8, 29.8), 18.0, 0.56, "convex")
+	_place_prop(ruins_dir + "chateau-well.glb", "ChateauRoyalWell", Vector2(2.0, 23.6), 0.0, 1.35, "convex")
+	_place_prop(ruins_dir + "forge-medieval.glb", "VillageStoneForge", Vector2(-7.2, 12.2), 25.0, 1.25, "convex")
+	_place_prop(ruins_dir + "medieval-stone-house-ruin.glb", "OutskirtsStoneHouseRuin", Vector2(15.5, 24.5), -30.0, 0.92, "convex")
+	_place_prop(ruins_dir + "medieval-engraved-stone.glb", "ShrineEngravedMonolith", Vector2(-3.2, -16.5), 12.0, 1.85, "convex")
+	_place_prop(ruins_dir + "medieval-temple-ruins.glb", "AncientTempleRuins", Vector2(-11.8, -16.8), -20.0, 2.75, "convex")
+	_place_prop(ruins_dir + "medieval-castle-ruin.glb", "HighlandCastleRuins", Vector2(18.5, -9.5), 40.0, 1.55, "convex")
+	_place_prop(ruins_dir + "medieval-watermill.glb", "BrookMedievalWatermill", Vector2(-16.2, 7.2), 65.0, 0.95, "convex")
 
 	# 2. Ancient Ruins Gateway Arches framing Northern Shrine approach
 	_place_prop(HAND_PAINTED_DIR + "Ruin_Arch_Intact.glb", "AncientRuinsArchNorth", Vector2(-4.8, -12.5), 15.0, 1.35, "convex")
@@ -1945,18 +1959,20 @@ func _setup_quests_and_npcs() -> void:
 	king_npc.bind_living_world(_time_manager, _player, Callable(self, "_sample_height"))
 	_living_npcs.append(king_npc)
 
-	# Two Royal Guards stationed at the Royal Castle Entrance & Throne Hall
+	# Two Royal Guards stationed at the Royal Castle Entrance & Throne Hall (using animated LastWizard SK_Knight!)
 	_royal_guards.clear()
 	var rg_specs: Array[Dictionary] = [
 		{
 			"id": "royal_guard_west", "name": "Royal Guard Thorne",
-			"model": "res://assets/npcs/rigged/dark-elf-warrior.glb",
+			"model": "res://assets/characters/knights/SK_Knight_Animated.glb",
+			"scale": 0.52,
 			"pos": castle_center + Vector2(-2.2, -5.0),
 			"patrol": [castle_center + Vector2(-2.2, -5.0), castle_center + Vector2(-2.2, -0.5)],
 		},
 		{
 			"id": "royal_guard_east", "name": "Royal Guard Kael",
-			"model": "res://assets/npcs/rigged/medieval-town-guard.glb",
+			"model": "res://assets/characters/knights/SK_Knight_Animated.glb",
+			"scale": 0.52,
 			"pos": castle_center + Vector2(2.2, -5.0),
 			"patrol": [castle_center + Vector2(2.2, -5.0), castle_center + Vector2(2.2, -0.5)],
 		},
@@ -1972,6 +1988,7 @@ func _setup_quests_and_npcs() -> void:
 			[{"start": 0, "end": 24, "state": "NPC_PATROLLING", "target": "work"}],
 			rpat, 0, 24, String(spec["model"]), "ROYAL_GUARD"
 		)
+		rg_prof.model_scale = float(spec.get("scale", 1.0))
 		var rg_npc := QuestNPC.new()
 		rg_npc.name = rg_prof.npc_id
 		rg_npc.profile = rg_prof

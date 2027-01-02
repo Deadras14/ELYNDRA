@@ -37,7 +37,7 @@ var _noise: FastNoiseLite
 var _noise_tex: NoiseTexture2D
 var _normal_tex: NoiseTexture2D
 var _sun: DirectionalLight3D
-var _sun_base_energy: float = 1.38
+var _sun_base_energy: float = 1.12
 var _atmo_time: float = 0.0
 var _motes_mm: MultiMeshInstance3D
 var _mote_origins: Array[Vector3] = []
@@ -136,19 +136,19 @@ func _setup_environment() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.44
+	env.ambient_light_energy = 0.34
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.04
+	env.tonemap_exposure = 0.98
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_light_color = Color("#b8dff0")
-	env.fog_depth_begin = 26.0
-	env.fog_depth_end = 94.0
+	env.fog_depth_begin = 28.0
+	env.fog_depth_end = 96.0
 	env.fog_depth_curve = 1.15
-	env.fog_density = 0.005
+	env.fog_density = 0.0045
 	env.glow_enabled = true
-	env.glow_intensity = QualitySettings.get_glow_intensity()
-	env.glow_hdr_threshold = 1.12
+	env.glow_intensity = minf(QualitySettings.get_glow_intensity(), 0.18)
+	env.glow_hdr_threshold = 1.28
 	env.ssao_enabled = QualitySettings.use_ssao()
 
 	var world_env := WorldEnvironment.new()
@@ -158,9 +158,11 @@ func _setup_environment() -> void:
 
 	_sun = DirectionalLight3D.new()
 	_sun.name = "Sun"
-	_sun.light_color = Color("#fff1d0")
+	_sun.light_color = Color("#ffe9c4")
 	_sun.light_energy = _sun_base_energy
 	_sun.shadow_enabled = true
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	_sun.shadow_blur = 1.25
 	_sun.directional_shadow_max_distance = QualitySettings.get_shadow_max_distance()
 	_sun.rotation_degrees = Vector3(-34.0, -28.0, 0.0)
 	add_child(_sun)
@@ -397,16 +399,26 @@ func _add_convex_collision_recursive(node: Node) -> void:
 
 
 func _build_landmarks_and_foliage() -> void:
-	# --- ZONE 2: Ancient Stone Trail flagstones & storytelling ruins ---
-	var slab_paths: Array[String] = [
-		FOREST_DIR + "stone_slab_01.glb",
-		FOREST_DIR + "stone_slab_02.glb",
-		FOREST_DIR + "stone_slab_03.glb",
-	]
+	# --- ZONE 2: Ancient Stone Trail weathered mossy flagstones & storytelling ruins ---
+	var flagstone_mat := StandardMaterial3D.new()
+	flagstone_mat.albedo_color = Color(0.54, 0.53, 0.48)
+	flagstone_mat.albedo_texture = _noise_tex
+	flagstone_mat.roughness = 0.92
+	flagstone_mat.metallic = 0.0
+	flagstone_mat.uv1_scale = Vector3(1.6, 1.6, 1.6)
+	var flagstone_mesh := BoxMesh.new()
+	flagstone_mesh.size = Vector3(1.15, 0.10, 0.78)
 	for i in range(18):
 		var z: float = 18.0 - float(i) * 2.1
-		var x: float = _trail_center_x(z) + (0.35 if i % 2 == 0 else -0.35)
-		_place_prop(slab_paths[i % slab_paths.size()], "TrailSlab_%d" % i, Vector2(x, z), float((i * 37) % 180), 1.15, "none", 0.02)
+		var x: float = _trail_center_x(z) + (0.38 if i % 2 == 0 else -0.38)
+		var slab := MeshInstance3D.new()
+		slab.name = "TrailSlab_%d" % i
+		slab.mesh = flagstone_mesh
+		slab.material_override = flagstone_mat
+		slab.position = Vector3(x, _sample_height(x, z) - 0.01, z)
+		slab.rotation_degrees = Vector3(0.0, float((i * 23) % 36 - 18), 0.0)
+		slab.scale = Vector3(0.85 + float(i % 3) * 0.14, 1.0, 0.85 + float((i + 1) % 3) * 0.14)
+		add_child(slab)
 
 	# Trail-side broken columns & ruins framing the sightline to the Forgotten Shrine
 	_place_prop(RUINS_DIR + "MR_Column_Broken_Tall.gltf", "TrailColumnL1", Vector2(-3.6, 12.0), 18.0, 0.82, "convex")
@@ -416,10 +428,21 @@ func _build_landmarks_and_foliage() -> void:
 	_place_prop(RUINS_DIR + "MR_Wall_Stub.gltf", "TrailWallStubL", Vector2(-5.2, -10.5), 25.0, 0.78, "convex")
 
 	# --- ZONE 3: Whispering Brook stepping stones & west-bank ruined alcove ---
+	var ford_mesh := CylinderMesh.new()
+	ford_mesh.top_radius = 0.62
+	ford_mesh.bottom_radius = 0.72
+	ford_mesh.height = 0.22
+	ford_mesh.radial_segments = 8
 	for j in range(5):
 		var fx: float = -10.5 - float(j) * 1.75
 		var fz: float = -4.0 + sin(float(j) * 1.1) * 0.45
-		_place_prop(slab_paths[j % 3], "BrookFordStone_%d" % j, Vector2(fx, fz), float(j * 28), 1.25, "none", 0.05)
+		var fstone := MeshInstance3D.new()
+		fstone.name = "BrookFordStone_%d" % j
+		fstone.mesh = ford_mesh
+		fstone.material_override = flagstone_mat
+		fstone.position = Vector3(fx, _sample_height(fx, fz) + 0.04, fz)
+		fstone.rotation_degrees = Vector3(0.0, float(j * 37), 0.0)
+		add_child(fstone)
 	_place_prop(RUINS_DIR + "MR_Alcove.gltf", "BrookAlcove", Vector2(-19.5, 6.5), 78.0, 0.75, "convex")
 
 	# --- ZONE 4: Hidden Side Clearing (Mossy Hollow) visual framing ---
@@ -501,23 +524,31 @@ func _build_stylized_grass(rng: RandomNumberGenerator) -> void:
 	if grass_mesh == null:
 		return
 
-	var target_count: int = 380 if QualitySettings.get_grass_density_scale() >= 0.9 else 220
+	var target_count: int = 340 if QualitySettings.get_grass_density_scale() >= 0.9 else 200
 	var transforms: Array[Transform3D] = []
-	for _i in range(target_count * 2):
+	for _i in range(target_count * 3):
 		if transforms.size() >= target_count:
 			break
 		var gx: float = rng.randf_range(-34.0, 34.0)
 		var gz: float = rng.randf_range(-34.0, 32.0)
-		# Keep brook water, main stone trail, and shrine center clear
-		if absf(gx - _brook_center_x(gz)) < BROOK_HALF_WIDTH + 0.6:
+		# Keep brook, main trail, spawn clearing, shrine, hollow & watchpost unobstructed
+		if absf(gx - _brook_center_x(gz)) < BROOK_HALF_WIDTH + 1.0:
 			continue
-		if absf(gx - _trail_center_x(gz)) < 2.2 and gz > -28.0 and gz < 24.0:
+		if absf(gx - _trail_center_x(gz)) < 3.0 and gz > -28.0 and gz < 25.0:
 			continue
-		if Vector2(gx, gz + 22.0).length() < 6.0:
+		if Vector2(gx, gz - 22.0).length() < 6.5:
+			continue
+		if Vector2(gx, gz + 22.0).length() < 7.0:
+			continue
+		if Vector2(gx + 24.0, gz + 4.0).length() < 4.5:
+			continue
+		if Vector2(gx - 16.0, gz + 2.0).length() < 5.5:
 			continue
 		var gy: float = _sample_height(gx, gz)
-		var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.8, 1.35))
-		transforms.append(Transform3D(basis, Vector3(gx, gy, gz)))
+		var xz_scale: float = rng.randf_range(0.68, 1.05)
+		var y_scale: float = rng.randf_range(0.42, 0.72)
+		var grass_basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(xz_scale, y_scale, xz_scale))
+		transforms.append(Transform3D(grass_basis, Vector3(gx, gy, gz)))
 
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -533,6 +564,8 @@ func _build_stylized_grass(rng: RandomNumberGenerator) -> void:
 	mmi.multimesh = mm
 	mmi.material_override = mat
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.visibility_range_end = 42.0
+	mmi.visibility_range_end_margin = 6.0
 	add_child(mmi)
 
 
@@ -561,6 +594,7 @@ func _build_interactables() -> void:
 	# A. Ancient Lore Tablet (Arrival Clearing north-east edge)
 	var tablet_pos := Vector2(3.8, 17.0)
 	var tablet_vis: Node3D = _place_prop(VERDANT_DIR + "VERDANT_LORE_TABLET.glb", "LoreTabletModel", tablet_pos, -25.0, 1.0, "convex")
+	_weather_stone_materials(tablet_vis)
 	_lore_tablet = LoreTabletInteractable.new()
 	_lore_tablet.name = "AncientLoreTablet"
 	_lore_tablet.position = tablet_vis.position if tablet_vis != null else Vector3(tablet_pos.x, _sample_height(tablet_pos.x, tablet_pos.y), tablet_pos.y)
@@ -580,6 +614,7 @@ func _build_interactables() -> void:
 	# B. Ancient Shrine Seal Mechanism (Forgotten Shrine)
 	var seal_pos := Vector2(0.0, -21.5)
 	var seal_vis: Node3D = _place_prop(VERDANT_DIR + "VERDANT_SHRINE_SEAL.glb", "ShrineSealModel", seal_pos, 0.0, 1.0, "convex")
+	_weather_stone_materials(seal_vis)
 	var seal_light := OmniLight3D.new()
 	seal_light.name = "ShrineSealLight"
 	seal_light.light_color = Color("#46ece0")
@@ -624,6 +659,7 @@ func _build_interactables() -> void:
 	# D. Ancient Gate (Guarding Sanctum Overlook at north end of Forgotten Shrine)
 	var gate_pos := Vector2(0.0, -28.0)
 	var gate_vis: Node3D = _place_prop(VERDANT_DIR + "VERDANT_ANCIENT_GATE.glb", "AncientGateModel", gate_pos, 0.0, 1.0, "none")
+	_weather_stone_materials(gate_vis)
 	var door_left: Node3D = gate_vis.find_child("GateDoorLeft", true, false) as Node3D if gate_vis != null else null
 	var door_right: Node3D = gate_vis.find_child("GateDoorRight", true, false) as Node3D if gate_vis != null else null
 
@@ -675,6 +711,7 @@ func _build_interactables() -> void:
 	# E. Arrival Clearing Waystone (Scene-Local Checkpoint)
 	var cp_pos := Vector2(-3.5, 20.5)
 	var cp_vis: Node3D = _place_prop(FOREST_DIR + "rune_stone.glb", "ArrivalWaystoneModel", cp_pos, 22.0, 0.92, "convex")
+	_weather_stone_materials(cp_vis)
 	var cp_light := OmniLight3D.new()
 	cp_light.name = "WaystoneLight"
 	cp_light.light_color = Color("#7ef2cc")
@@ -822,6 +859,26 @@ func _respawn_player_at_checkpoint() -> void:
 		combat.health.reset_full()
 	if _combat_hud != null:
 		_combat_hud.show_notification("RESTORED AT ARRIVAL WAYSTONE", 2.2)
+
+
+func _weather_stone_materials(node: Node) -> void:
+	if node == null:
+		return
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.mesh != null:
+			for s in range(mi.mesh.get_surface_count()):
+				var src: Material = mi.get_active_material(s)
+				if src is StandardMaterial3D:
+					var sm: StandardMaterial3D = (src as StandardMaterial3D).duplicate() as StandardMaterial3D
+					if not sm.emission_enabled and sm.metallic < 0.35:
+						sm.albedo_texture = _noise_tex
+						sm.uv1_scale = Vector3(2.2, 2.2, 2.2)
+						sm.albedo_color = sm.albedo_color.lerp(Color(0.56, 0.54, 0.48), 0.45)
+						sm.roughness = maxf(sm.roughness, 0.88)
+					mi.set_surface_override_material(s, sm)
+	for child in node.get_children():
+		_weather_stone_materials(child)
 
 
 func _refresh_exploration_quest() -> void:

@@ -432,6 +432,7 @@ func _build_utility_pill() -> void:
 
 	_debug_btn = _make_pill_button("Debug [F2]")
 	_debug_btn.name = "DebugToggleButton"
+	_debug_btn.visible = false
 	_debug_btn.pressed.connect(func() -> void:
 		set_debug_visible(not _debug_visible)
 	)
@@ -512,15 +513,15 @@ func _build_minimap_and_quest() -> void:
 	_minimap_panel.anchor_right = 1.0
 	_minimap_panel.anchor_top = 0.0
 	_minimap_panel.anchor_bottom = 0.0
-	_minimap_panel.offset_left = -118.0
+	_minimap_panel.offset_left = -102.0
 	_minimap_panel.offset_right = -16.0
-	_minimap_panel.offset_top = 56.0
-	_minimap_panel.offset_bottom = 158.0
+	_minimap_panel.offset_top = 52.0
+	_minimap_panel.offset_bottom = 136.0
 	_minimap_panel.add_theme_stylebox_override("panel", _make_fantasy_panel_style(GOLD_BORDER, 14, 2))
 	add_child(_minimap_panel)
 
 	var canvas := Control.new()
-	canvas.custom_minimum_size = Vector2(82.0, 82.0)
+	canvas.custom_minimum_size = Vector2(68.0, 68.0)
 	_minimap_panel.add_child(canvas)
 
 	var compass_tex: Texture2D = load(HUD_ART_DIR + "compass_minimap_frame.png") as Texture2D
@@ -536,15 +537,15 @@ func _build_minimap_and_quest() -> void:
 
 	var north_lbl := Label.new()
 	north_lbl.text = "N"
-	north_lbl.position = Vector2(36.0, -2.0)
+	north_lbl.position = Vector2(29.0, -2.0)
 	north_lbl.add_theme_font_size_override("font_size", 10)
 	north_lbl.add_theme_color_override("font_color", GOLD_BORDER)
 	canvas.add_child(north_lbl)
 
 	_minimap_player_dot = ColorRect.new()
 	_minimap_player_dot.color = Color("#2ecc71")
-	_minimap_player_dot.size = Vector2(8.0, 8.0)
-	_minimap_player_dot.position = Vector2(37.0, 37.0)
+	_minimap_player_dot.size = Vector2(7.0, 7.0)
+	_minimap_player_dot.position = Vector2(30.5, 30.5)
 	canvas.add_child(_minimap_player_dot)
 
 	_minimap_enemy_dot = ColorRect.new()
@@ -559,17 +560,17 @@ func _build_minimap_and_quest() -> void:
 	_minimap_dummy_dot.visible = false
 	canvas.add_child(_minimap_dummy_dot)
 
-	# Compact Quest Tracker below minimap
+	# Compact Quest Tracker below minimap (safe above mobile action buttons on 390px tall phones)
 	_quest_panel = PanelContainer.new()
 	_quest_panel.name = "QuestTrackerPanel"
 	_quest_panel.anchor_left = 1.0
 	_quest_panel.anchor_right = 1.0
 	_quest_panel.anchor_top = 0.0
 	_quest_panel.anchor_bottom = 0.0
-	_quest_panel.offset_left = -228.0
+	_quest_panel.offset_left = -216.0
 	_quest_panel.offset_right = -16.0
-	_quest_panel.offset_top = 166.0
-	_quest_panel.offset_bottom = 224.0
+	_quest_panel.offset_top = 142.0
+	_quest_panel.offset_bottom = 194.0
 	_quest_panel.add_theme_stylebox_override("panel", _make_fantasy_panel_style(Color(0.78, 0.66, 0.42, 0.7), 8, 1))
 	add_child(_quest_panel)
 
@@ -1008,17 +1009,17 @@ func _build_lore_and_region_panels() -> void:
 	close_btn.pressed.connect(hide_lore_panel)
 	vbox.add_child(close_btn)
 
-	# Subtle Region Title Banner (top-center, auto-fades out)
+	# Subtle Region Title Banner (top-center, auto-fades out, safe on narrow phone screens)
 	_region_banner_panel = PanelContainer.new()
 	_region_banner_panel.name = "RegionBannerPanel"
 	_region_banner_panel.anchor_left = 0.5
 	_region_banner_panel.anchor_right = 0.5
 	_region_banner_panel.anchor_top = 0.0
 	_region_banner_panel.anchor_bottom = 0.0
-	_region_banner_panel.offset_left = -190.0
-	_region_banner_panel.offset_right = 190.0
-	_region_banner_panel.offset_top = 18.0
-	_region_banner_panel.offset_bottom = 70.0
+	_region_banner_panel.offset_left = -132.0
+	_region_banner_panel.offset_right = 132.0
+	_region_banner_panel.offset_top = 14.0
+	_region_banner_panel.offset_bottom = 60.0
 	_region_banner_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_region_banner_panel.visible = false
 	var banner_style: StyleBoxFlat = _make_fantasy_panel_style(GOLD_BORDER, 10, 1)

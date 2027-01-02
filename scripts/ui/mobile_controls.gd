@@ -181,7 +181,7 @@ func _build_ui() -> void:
 	_joystick_knob = joy_knob
 
 	# Ornamental Fantasy Action-RPG Thumb Arc (bottom-right)
-	var atk_btn: TextureButton = _make_medallion_button("ActionAttackBtn", ART_DIR + "btn_atk.svg", Vector2(-114.0, -116.0), 86.0, Color(1.22, 1.14, 0.90))
+	var atk_btn: TextureButton = _make_medallion_button("ActionAttackBtn", ART_DIR + "btn_atk.svg", Vector2(-118.0, -120.0), 92.0, Color(1.22, 1.14, 0.90))
 	atk_btn.button_down.connect(func() -> void:
 		if _player != null and _player.get_combat_controller() != null:
 			_player.get_combat_controller().request_light_attack()

@@ -1,12 +1,12 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_disabled;
 
-uniform vec4 base_color : source_color = vec4(0.227, 0.420, 0.208, 1.0);
-uniform vec4 tip_color : source_color = vec4(0.604, 0.820, 0.294, 1.0);
+uniform vec4 base_color : source_color = vec4(0.145, 0.285, 0.135, 1.0);
+uniform vec4 tip_color : source_color = vec4(0.365, 0.565, 0.225, 1.0);
 
-uniform float wind_speed : hint_range(0.0, 6.0) = 1.85;
-uniform float wind_strength : hint_range(0.0, 0.6) = 0.16;
-uniform float wind_scale : hint_range(0.05, 2.0) = 0.32;
+uniform float wind_speed : hint_range(0.0, 6.0) = 1.65;
+uniform float wind_strength : hint_range(0.0, 0.6) = 0.11;
+uniform float wind_scale : hint_range(0.05, 2.0) = 0.30;
 
 varying float v_height_factor;
 
@@ -28,7 +28,8 @@ void fragment() {
 	float g = clamp(v_height_factor, 0.0, 1.0);
 	vec3 col = mix(base_color.rgb, tip_color.rgb, g);
 	ALBEDO = col;
-	ROUGHNESS = 0.88;
+	ROUGHNESS = 0.92;
+	SPECULAR = 0.04;
 	METALLIC = 0.0;
-	BACKLIGHT = tip_color.rgb * 0.22 * g;
+	BACKLIGHT = tip_color.rgb * 0.10 * g;
 }

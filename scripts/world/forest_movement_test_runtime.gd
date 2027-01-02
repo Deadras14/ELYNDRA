@@ -82,19 +82,19 @@ func _setup_environment() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.42
+	env.ambient_light_energy = 0.34
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.05
+	env.tonemap_exposure = 0.98
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_light_color = Color("#b8dff0")
-	env.fog_depth_begin = 22.0
-	env.fog_depth_end = 82.0
+	env.fog_depth_begin = 24.0
+	env.fog_depth_end = 84.0
 	env.fog_depth_curve = 1.15
-	env.fog_density = 0.006
+	env.fog_density = 0.005
 	env.glow_enabled = true
-	env.glow_intensity = QualitySettings.get_glow_intensity()
-	env.glow_hdr_threshold = 1.1
+	env.glow_intensity = minf(QualitySettings.get_glow_intensity(), 0.18)
+	env.glow_hdr_threshold = 1.28
 	env.ssao_enabled = QualitySettings.use_ssao()
 	env.ssao_radius = 1.2
 	env.ssao_intensity = 1.15
@@ -108,9 +108,11 @@ func _setup_environment() -> void:
 
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sun"
-	sun.light_color = Color("#fff1d0")
-	sun.light_energy = 1.35
+	sun.light_color = Color("#ffe9c4")
+	sun.light_energy = 1.12
 	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.shadow_blur = 1.25
 	sun.directional_shadow_max_distance = QualitySettings.get_shadow_max_distance()
 	sun.rotation_degrees = Vector3(-35.0, -32.0, 0.0)
 	add_child(sun)

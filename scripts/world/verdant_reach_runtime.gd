@@ -1020,6 +1020,7 @@ func _build_physics_puzzle_courtyard() -> void:
 	plate.name = "CourtyardPressurePlate"
 	plate.plate_id = "courtyard_plate_1"
 	plate.required_weight_kg = 60.0
+	plate.add_to_group("echo_detectable")
 	plate.position = Vector3(13.5, _sample_height(13.5, 17.5), 17.5)
 	puz_root.add_child(plate)
 
@@ -1027,6 +1028,7 @@ func _build_physics_puzzle_courtyard() -> void:
 	var lever := MechanicalLever3D.new()
 	lever.name = "CourtyardMechanismLever"
 	lever.lever_id = "courtyard_lever_1"
+	lever.add_to_group("echo_detectable")
 	lever.position = Vector3(11.2, _sample_height(11.2, 16.0), 16.0)
 	puz_root.add_child(lever)
 
@@ -1036,6 +1038,7 @@ func _build_physics_puzzle_courtyard() -> void:
 	gate.gate_id = "courtyard_gate_1"
 	gate.required_inputs = 1
 	gate.latch_open = true
+	gate.add_to_group("echo_detectable")
 	gate.position = Vector3(16.2, _sample_height(16.2, 17.5), 17.5)
 	gate.rotation_degrees.y = 90.0
 	puz_root.add_child(gate)
@@ -1189,6 +1192,26 @@ func _build_physics_puzzle_courtyard() -> void:
 				_combat_hud.show_notification("DESTROYED ANCIENT URN! +%d EXP" % exp_amt, 1.8)
 		)
 		puz_root.add_child(u)
+
+	# 9. Phase 6 Aether Sight Hidden Runes (invisible until Aether Sight is activated!)
+	var aether_rune_mat := StandardMaterial3D.new()
+	aether_rune_mat.albedo_color = Color("#9886ff")
+	aether_rune_mat.emission_enabled = true
+	aether_rune_mat.emission = Color("#9886ff")
+	aether_rune_mat.emission_energy_multiplier = 2.6
+	var rune_trail: Array[Vector2] = [Vector2(10.8, 14.2), Vector2(8.5, 10.5), Vector2(5.2, 5.5)]
+	for ridx in range(rune_trail.size()):
+		var r_node := MeshInstance3D.new()
+		r_node.name = "AetherHiddenRune_%d" % ridx
+		r_node.add_to_group("aether_hidden")
+		var rm := TorusMesh.new()
+		rm.inner_radius = 0.42
+		rm.outer_radius = 0.56
+		r_node.mesh = rm
+		r_node.material_override = aether_rune_mat
+		r_node.position = Vector3(rune_trail[ridx].x, _sample_height(rune_trail[ridx].x, rune_trail[ridx].y) + 0.14, rune_trail[ridx].y)
+		r_node.visible = false
+		puz_root.add_child(r_node)
 
 
 func _build_interactables() -> void:

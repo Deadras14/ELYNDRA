@@ -34,6 +34,8 @@ var _minimap_player_tex: Texture2D
 var _minimap_waystone_tex: Texture2D
 var _minimap_quest_tex: Texture2D
 var _compass_hud: CompassHUD
+var _ancient_power_pill: PanelContainer
+var _ancient_power_lbl: Label
 var _minimap_boss_tex: Texture2D
 var _minimap_zoom: float = 1.65
 var _minimap_rotate_with_camera: bool = false
@@ -144,6 +146,18 @@ func bind_actors(player_node: PlayerController, enemy_node: EnemyBase, dummy_nod
 			_on_player_stamina_changed(p_stam.current_stamina, p_stam.max_stamina)
 			if not p_stam.stamina_changed.is_connected(_on_player_stamina_changed):
 				p_stam.stamina_changed.connect(_on_player_stamina_changed)
+		var p_aether: AetherEnergyComponent = _player.get_aether_energy_component()
+		if p_aether != null:
+			_on_aether_energy_changed(p_aether.current_energy, p_aether.max_energy)
+			if not p_aether.energy_changed.is_connected(_on_aether_energy_changed):
+				p_aether.energy_changed.connect(_on_aether_energy_changed)
+		var p_ap: AncientPowersController = _player.get_ancient_powers_controller()
+		if p_ap != null:
+			_on_ancient_power_selected(p_ap.get_selected_power_id(), p_ap.get_power_data(p_ap.get_selected_power_id()))
+			if not p_ap.power_selected_changed.is_connected(_on_ancient_power_selected):
+				p_ap.power_selected_changed.connect(_on_ancient_power_selected)
+			if not p_ap.power_cooldown_updated.is_connected(_on_ancient_power_cd):
+				p_ap.power_cooldown_updated.connect(_on_ancient_power_cd)
 	if _enemy != null:
 		_enemy_name_label.text = _enemy.enemy_name
 		if _enemy.health != null:
@@ -899,6 +913,31 @@ func _build_drawer_and_notifications() -> void:
 
 	_compass_hud = CompassHUD.new()
 	add_child(_compass_hud)
+
+	# Compact Ancient Power Selector Pill (Phase 6 — shows active Ancient Power + [V]/[T])
+	_ancient_power_pill = PanelContainer.new()
+	_ancient_power_pill.name = "AncientPowerPill"
+	_ancient_power_pill.anchor_left = 0.0
+	_ancient_power_pill.anchor_top = 0.0
+	_ancient_power_pill.offset_left = 14.0
+	_ancient_power_pill.offset_top = 96.0
+	_ancient_power_pill.offset_right = 248.0
+	_ancient_power_pill.offset_bottom = 122.0
+	_ancient_power_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ap_style := StyleBoxFlat.new()
+	ap_style.bg_color = Color(0.06, 0.09, 0.13, 0.80)
+	ap_style.border_color = Color("#46ece0")
+	ap_style.set_border_width_all(1)
+	ap_style.set_corner_radius_all(6)
+	ap_style.content_margin_left = 10.0
+	ap_style.content_margin_right = 10.0
+	_ancient_power_pill.add_theme_stylebox_override("panel", ap_style)
+	_ancient_power_lbl = Label.new()
+	_ancient_power_lbl.text = "POWER: ETHER GRIP  [V] Switch · [T] Cast"
+	_ancient_power_lbl.add_theme_font_size_override("font_size", 10)
+	_ancient_power_lbl.add_theme_color_override("font_color", Color("#98f6ee"))
+	_ancient_power_pill.add_child(_ancient_power_lbl)
+	add_child(_ancient_power_pill)
 	var store_pref: CharacterProfileStore = get_node_or_null("/root/CharacterStore") as CharacterProfileStore
 	if store_pref != null:
 		var mprefs: Dictionary = store_pref.get_map_preferences()
@@ -1127,6 +1166,38 @@ func show_discovery_banner(title: String, subtitle: String = "", accent_color: C
 	_discovery_panel.modulate.a = 1.0
 	_discovery_panel.visible = true
 	_discovery_timer = duration
+
+
+func _on_aether_energy_changed(cur: float, max_v: float) -> void:
+	_player_mp = cur
+	_player_mp_max = max_v
+	if _player_mp_bar != null:
+		_player_mp_bar.max_value = max_v
+		_player_mp_bar.value = cur
+
+
+func _on_ancient_power_selected(power_id: String, data: AncientPowerData) -> void:
+	if _ancient_power_lbl == null or data == null:
+		return
+	var ap_ctrl: AncientPowersController = _player.get_ancient_powers_controller() if _player != null else null
+	var lvl: int = ap_ctrl.get_power_level(power_id) if ap_ctrl != null else 1
+	_ancient_power_lbl.text = "POWER: %s Lv.%d  [V] Next · [T] Cast" % [data.display_name.to_upper(), lvl]
+	_ancient_power_lbl.add_theme_color_override("font_color", data.accent_color)
+
+
+func _on_ancient_power_cd(power_id: String, remaining: float, _total: float) -> void:
+	if _ancient_power_lbl == null or _player == null:
+		return
+	var ap_ctrl: AncientPowersController = _player.get_ancient_powers_controller()
+	if ap_ctrl == null or ap_ctrl.get_selected_power_id() != power_id:
+		return
+	var data: AncientPowerData = ap_ctrl.get_power_data(power_id)
+	if data == null:
+		return
+	if remaining > 0.05:
+		_ancient_power_lbl.text = "POWER: %s (%.1fs)" % [data.display_name.to_upper(), remaining]
+	else:
+		_on_ancient_power_selected(power_id, data)
 
 
 func _update_minimap() -> void:

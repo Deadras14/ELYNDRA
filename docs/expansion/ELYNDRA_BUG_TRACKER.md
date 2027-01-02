@@ -14,3 +14,4 @@
 - **Duplicate lore signal emission on hidden notes** (Phase 3): Fixed `_spawn_lore_note()` to display `CombatHUD.show_lore_panel()` directly after recording `lore_id` so each lore discovery emits `lore_discovered` exactly once.
 - **`CompassHUD.get_heading_degrees()` stale before first `_process` frame** (Phase 4): Extracted `_update_heading()` and called it on both `_process()` and `get_heading_degrees()` so heading queries are always live.
 - **`InteractableProp` shadowing `Area3D.priority` & `HurtboxComponent` wiring in `DestructibleProp3D`** (Phase 5): Renamed to `interact_priority` and assigned `HurtboxComponent.team/owner_node/health_component` directly with `DamageInfo.create()`.
+- **VFX `global_position` set before `add_child()` in Echo Pulse / Rift Step** (Phase 6): Reordered `add_child()` before setting `global_position` to eliminate `!is_inside_tree()` warnings.

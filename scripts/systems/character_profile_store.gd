@@ -231,6 +231,11 @@ func _default_world_progress() -> Dictionary:
 		"mechanism_states": {},
 		"destroyed_props": [],
 		"prop_transforms": {},
+		"ancient_powers": {
+			"unlocked": ["ether_grip", "echo_pulse", "chrono_seal", "rift_step", "aether_sight"],
+			"levels": {"ether_grip": 1, "echo_pulse": 1, "chrono_seal": 1, "rift_step": 1, "aether_sight": 1},
+			"selected": "ether_grip",
+		},
 		"unlocked_waystones": ["arrival_waystone"],
 		"shrine_activated": false,
 		"relic_collected": false,
@@ -251,6 +256,12 @@ func ensure_world_progress(profile: Dictionary) -> Dictionary:
 		wp["mechanism_states"] = {}
 	if not wp.has("prop_transforms") or not (wp["prop_transforms"] is Dictionary):
 		wp["prop_transforms"] = {}
+	if not wp.has("ancient_powers") or not (wp["ancient_powers"] is Dictionary):
+		wp["ancient_powers"] = {
+			"unlocked": ["ether_grip", "echo_pulse", "chrono_seal", "rift_step", "aether_sight"],
+			"levels": {"ether_grip": 1, "echo_pulse": 1, "chrono_seal": 1, "rift_step": 1, "aether_sight": 1},
+			"selected": "ether_grip",
+		}
 	if not wp.has("tracked_destination") or not (wp["tracked_destination"] is Dictionary):
 		wp["tracked_destination"] = {}
 	if not wp.has("tracked_quest_id") or str(wp["tracked_quest_id"]).is_empty():
@@ -675,6 +686,83 @@ func get_prop_transform(prop_id: String) -> Dictionary:
 	if pts.has(prop_id) and pts[prop_id] is Dictionary:
 		return (pts[prop_id] as Dictionary).duplicate(true)
 	return {}
+
+
+func is_ancient_power_unlocked(power_id: String) -> bool:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return true
+	var wp: Dictionary = ensure_world_progress(p)
+	var ap: Dictionary = wp.get("ancient_powers", {}) as Dictionary
+	var unlocked: Array = ap.get("unlocked", []) as Array
+	return unlocked.has(power_id)
+
+
+func unlock_ancient_power(power_id: String) -> bool:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty() or power_id.is_empty():
+		return false
+	var wp: Dictionary = ensure_world_progress(p)
+	var ap: Dictionary = wp.get("ancient_powers", {}) as Dictionary
+	var unlocked: Array = ap.get("unlocked", []) as Array
+	if unlocked.has(power_id):
+		return false
+	unlocked.append(power_id)
+	ap["unlocked"] = unlocked
+	var levels: Dictionary = ap.get("levels", {}) as Dictionary
+	if not levels.has(power_id):
+		levels[power_id] = 1
+	ap["levels"] = levels
+	wp["ancient_powers"] = ap
+	save_store()
+	world_progress_changed.emit(p)
+	return true
+
+
+func get_ancient_power_level(power_id: String) -> int:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return 1
+	var wp: Dictionary = ensure_world_progress(p)
+	var ap: Dictionary = wp.get("ancient_powers", {}) as Dictionary
+	var levels: Dictionary = ap.get("levels", {}) as Dictionary
+	return clampi(int(levels.get(power_id, 1)), 1, 3)
+
+
+func upgrade_ancient_power(power_id: String) -> int:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty() or not is_ancient_power_unlocked(power_id):
+		return 0
+	var wp: Dictionary = ensure_world_progress(p)
+	var ap: Dictionary = wp.get("ancient_powers", {}) as Dictionary
+	var levels: Dictionary = ap.get("levels", {}) as Dictionary
+	var next_lvl: int = mini(int(levels.get(power_id, 1)) + 1, 3)
+	levels[power_id] = next_lvl
+	ap["levels"] = levels
+	wp["ancient_powers"] = ap
+	save_store()
+	world_progress_changed.emit(p)
+	return next_lvl
+
+
+func get_selected_ancient_power() -> String:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return "ether_grip"
+	var wp: Dictionary = ensure_world_progress(p)
+	var ap: Dictionary = wp.get("ancient_powers", {}) as Dictionary
+	return str(ap.get("selected", "ether_grip"))
+
+
+func set_selected_ancient_power(power_id: String) -> void:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty() or power_id.is_empty():
+		return
+	var wp: Dictionary = ensure_world_progress(p)
+	var ap: Dictionary = wp.get("ancient_powers", {}) as Dictionary
+	ap["selected"] = power_id
+	wp["ancient_powers"] = ap
+	save_store()
 
 
 func add_exploration_exp(amount: int) -> int:

@@ -39,3 +39,10 @@
 - Created modular `PlayerInteractionController`, `PhysicsPropBody` (carry, drop, weight-scaled throw, push/pull, snapped rotation, Phase 6 remote hooks), `PressurePlate3D` (weight threshold), `MechanicalLever3D`, `MechanismGate3D` (multi-input latched sliding door), and `DestructibleProp3D` (combat + thrown-impact breaking with persistent deduplication).
 - Built the playable **Ancient Mechanism Courtyard** in `VerdantReachRuntime` with persistent state in `CharacterProfileStore` (`mechanism_states`, `destroyed_props`, `prop_transforms`).
 - Verified via `test_phase5_physics_interaction.gd` (33/33 PASS), `test_phase4_map_and_navigation.gd` (18/18 PASS), and `test_phase3_open_world_exploration.gd` (26/26 PASS).
+
+## 2027-01-02 — Phase 6: Ancient Powers & Special Abilities System
+- Audited existing combat skills, MP HUD bar, and Phase 5 physics hooks in `docs/expansion/ELYNDRA_MAGIC_SYSTEM_AUDIT.md`.
+- Created authoritative `AetherEnergyComponent` (`scripts/magic/aether_energy_component.gd`, bound directly to `CombatHUD._player_mp_bar`), reusable `AncientPowerData` Resource (`scripts/magic/ancient_power_data.gd`), and `AncientPowersController` (`scripts/magic/ancient_powers_controller.gd`).
+- Implemented all 5 original ELYNDRA Ancient Powers (`[V]` switch, `[T]` cast, `[Z]` cancel, `[R]` rotate gripped): **Ether Grip** (remote Phase 5 `PhysicsPropBody` manipulation with wall collision check), **Echo Pulse** (expanding scan ring for `"echo_detectable"` mechanisms), **Chrono Seal** (localized per-object freeze preserving velocity without touching `Engine.time_scale`), **Rift Step** (wall/ground/headroom/bounds-validated spatial dash), and **Aether Sight** (mystical vision revealing `"aether_hidden"` runes).
+- Added unlock/upgrade/selection persistence in `CharacterProfileStore`, compact Ancient Power HUD pill in `CombatHUD`, and `"echo_detectable"` / `"aether_hidden"` integration in `VerdantReachRuntime`.
+- Verified via `test_phase6_ancient_powers.gd` (20/20 PASS), `test_phase5_physics_interaction.gd` (33/33 PASS), and `test_phase4_map_and_navigation.gd` (18/18 PASS).

@@ -70,6 +70,8 @@ var _abilities: PlayerAbilityController
 var _traversal: PlayerTraversalController
 var _interaction: PlayerInteractionController
 var _stamina: StaminaComponent
+var _aether_energy: AetherEnergyComponent
+var _ancient_powers: AncientPowersController
 var _body_col: CollisionShape3D
 var _body_capsule: CapsuleShape3D
 var _is_crouching: bool = false
@@ -165,6 +167,15 @@ func _ready() -> void:
 	_stamina = StaminaComponent.new()
 	_stamina.name = "StaminaComponent"
 	add_child(_stamina)
+
+	_aether_energy = AetherEnergyComponent.new()
+	_aether_energy.name = "AetherEnergyComponent"
+	add_child(_aether_energy)
+
+	_ancient_powers = AncientPowersController.new()
+	_ancient_powers.name = "AncientPowersController"
+	add_child(_ancient_powers)
+	_ancient_powers.setup(self, _visual_root, _aether_energy)
 
 	var store: CharacterProfileStore = get_node_or_null("/root/CharacterStore") as CharacterProfileStore
 	if store != null:
@@ -450,6 +461,14 @@ func get_stamina_component() -> StaminaComponent:
 	return _stamina
 
 
+func get_aether_energy_component() -> AetherEnergyComponent:
+	return _aether_energy
+
+
+func get_ancient_powers_controller() -> AncientPowersController:
+	return _ancient_powers
+
+
 func is_crouching() -> bool:
 	return _is_crouching
 
@@ -655,6 +674,8 @@ func _cancel_dodge(reset_cooldown: bool = false) -> void:
 		_traversal.cancel_all(reset_cooldown)
 	if _interaction != null:
 		_interaction.cancel_all()
+	if _ancient_powers != null:
+		_ancient_powers.cancel_all()
 	if _anim_controller != null:
 		_anim_controller.cancel_dodge()
 		_anim_controller.set_traversal_state("none")
@@ -717,9 +738,18 @@ func _unhandled_input(event: InputEvent) -> void:
 				_perform_interact()
 			elif event.keycode == KEY_G and _interaction != null and _interaction.is_carrying():
 				_interaction.throw_carried()
-			elif event.keycode == KEY_R and _interaction != null:
-				var near_prop: PhysicsPropBody = _current_interactable.get_meta("physics_prop", null) as PhysicsPropBody if (_current_interactable != null and _current_interactable.has_meta("physics_prop")) else null
-				_interaction.rotate_active_or_nearby(near_prop)
+			elif event.keycode == KEY_R:
+				if _ancient_powers != null and _ancient_powers.is_ether_grip_active():
+					_ancient_powers.rotate_gripped_target(1.0)
+				elif _interaction != null:
+					var near_prop: PhysicsPropBody = _current_interactable.get_meta("physics_prop", null) as PhysicsPropBody if (_current_interactable != null and _current_interactable.has_meta("physics_prop")) else null
+					_interaction.rotate_active_or_nearby(near_prop)
+			elif event.keycode == KEY_V and _ancient_powers != null:
+				_ancient_powers.cycle_selected_power()
+			elif event.keycode == KEY_T and _ancient_powers != null:
+				_ancient_powers.activate_selected_power()
+			elif event.keycode == KEY_Z and _ancient_powers != null:
+				_ancient_powers.cancel_all()
 			elif event.keycode == KEY_X and (_traversal == null or not _traversal.is_active()):
 				toggle_weapon_drawn()
 		elif not event.pressed:

@@ -141,6 +141,26 @@ func _run() -> void:
 	reset_btn.pressed.emit()
 	_check(true, "ResetDummyButton executed cleanly")
 
+	# Virtual Joystick mouse-drag test (bottom-left arrow wheel)
+	var joy_ring: Control = mobile.find_child("VirtualJoystickRing", true, false) as Control
+	_check(joy_ring != null, "VirtualJoystickRing found")
+	if joy_ring != null:
+		var center: Vector2 = joy_ring.get_global_rect().get_center()
+		var press_ev := InputEventMouseButton.new()
+		press_ev.button_index = MOUSE_BUTTON_LEFT
+		press_ev.pressed = true
+		press_ev.position = center + Vector2(0.0, -45.0)
+		mobile._input(press_ev)
+		await _step(6)
+		var move_spd: float = Vector2(player.velocity.x, player.velocity.z).length()
+		_check(move_spd > 1.0, "VirtualJoystick mouse drag moves player (speed=%.2f m/s)" % move_spd)
+		var rel_ev := InputEventMouseButton.new()
+		rel_ev.button_index = MOUSE_BUTTON_LEFT
+		rel_ev.pressed = false
+		rel_ev.position = center
+		mobile._input(rel_ev)
+		await _step(12)
+
 	arena.queue_free()
 	await process_frame
 

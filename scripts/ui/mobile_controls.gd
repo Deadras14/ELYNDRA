@@ -10,6 +10,7 @@ var _player: PlayerController
 var _joystick_bg: Control
 var _joystick_knob: Control
 var _joystick_touch_id: int = -1
+var _joystick_mouse_active: bool = false
 var _joystick_center: Vector2 = Vector2.ZERO
 var _joystick_radius: float = 58.0
 
@@ -56,6 +57,7 @@ func bind_player(player: PlayerController) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		_joystick_touch_id = -1
+		_joystick_mouse_active = false
 		_look_touch_id = -1
 		if _joystick_knob != null and _joystick_bg != null and _player != null:
 			_reset_joystick()
@@ -357,6 +359,26 @@ func _input(event: InputEvent) -> void:
 		elif d.index == _look_touch_id:
 			_player.add_touch_look(d.position - _last_look_pos)
 			_last_look_pos = d.position
+
+	elif event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			var stick_rect := _joystick_bg.get_global_rect()
+			if mb.pressed:
+				if stick_rect.has_point(mb.position) and _joystick_touch_id == -1:
+					_joystick_mouse_active = true
+					_joystick_center = stick_rect.get_center()
+					_update_joystick(mb.position)
+					get_viewport().set_input_as_handled()
+			elif _joystick_mouse_active:
+				_joystick_mouse_active = false
+				_reset_joystick()
+				get_viewport().set_input_as_handled()
+
+	elif event is InputEventMouseMotion and _joystick_mouse_active:
+		var mm := event as InputEventMouseMotion
+		_update_joystick(mm.position)
+		get_viewport().set_input_as_handled()
 
 
 func _update_joystick(touch_pos: Vector2) -> void:

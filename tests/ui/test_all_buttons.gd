@@ -88,13 +88,20 @@ func _run() -> void:
 	jump_btn.button_up.emit()
 	await _step(45)
 
-	# ActionSprintBtn (toggle on & off)
+	# ActionSprintBtn (toggle on & off + immediate sprint burst + active ring)
 	var spr_btn: TextureButton = mobile.find_child("ActionSprintBtn", true, false) as TextureButton
+	var spr_ring: Control = mobile.find_child("SprintActiveRing", true, false) as Control
 	_check(spr_btn != null, "ActionSprintBtn found")
 	spr_btn.button_pressed = true
+	await _step(8)
+	var sprint_burst_spd: float = Vector2(player.velocity.x, player.velocity.z).length()
 	_check(spr_btn.modulate.g > 1.1, "ActionSprintBtn highlights when toggled ON")
+	_check(spr_ring != null and spr_ring.visible, "ActionSprintBtn shows glowing active ring when ON")
+	_check(sprint_burst_spd > 3.0, "ActionSprintBtn triggers immediate sprint burst from idle (speed=%.2f m/s)" % sprint_burst_spd)
 	spr_btn.button_pressed = false
+	await _step(4)
 	_check(is_equal_approx(spr_btn.modulate.r, 1.0), "ActionSprintBtn restores color when toggled OFF")
+	_check(spr_ring != null and not spr_ring.visible, "ActionSprintBtn hides active ring when OFF")
 
 	# SwapHeroButton
 	var swap_btn: Button = mobile.find_child("SwapHeroButton", true, false) as Button

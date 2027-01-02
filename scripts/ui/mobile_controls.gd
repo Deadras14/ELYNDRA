@@ -23,6 +23,8 @@ var _controls_visible: bool = false
 var _message_label: Label
 var _interact_btn: Button
 var _sprint_btn: TextureButton
+var _sprint_active_ring: Panel
+var _sprint_badge: Label
 var _block_btn: TextureButton
 var _dodge_cd_overlay: TextureRect
 var _dodge_cd_timer: float = 0.0
@@ -144,6 +146,10 @@ func _build_ui() -> void:
 	_message_label.offset_right = 260.0
 	_message_label.offset_top = 74.0
 	_message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_message_label.add_theme_font_size_override("font_size", 14)
+	_message_label.add_theme_color_override("font_color", Color(0.98, 0.95, 0.84))
+	_message_label.add_theme_constant_override("outline_size", 3)
+	_message_label.add_theme_color_override("font_outline_color", Color(0.05, 0.07, 0.09, 0.88))
 	add_child(_message_label)
 
 	# Ornamental Virtual Joystick (bottom-left)
@@ -228,11 +234,49 @@ func _build_ui() -> void:
 
 	_sprint_btn = _make_medallion_button("ActionSprintBtn", ART_DIR + "btn_sprint.svg", Vector2(-272.0, -162.0), 54.0, Color(1.10, 1.25, 0.88))
 	_sprint_btn.toggle_mode = true
+
+	_sprint_active_ring = Panel.new()
+	_sprint_active_ring.name = "SprintActiveRing"
+	_sprint_active_ring.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_sprint_active_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sprint_active_ring.visible = false
+	var ring_style := StyleBoxFlat.new()
+	ring_style.bg_color = Color(0.24, 0.88, 0.48, 0.20)
+	ring_style.border_color = Color("#7cf29c")
+	ring_style.set_border_width_all(3)
+	ring_style.set_corner_radius_all(27)
+	_sprint_active_ring.add_theme_stylebox_override("panel", ring_style)
+	_sprint_btn.add_child(_sprint_active_ring)
+
+	_sprint_badge = Label.new()
+	_sprint_badge.name = "SprintActiveBadge"
+	_sprint_badge.text = "ON"
+	_sprint_badge.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_sprint_badge.offset_top = -15.0
+	_sprint_badge.offset_bottom = 2.0
+	_sprint_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_sprint_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sprint_badge.visible = false
+	_sprint_badge.add_theme_font_size_override("font_size", 9)
+	_sprint_badge.add_theme_color_override("font_color", Color("#d8ffd2"))
+	_sprint_badge.add_theme_constant_override("outline_size", 2)
+	_sprint_badge.add_theme_color_override("font_outline_color", Color(0.05, 0.14, 0.08, 0.95))
+	_sprint_btn.add_child(_sprint_badge)
+
 	_sprint_btn.toggled.connect(func(pressed: bool) -> void:
 		_sprint_toggled = pressed
-		_sprint_btn.modulate = Color(1.22, 1.28, 0.92) if pressed else Color.WHITE
+		_sprint_btn.modulate = Color(1.28, 1.35, 0.94) if pressed else Color.WHITE
+		if _sprint_active_ring != null:
+			_sprint_active_ring.visible = pressed
+		if _sprint_badge != null:
+			_sprint_badge.visible = pressed
+		if _message_label != null:
+			_message_label.text = "Sprint: ON" if pressed else "Sprint: OFF"
+			_message_timer = 1.6
 		if _player != null:
 			_player.set_touch_sprint(pressed)
+			if pressed:
+				_player.trigger_sprint_burst(0.28)
 	)
 
 	# Contextual Interact pill
@@ -278,7 +322,8 @@ func _make_medallion_button(node_name: String, tex_path: String, btn_offset: Vec
 			Input.vibrate_handheld(16)
 		var tw: Tween = btn.create_tween()
 		tw.tween_property(btn, "scale", Vector2(0.90, 0.90), 0.06).set_ease(Tween.EASE_OUT)
-		tw.parallel().tween_property(btn, "modulate", active_tint, 0.06)
+		if not btn.toggle_mode:
+			tw.parallel().tween_property(btn, "modulate", active_tint, 0.06)
 	)
 	btn.button_up.connect(func() -> void:
 		var tw: Tween = btn.create_tween()

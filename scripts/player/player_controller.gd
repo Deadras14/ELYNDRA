@@ -79,6 +79,7 @@ var _current_interactable: Node = null
 # === MOBILE / TOUCH INPUT STATE ===
 var _touch_move: Vector2 = Vector2.ZERO
 var _touch_sprint: bool = false
+var _sprint_burst_timer: float = 0.0
 
 
 func _ready() -> void:
@@ -297,6 +298,16 @@ func add_touch_look(delta: Vector2) -> void:
 
 func set_touch_sprint(active: bool) -> void:
 	_touch_sprint = active
+	if not active:
+		_sprint_burst_timer = 0.0
+
+
+func trigger_sprint_burst(duration: float = 0.28) -> void:
+	if not is_on_floor() or _is_dodging_active:
+		return
+	if _get_combined_move_input().length() >= 0.05:
+		return
+	_sprint_burst_timer = maxf(duration, 0.05)
 
 
 func trigger_jump() -> void:
@@ -336,6 +347,7 @@ func trigger_dodge() -> void:
 	_is_dodging_active = true
 	_dodge_t = 0.0
 	_dodge_cooldown_timer = 0.0
+	_sprint_burst_timer = 0.0
 
 	# The forward clip is aligned with the travel direction; lateral clips keep
 	# the current facing and translate sideways.
@@ -386,12 +398,14 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		_touch_move = Vector2.ZERO
 		_touch_sprint = false
+		_sprint_burst_timer = 0.0
 		_cancel_dodge(true)
 
 
 func _exit_tree() -> void:
 	_touch_move = Vector2.ZERO
 	_touch_sprint = false
+	_sprint_burst_timer = 0.0
 	_cancel_dodge(true)
 
 
@@ -462,6 +476,10 @@ func _physics_process(delta: float) -> void:
 		_land_timer = maxf(_land_timer - delta, 0.0)
 	if _roll_land_timer > 0.0:
 		_roll_land_timer = maxf(_roll_land_timer - delta, 0.0)
+	if _sprint_burst_timer > 0.0:
+		_sprint_burst_timer = maxf(_sprint_burst_timer - delta, 0.0)
+		if input_vec.length() > 0.05 or not on_floor:
+			_sprint_burst_timer = 0.0
 	if not _is_dodging_active and _dodge_cooldown_timer > 0.0:
 		_dodge_cooldown_timer = maxf(_dodge_cooldown_timer - delta, 0.0)
 
@@ -472,6 +490,7 @@ func _physics_process(delta: float) -> void:
 		_coyote_timer = 0.0
 		_land_timer = 0.0
 		_roll_land_timer = 0.0
+		_sprint_burst_timer = 0.0
 		_air_time = 0.0
 		_peak_fall_speed = 0.0
 
@@ -514,6 +533,17 @@ func _physics_process(delta: float) -> void:
 
 			var target_yaw: float = atan2(move_dir.x, move_dir.z)
 			_visual_root.rotation.y = lerp_angle(_visual_root.rotation.y, target_yaw, turn_speed * delta)
+		elif _sprint_burst_timer > 0.0 and on_floor:
+			var burst_dir: Vector3 = _visual_root.global_basis.z
+			burst_dir.y = 0.0
+			if burst_dir.length() > 0.001:
+				move_dir = burst_dir.normalized()
+				target_speed = sprint_speed
+				if _combat != null:
+					if _combat.is_movement_restricted():
+						target_speed *= 0.25
+					elif _combat.is_blocking():
+						target_speed *= 0.45
 
 		var target_vel_x: float = move_dir.x * target_speed
 		var target_vel_z: float = move_dir.z * target_speed
@@ -602,6 +632,8 @@ func _update_locomotion_state(input_vec: Vector2, is_sprinting: bool, is_walking
 		next_state = "jump" if velocity.y > 0.5 else "fall"
 	elif _land_timer > 0.0:
 		next_state = "land"
+	elif _sprint_burst_timer > 0.0:
+		next_state = "sprint"
 	elif input_vec.length() > 0.05:
 		if is_sprinting:
 			next_state = "sprint"

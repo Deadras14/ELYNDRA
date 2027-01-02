@@ -1116,6 +1116,7 @@ func _preview_hero_model(is_male: bool, tint_name: String, play_intro: bool = fa
 	var tint_col: Color = store.get_outfit_tint_color(tint_name) if store != null else Color.WHITE
 	ToonShaderApplier.apply_to_node(_preview_model, tint_col)
 	_ground_preview_model(_preview_model)
+	WeaponAttachmentHelper.attach_dragon_sword(_preview_model, is_male, true)
 	if _anim_ctrl != null:
 		_anim_ctrl.setup(_preview_model, null)
 		if play_intro:

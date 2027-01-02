@@ -49,6 +49,10 @@ var _camera: Camera3D
 var _interact_area: Area3D
 
 var _hero_model: Node3D
+var _weapon_hand_attach: BoneAttachment3D
+var _weapon_holster_attach: BoneAttachment3D
+var _equipped_sword: DragonSword
+var _weapon_drawn: bool = true
 var _anim_controller: PlayerAnimationController
 var _anim_events: PlayerAnimationEvents
 var _combat: PlayerCombatController
@@ -138,6 +142,7 @@ func _ready() -> void:
 
 
 func _on_combat_attack_started(attack_id: String, _combo_step: int) -> void:
+	set_weapon_drawn(true)
 	if _anim_controller == null:
 		return
 	var speed_scale: float = 1.65 if attack_id == "heavy_1" else 1.85
@@ -146,6 +151,8 @@ func _on_combat_attack_started(attack_id: String, _combo_step: int) -> void:
 
 
 func _on_combat_block_changed(blocking: bool) -> void:
+	if blocking:
+		set_weapon_drawn(true)
 	if _anim_controller != null:
 		_anim_controller.set_blocking(blocking)
 
@@ -242,11 +249,52 @@ func set_character(is_male: bool) -> void:
 		accent_tint = store.get_outfit_tint_color(str(prof.get("outfit_tint", "Classic")))
 	ToonShaderApplier.apply_to_node(_hero_model, accent_tint)
 	_ground_hero_model(_hero_model)
+	_attach_hero_weapon()
 
 	if _anim_controller != null:
 		_anim_controller.setup(_hero_model, _anim_events)
 
 	hero_changed.emit(hero_name)
+
+
+func _attach_hero_weapon() -> void:
+	_weapon_hand_attach = null
+	_weapon_holster_attach = null
+	_equipped_sword = null
+	if _hero_model == null:
+		return
+	var res: Dictionary = WeaponAttachmentHelper.attach_dragon_sword(_hero_model, _showing_male, false)
+	_weapon_hand_attach = res.get("hand_attachment") as BoneAttachment3D
+	_weapon_holster_attach = res.get("holster_attachment") as BoneAttachment3D
+	_equipped_sword = res.get("sword") as DragonSword
+	set_weapon_drawn(_weapon_drawn)
+
+
+func get_equipped_weapon() -> DragonSword:
+	return _equipped_sword
+
+
+func is_weapon_drawn() -> bool:
+	return _weapon_drawn
+
+
+func toggle_weapon_drawn() -> void:
+	set_weapon_drawn(not _weapon_drawn)
+
+
+func set_weapon_drawn(drawn: bool) -> void:
+	_weapon_drawn = drawn
+	if _equipped_sword == null or not is_instance_valid(_equipped_sword):
+		return
+	var target_parent: Node = _weapon_hand_attach if drawn else _weapon_holster_attach
+	if target_parent != null and _equipped_sword.get_parent() != target_parent:
+		if _equipped_sword.get_parent() != null:
+			_equipped_sword.get_parent().remove_child(_equipped_sword)
+		target_parent.add_child(_equipped_sword)
+	if drawn:
+		WeaponAttachmentHelper.apply_drawn_transform(_equipped_sword, _showing_male)
+	else:
+		WeaponAttachmentHelper.apply_holstered_transform(_equipped_sword, _showing_male)
 
 
 func _ground_hero_model(model: Node3D) -> void:
@@ -470,6 +518,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_combat.set_block_held(true)
 			elif event.keycode == KEY_E:
 				_perform_interact()
+			elif event.keycode == KEY_X:
+				toggle_weapon_drawn()
 		elif not event.pressed:
 			if event.keycode == KEY_Q and _combat != null:
 				_combat.set_block_held(false)

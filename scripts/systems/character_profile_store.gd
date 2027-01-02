@@ -110,7 +110,7 @@ func _make_kaelen_profile() -> Dictionary:
 	p["base_defense"] = 10
 	p["base_crit"] = 10
 	p["equipped"] = {
-		"weapon": "warden_blade",
+		"weapon": "dragon_sword",
 		"armor": "mossguard_brigandine",
 		"accessory": "amber_charm",
 	}
@@ -291,6 +291,17 @@ func get_saved_progress_summary(profile: Dictionary = {}) -> String:
 
 func _default_starter_inventory() -> Array[Dictionary]:
 	return [
+		{
+			"id": "dragon_sword",
+			"name": "Dragonfang Greatsword",
+			"slot": "weapon",
+			"rarity": "Relic",
+			"atk": 18,
+			"def": 3,
+			"hp": 10,
+			"crit": 8,
+			"desc": "Ancient runed blade forged with a sculpted dragon guard — channels elemental strikes cleanly.",
+		},
 		{
 			"id": "warden_blade",
 			"name": "Warden's Iron Blade",

@@ -46,10 +46,16 @@ const CLIP_CANDIDATES := {
 	"swim_idle": ["mixamo/treading_water", "ANIM_SWIM_IDLE"],
 	"swim_fwd": ["mixamo/swimming_to_edge", "ANIM_SWIM_FORWARD"],
 	"swim_dive": ["mixamo/run_to_dive", "mixamo/swimming_to_edge", "ANIM_SWIM_FORWARD"],
+	"interact_carry": ["mixamo/carrying"],
+	"interact_drop": ["mixamo/dropping"],
+	"interact_throw": ["mixamo/throw_in"],
+	"interact_push": ["mixamo/push"],
+	"interact_pull": ["mixamo/pull_heavy_object"],
+	"interact_spin": ["mixamo/spinning"],
 	"special_pull": ["mixamo/sumo_high_pull"],
 }
 
-const LOOPING_KEYS := ["idle", "walk", "run", "sprint", "fall", "crouch_idle", "crouch_walk", "block_idle", "combat_idle", "climb_idle", "climb_up", "climb_down", "ledge_hang", "swim_idle", "swim_fwd", "swim_dive"]
+const LOOPING_KEYS := ["idle", "walk", "run", "sprint", "fall", "crouch_idle", "crouch_walk", "block_idle", "combat_idle", "climb_idle", "climb_up", "climb_down", "ledge_hang", "swim_idle", "swim_fwd", "swim_dive", "interact_carry", "interact_push", "interact_pull"]
 
 @export var walk_speed_point := 2.4
 @export var run_speed_point := 5.2
@@ -77,6 +83,8 @@ var _is_dead := false
 var _is_crouching := false
 var _prototype_state := ""
 var _traversal_state := ""
+var _interaction_state := ""
+var _interaction_timer := 0.0
 
 
 func setup(hero_root: Node, events_node: PlayerAnimationEvents = null) -> bool:
@@ -134,6 +142,8 @@ func teardown() -> void:
 	_is_crouching = false
 	_prototype_state = ""
 	_traversal_state = ""
+	_interaction_state = ""
+	_interaction_timer = 0.0
 	_current_sm_state = "Locomotion"
 
 
@@ -326,6 +336,37 @@ func set_crouching(active: bool) -> void:
 	_is_crouching = active
 
 
+func set_interaction_state(mode: String) -> void:
+	if mode.is_empty():
+		_interaction_state = ""
+		return
+	match mode:
+		"carry":
+			_interaction_state = "InteractCarry" if _resolved_clips.has("interact_carry") else ""
+		"push":
+			_interaction_state = "InteractPush" if _resolved_clips.has("interact_push") else ""
+		"pull":
+			_interaction_state = "InteractPull" if _resolved_clips.has("interact_pull") else ""
+		_:
+			_interaction_state = ""
+
+
+func trigger_interaction_action(clip_key: String, duration: float = 0.42) -> bool:
+	var sm_map := {
+		"interact_drop": "InteractDrop",
+		"interact_throw": "InteractThrow",
+		"interact_spin": "InteractSpin",
+	}
+	if not sm_map.has(clip_key) or not _resolved_clips.has(clip_key):
+		return false
+	var target: String = String(sm_map[clip_key])
+	_interaction_timer = maxf(duration, 0.1)
+	if anim_tree != null:
+		anim_tree.set("parameters/%s/time_scale/scale" % target, 1.35)
+	_travel(target)
+	return true
+
+
 func is_dodging() -> bool:
 	return _dodge_timer > 0.0
 
@@ -371,6 +412,8 @@ func update_locomotion(delta: float, horizontal_speed: float, vertical_velocity:
 		_jump_timer = maxf(_jump_timer - delta, 0.0)
 	if _land_timer > 0.0:
 		_land_timer = maxf(_land_timer - delta, 0.0)
+	if _interaction_timer > 0.0:
+		_interaction_timer = maxf(_interaction_timer - delta, 0.0)
 
 	# Auto soft landing fallback if notify_land() wasn't already called this frame
 	if is_on_floor and not _was_grounded and _land_timer <= 0.0 and _dodge_timer <= 0.0:
@@ -389,6 +432,10 @@ func update_locomotion(delta: float, horizontal_speed: float, vertical_velocity:
 		target_state = _current_sm_state
 	elif _combat_timer > 0.0:
 		target_state = _current_sm_state
+	elif _interaction_timer > 0.0:
+		target_state = _current_sm_state
+	elif not _interaction_state.is_empty():
+		target_state = _interaction_state
 	elif _is_blocking:
 		target_state = "BlockStart" if (_block_start_timer > 0.0 and _resolved_clips.has("block_start")) else ("BlockIdle" if _resolved_clips.has("block_idle") else "Locomotion")
 	elif is_on_floor:
@@ -737,6 +784,12 @@ func _build_animation_tree() -> void:
 	_add_anim_state(sm, &"SwimIdle", "swim_idle", Vector2(420.0, 90.0))
 	_add_anim_state(sm, &"SwimForward", "swim_fwd", Vector2(420.0, 170.0))
 	_add_scaled_anim_state(sm, &"SwimDive", "swim_dive", Vector2(580.0, 170.0))
+	_add_anim_state(sm, &"InteractCarry", "interact_carry", Vector2(580.0, 260.0))
+	_add_scaled_anim_state(sm, &"InteractDrop", "interact_drop", Vector2(580.0, 340.0))
+	_add_scaled_anim_state(sm, &"InteractThrow", "interact_throw", Vector2(420.0, 340.0))
+	_add_anim_state(sm, &"InteractPush", "interact_push", Vector2(420.0, 260.0))
+	_add_anim_state(sm, &"InteractPull", "interact_pull", Vector2(260.0, 260.0))
+	_add_scaled_anim_state(sm, &"InteractSpin", "interact_spin", Vector2(260.0, 340.0))
 	_add_scaled_anim_state(sm, &"SpecialPull", "special_pull", Vector2(580.0, -160.0))
 
 	var start_tr := AnimationNodeStateMachineTransition.new()

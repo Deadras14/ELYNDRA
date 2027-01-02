@@ -81,6 +81,7 @@ func _ready() -> void:
 	_build_sunfall_hamlet_and_boss_sanctum()
 	_build_traversal_course()
 	_build_frostfall_and_hidden_locations()
+	_build_physics_puzzle_courtyard()
 	_build_interactables()
 	_build_navigation_and_encounter()
 	_spawn_player_and_hud()
@@ -988,6 +989,206 @@ func _spawn_lore_note(parent: Node3D, node_name: String, lore_id: String, pos_xz
 	)
 	parent.add_child(note)
 	return note
+
+
+func _build_physics_puzzle_courtyard() -> void:
+	## Phase 5 — Ancient Mechanism Courtyard (East of Arrival Clearing around x=12..18, z=14..21)
+	## Features push/pull Heavy Stone Block, carry/throw Wooden Crate & Throwing Stone,
+	## Rotatable Rune Pillar, Weight Pressure Plate + Pull Lever -> Mechanism Gate -> Reliquary Chest,
+	## and 2 Destructible Ancient Urns.
+	var puz_root := Node3D.new()
+	puz_root.name = "Phase5MechanismCourtyard"
+	add_child(puz_root)
+
+	var stone_mat := StandardMaterial3D.new()
+	stone_mat.albedo_texture = _noise_tex
+	stone_mat.albedo_color = Color("#6e7376")
+	stone_mat.roughness = 0.88
+
+	var crate_mat := StandardMaterial3D.new()
+	crate_mat.albedo_color = Color("#7a5230")
+	crate_mat.roughness = 0.84
+
+	var rune_mat := StandardMaterial3D.new()
+	rune_mat.albedo_color = Color("#46ece0")
+	rune_mat.emission_enabled = true
+	rune_mat.emission = Color("#46ece0")
+	rune_mat.emission_energy_multiplier = 1.4
+
+	# 1. Ancient Pressure Plate (requires >= 60kg: Heavy Stone Block or Player)
+	var plate := PressurePlate3D.new()
+	plate.name = "CourtyardPressurePlate"
+	plate.plate_id = "courtyard_plate_1"
+	plate.required_weight_kg = 60.0
+	plate.position = Vector3(13.5, _sample_height(13.5, 17.5), 17.5)
+	puz_root.add_child(plate)
+
+	# 2. Mechanical Pull Lever
+	var lever := MechanicalLever3D.new()
+	lever.name = "CourtyardMechanismLever"
+	lever.lever_id = "courtyard_lever_1"
+	lever.position = Vector3(11.2, _sample_height(11.2, 16.0), 16.0)
+	puz_root.add_child(lever)
+
+	# 3. Sealed Mechanism Gate (opens when plate OR lever activates, latched & persisted)
+	var gate := MechanismGate3D.new()
+	gate.name = "CourtyardMechanismGate"
+	gate.gate_id = "courtyard_gate_1"
+	gate.required_inputs = 1
+	gate.latch_open = true
+	gate.position = Vector3(16.2, _sample_height(16.2, 17.5), 17.5)
+	gate.rotation_degrees.y = 90.0
+	puz_root.add_child(gate)
+
+	plate.activated_changed.connect(func(active: bool) -> void:
+		gate.set_input_signal("plate", active)
+		if active and _combat_hud != null:
+			_combat_hud.show_notification("PRESSURE PLATE ENGAGED!", 2.0)
+	)
+	lever.state_changed.connect(func(_lid: String, active: bool) -> void:
+		gate.set_input_signal("lever", active)
+		if _combat_hud != null:
+			_combat_hud.show_notification("MECHANISM GATE %s" % ("UNSEALED!" if active else "RESET"), 2.2)
+	)
+
+	# Bonus Chest behind Mechanism Gate
+	_spawn_treasure_chest(
+		puz_root,
+		"chest_mechanism_vault",
+		Vector2(18.6, 17.5),
+		-90.0,
+		"warden_balance_band",
+		"Warden's Balance Band",
+		"accessory",
+		"Rare",
+		4, 5, 20, 6, 35,
+		"A bronze relic band earned by solving the Ancient Mechanism Courtyard."
+	)
+
+	# 4. Heavy Push/Pull Stone Block (mass 85kg — activates Pressure Plate!)
+	var block := PhysicsPropBody.new()
+	block.name = "HeavyStoneBlock"
+	block.prop_id = "courtyard_stone_block"
+	block.display_name = "Heavy Stone Block"
+	block.mass_kg = 85.0
+	block.can_pickup = false
+	block.can_push_pull = true
+	block.can_rotate = false
+	block.push_resistance = 1.25
+	block.persist_state = true
+	var bmesh := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(1.05, 1.05, 1.05)
+	bmesh.mesh = bm
+	bmesh.material_override = stone_mat
+	block.add_child(bmesh)
+	var bcol := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = bm.size
+	bcol.shape = bs
+	block.add_child(bcol)
+	block.position = Vector3(11.6, _sample_height(11.6, 19.2) + 0.55, 19.2)
+	puz_root.add_child(block)
+
+	# 5. Carryable & Throwable Wooden Supply Crate (mass 18kg)
+	var crate := PhysicsPropBody.new()
+	crate.name = "WoodenSupplyCrate"
+	crate.prop_id = "courtyard_wood_crate"
+	crate.display_name = "Wooden Crate"
+	crate.mass_kg = 18.0
+	crate.can_pickup = true
+	crate.can_push_pull = true
+	crate.can_rotate = true
+	crate.rotate_snap_degrees = 90.0
+	crate.carry_offset = Vector3(0.0, 1.02, 0.85)
+	crate.persist_state = true
+	var cmesh := MeshInstance3D.new()
+	var cm := BoxMesh.new()
+	cm.size = Vector3(0.76, 0.76, 0.76)
+	cmesh.mesh = cm
+	cmesh.material_override = crate_mat
+	crate.add_child(cmesh)
+	var ccol := CollisionShape3D.new()
+	var cs := BoxShape3D.new()
+	cs.size = cm.size
+	ccol.shape = cs
+	crate.add_child(ccol)
+	crate.position = Vector3(10.2, _sample_height(10.2, 18.2) + 0.42, 18.2)
+	puz_root.add_child(crate)
+
+	# 6. Light Throwing Stone (mass 6kg — travels farther when thrown)
+	var stone := PhysicsPropBody.new()
+	stone.name = "ThrowingStone"
+	stone.prop_id = "courtyard_throw_stone"
+	stone.display_name = "River Stone"
+	stone.mass_kg = 6.0
+	stone.can_pickup = true
+	stone.can_push_pull = false
+	stone.can_rotate = false
+	stone.throw_resistance = 0.75
+	stone.carry_offset = Vector3(0.0, 1.0, 0.72)
+	var smesh := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.24
+	sm.height = 0.48
+	smesh.mesh = sm
+	smesh.material_override = stone_mat
+	stone.add_child(smesh)
+	var scol := CollisionShape3D.new()
+	var ss := SphereShape3D.new()
+	ss.radius = 0.24
+	scol.shape = ss
+	stone.add_child(scol)
+	stone.position = Vector3(9.6, _sample_height(9.6, 17.0) + 0.30, 17.0)
+	puz_root.add_child(stone)
+
+	# 7. Rotatable Rune Pillar (90-degree snapped horizontal rotation)
+	var pillar := PhysicsPropBody.new()
+	pillar.name = "RotatableRunePillar"
+	pillar.prop_id = "courtyard_rune_pillar"
+	pillar.display_name = "Ancient Rune Pillar"
+	pillar.mass_kg = 140.0
+	pillar.can_pickup = false
+	pillar.can_push_pull = false
+	pillar.can_rotate = true
+	pillar.rotate_snap_degrees = 90.0
+	pillar.freeze = true
+	pillar.persist_state = true
+	var pmesh := MeshInstance3D.new()
+	var pm := BoxMesh.new()
+	pm.size = Vector3(0.85, 1.95, 0.85)
+	pmesh.mesh = pm
+	pmesh.material_override = stone_mat
+	pmesh.position = Vector3(0.0, 0.975, 0.0)
+	pillar.add_child(pmesh)
+	var face_rune := MeshInstance3D.new()
+	var fm := BoxMesh.new()
+	fm.size = Vector3(0.45, 0.95, 0.10)
+	face_rune.mesh = fm
+	face_rune.material_override = rune_mat
+	face_rune.position = Vector3(0.0, 1.05, 0.44)
+	pillar.add_child(face_rune)
+	var pcol := CollisionShape3D.new()
+	var ps := BoxShape3D.new()
+	ps.size = pm.size
+	pcol.shape = ps
+	pcol.position = Vector3(0.0, 0.975, 0.0)
+	pillar.add_child(pcol)
+	pillar.position = Vector3(13.5, _sample_height(13.5, 15.0), 15.0)
+	puz_root.add_child(pillar)
+
+	# 8. Two Controlled Destructible Ancient Urns
+	var urn_coords: Array[Vector2] = [Vector2(14.5, 19.6), Vector2(12.2, 20.4)]
+	for idx in range(urn_coords.size()):
+		var u := DestructibleProp3D.new()
+		u.name = "AncientClayUrn_%d" % idx
+		u.prop_id = "courtyard_urn_%d" % idx
+		u.position = Vector3(urn_coords[idx].x, _sample_height(urn_coords[idx].x, urn_coords[idx].y), urn_coords[idx].y)
+		u.prop_destroyed.connect(func(_pid: String, exp_amt: int) -> void:
+			if _combat_hud != null:
+				_combat_hud.show_notification("DESTROYED ANCIENT URN! +%d EXP" % exp_amt, 1.8)
+		)
+		puz_root.add_child(u)
 
 
 func _build_interactables() -> void:

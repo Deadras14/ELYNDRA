@@ -68,6 +68,7 @@ var _anim_events: PlayerAnimationEvents
 var _combat: PlayerCombatController
 var _abilities: PlayerAbilityController
 var _traversal: PlayerTraversalController
+var _interaction: PlayerInteractionController
 var _stamina: StaminaComponent
 var _body_col: CollisionShape3D
 var _body_capsule: CapsuleShape3D
@@ -149,6 +150,17 @@ func _ready() -> void:
 	_traversal.name = "PlayerTraversalController"
 	add_child(_traversal)
 	_traversal.setup(self, _visual_root)
+
+	_interaction = PlayerInteractionController.new()
+	_interaction.name = "PlayerInteractionController"
+	add_child(_interaction)
+	_interaction.setup(self, _visual_root)
+	_interaction.interaction_prompt_override.connect(func(p_txt: String) -> void:
+		if not p_txt.is_empty():
+			interaction_target_changed.emit(p_txt)
+		else:
+			_refresh_interactable()
+	)
 
 	_stamina = StaminaComponent.new()
 	_stamina.name = "StaminaComponent"
@@ -430,6 +442,10 @@ func get_traversal_controller() -> PlayerTraversalController:
 	return _traversal
 
 
+func get_interaction_controller() -> PlayerInteractionController:
+	return _interaction
+
+
 func get_stamina_component() -> StaminaComponent:
 	return _stamina
 
@@ -637,6 +653,8 @@ func _cancel_dodge(reset_cooldown: bool = false) -> void:
 		_abilities.interrupt()
 	if _traversal != null:
 		_traversal.cancel_all(reset_cooldown)
+	if _interaction != null:
+		_interaction.cancel_all()
 	if _anim_controller != null:
 		_anim_controller.cancel_dodge()
 		_anim_controller.set_traversal_state("none")
@@ -697,6 +715,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				_combat.set_block_held(true)
 			elif event.keycode == KEY_E:
 				_perform_interact()
+			elif event.keycode == KEY_G and _interaction != null and _interaction.is_carrying():
+				_interaction.throw_carried()
+			elif event.keycode == KEY_R and _interaction != null:
+				var near_prop: PhysicsPropBody = _current_interactable.get_meta("physics_prop", null) as PhysicsPropBody if (_current_interactable != null and _current_interactable.has_meta("physics_prop")) else null
+				_interaction.rotate_active_or_nearby(near_prop)
 			elif event.keycode == KEY_X and (_traversal == null or not _traversal.is_active()):
 				toggle_weapon_drawn()
 		elif not event.pressed:
@@ -730,6 +753,8 @@ func _physics_process(delta: float) -> void:
 			var passive_dir: Vector3 = _camera_relative_direction(input_vec)
 			_traversal.tick_passive(delta, input_vec, passive_dir, on_floor, _is_dodging_active)
 		if _traversal.is_active():
+			if _interaction != null and _interaction.is_busy():
+				_interaction.cancel_all()
 			_coyote_timer = 0.0
 			_jump_buffer_timer = 0.0
 			_air_time = 0.0
@@ -823,6 +848,8 @@ func _physics_process(delta: float) -> void:
 				target_speed = walk_speed
 			else:
 				target_speed = run_speed
+			if _interaction != null and _interaction.is_busy():
+				target_speed *= _interaction.get_speed_multiplier()
 
 			if _combat != null:
 				if _combat.is_movement_restricted():
@@ -889,6 +916,10 @@ func _physics_process(delta: float) -> void:
 		_was_on_floor = grounded_now
 
 	var horiz_speed: float = Vector2(velocity.x, velocity.z).length()
+	if _interaction != null:
+		var imode: String = _interaction.tick_interaction(delta, _camera_relative_direction(input_vec))
+		if _anim_controller != null:
+			_anim_controller.set_interaction_state(imode)
 	if _anim_controller != null:
 		_anim_controller.update_locomotion(delta, horiz_speed, velocity.y, true if _spawn_settle_frames > 0 else grounded_now)
 
@@ -997,28 +1028,78 @@ func _on_interact_area_changed(_area: Area3D) -> void:
 
 
 func _refresh_interactable() -> void:
-	var closest: Node = null
-	var closest_dist: float = 1e+64
+	if _interaction != null and _interaction.is_busy():
+		return
+	var best: Node = null
+	var best_score: float = -1e+12
 	for area in _interact_area.get_overlapping_areas():
-		if area.is_in_group("interactable"):
-			var d: float = global_position.distance_to(area.global_position)
-			if d < closest_dist:
-				closest_dist = d
-				closest = area
-	if closest != _current_interactable:
-		_current_interactable = closest
+		if not area.is_in_group("interactable"):
+			continue
+		var d: float = global_position.distance_to(area.global_position)
+		var prio: float = 0.0
+		if area is InteractableProp:
+			var ip: InteractableProp = area as InteractableProp
+			if d > ip.interaction_range + 1.2:
+				continue
+			if ip.require_line_of_sight and not _has_line_of_sight(ip):
+				continue
+			prio = float(ip.interact_priority) * 1.5
+		var score: float = prio - d
+		if score > best_score:
+			best_score = score
+			best = area
+	if best != _current_interactable:
+		_current_interactable = best
 		var prompt: String = ""
 		if _current_interactable != null and _current_interactable.has_method("get_interaction_prompt"):
 			prompt = str(_current_interactable.get_interaction_prompt())
 		interaction_target_changed.emit(prompt)
 
 
+func _has_line_of_sight(target: Node3D) -> bool:
+	if get_world_3d() == null:
+		return true
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	var origin: Vector3 = global_position + Vector3(0.0, 1.15, 0.0)
+	var dest: Vector3 = target.global_position + Vector3(0.0, 0.45, 0.0)
+	var q := PhysicsRayQueryParameters3D.create(origin, dest, 1)
+	var excl: Array[RID] = [get_rid()]
+	if target.has_meta("physics_prop"):
+		var pp: PhysicsPropBody = target.get_meta("physics_prop") as PhysicsPropBody
+		if pp != null:
+			excl.append(pp.get_rid())
+	q.exclude = excl
+	var hit: Dictionary = space.intersect_ray(q)
+	if hit.is_empty():
+		return true
+	var collider: Object = hit.get("collider", null)
+	if collider is Node:
+		var cnode: Node = collider as Node
+		if cnode == target or cnode.is_ancestor_of(target) or target.is_ancestor_of(cnode):
+			return true
+	return false
+
+
 func _perform_interact() -> void:
+	if _interaction != null and _interaction.is_busy():
+		if _interaction.is_carrying():
+			_interaction.drop_carried()
+			interacted.emit(null, "Dropped object")
+		elif _interaction.is_pushing_pulling():
+			_interaction.stop_push_pull()
+			interacted.emit(null, "Released object")
+		return
 	if _current_interactable == null:
 		return
 	if _anim_events != null:
 		_anim_events.trigger_interact_contact()
 	var msg: String = ""
+	if _current_interactable.has_meta("physics_prop") and _interaction != null:
+		var pp: PhysicsPropBody = _current_interactable.get_meta("physics_prop") as PhysicsPropBody
+		if pp != null:
+			msg = _interaction.try_interact_with_prop(pp)
+			interacted.emit(pp, msg)
+			return
 	if _current_interactable.has_method("interact"):
 		msg = str(_current_interactable.interact(self))
 	interacted.emit(_current_interactable, msg)

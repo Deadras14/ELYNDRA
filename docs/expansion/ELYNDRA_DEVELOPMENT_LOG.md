@@ -31,3 +31,11 @@
 - Created real-time `CompassHUD` (`ui/navigation/compass_hud.gd`) displaying N/NE/E/SE/S/SW/W/NW bearings, tracked destination + distance, tracked quest diamond, and nearby discovered landmarks; upgraded `CombatHUD` Minimap with discovered landmarks, custom markers, tracked destination, and persisted preferences.
 - Upgraded `AdventurePauseMenu` full-screen World Map with grid Fog of War, `Center` on player, `Add Pin` + category selector, `Remove Custom Pin`, `Track Destination`, enhanced Location Details (distance, explored %, category), and 2-step Fast Travel confirmation; added combat-state safety (`can_fast_travel()`) in `VerdantReachRuntime`.
 - Verified via `test_phase4_map_and_navigation.gd` (18/18 PASS), `test_phase3_open_world_exploration.gd` (26/26 PASS), and `test_phase2_advanced_traversal.gd` (33/33 PASS).
+
+## 2027-01-02 — Phase 5: Advanced Physics-Based Interaction System
+- Audited existing interaction & physics systems in `docs/expansion/ELYNDRA_INTERACTION_AUDIT.md`.
+- Extracted & retargeted 6 new Mixamo interaction FBX clips from `~/Downloads/` (`Carrying.fbx`, `Dropping.fbx`, `Throw In.fbx`, `Push.fbx`, `Pull Heavy Object.fbx`, `Spinning.fbx`) into `ELYNDRA_MIXAMO_LIB.glb` (**84 total Mixamo clips**), wired into `PlayerAnimationController` for both `HERO_MALE` and `HERO_FEMALE`.
+- Upgraded `InteractableProp` with 14 capability categories, `interact_priority`, range, and wall line-of-sight checks in `PlayerController._refresh_interactable()`.
+- Created modular `PlayerInteractionController`, `PhysicsPropBody` (carry, drop, weight-scaled throw, push/pull, snapped rotation, Phase 6 remote hooks), `PressurePlate3D` (weight threshold), `MechanicalLever3D`, `MechanismGate3D` (multi-input latched sliding door), and `DestructibleProp3D` (combat + thrown-impact breaking with persistent deduplication).
+- Built the playable **Ancient Mechanism Courtyard** in `VerdantReachRuntime` with persistent state in `CharacterProfileStore` (`mechanism_states`, `destroyed_props`, `prop_transforms`).
+- Verified via `test_phase5_physics_interaction.gd` (33/33 PASS), `test_phase4_map_and_navigation.gd` (18/18 PASS), and `test_phase3_open_world_exploration.gd` (26/26 PASS).

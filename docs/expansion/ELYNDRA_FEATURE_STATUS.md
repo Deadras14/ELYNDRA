@@ -9,6 +9,7 @@
 | Traversal | Gameplay Water Swimming, Diving & Underwater FX (`WaterVolume3D`) | Working | `test_phase2_advanced_traversal.gd` (33/33), Crystal Pool in `verdant_reach.tscn` |
 | Exploration | 5 Interconnected Regions, `ExplorationManager`, 3 Hidden Locations, Persistent Chests & Lore, Ambient Wildlife, Discovery Banner | Working | `test_phase3_open_world_exploration.gd` (26/26), `verdant_reach.tscn` |
 | Navigation | Grid Fog of War, Real-Time `CompassHUD`, Custom Map Markers, Quest/Pin Tracking, Safe Fast Travel & Minimap Prefs | Working | `test_phase4_map_and_navigation.gd` (18/18), `verdant_reach.tscn` |
+| Physics & Puzzles | Carry/Drop/Throw/Push/Pull/Rotate Props, Pressure Plates, Levers, Mechanism Gates, Destructibles & 6 Mixamo Clips (84 total) | Working | `test_phase5_physics_interaction.gd` (33/33), `verdant_reach.tscn` |
 | Combat | Dragon Sword, Combos, Block, 3 Elemental Skills, 7 VFX Addons | Working | `test_phase4_combat.gd`, `test_phase6_vfx_and_monsters.gd` |
 | Enemies & Boss | Slime, Goblin, Scout, Stone Sentinel, 4.32m Demon Lord Boss | Working | `test_phase7_world_boss_perf.gd` (21/21) |
 | Dungeon | 8-Room Hollowlight Sanctum (2 Puzzles, Hazards, Guardian, Reward) | Working | `test_phase8_hollowlight_sanctum.gd` (21/21) |

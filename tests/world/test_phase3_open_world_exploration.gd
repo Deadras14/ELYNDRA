@@ -105,7 +105,7 @@ func _run() -> void:
 
 	# 4. Verify 3 TreasureChests + reward inventory insertion + duplicate prevention
 	var chests: Array[TreasureChestInteractable] = world.get_treasure_chests()
-	_check(chests.size() == 3, "3 persistent TreasureChestInteractables spawned in hidden locations")
+	_check(chests.size() >= 3, "At least 3 persistent TreasureChestInteractables spawned in hidden locations (%d)" % chests.size())
 	if not chests.is_empty():
 		var c0: TreasureChestInteractable = chests[0]
 		var first_msg: String = c0.interact(player)

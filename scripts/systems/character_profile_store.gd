@@ -228,6 +228,9 @@ func _default_world_progress() -> Dictionary:
 		"tracked_destination": {},
 		"tracked_quest_id": "main_shrine",
 		"map_prefs": {"rotate_minimap": false, "minimap_zoom": 1.0},
+		"mechanism_states": {},
+		"destroyed_props": [],
+		"prop_transforms": {},
 		"unlocked_waystones": ["arrival_waystone"],
 		"shrine_activated": false,
 		"relic_collected": false,
@@ -241,9 +244,13 @@ func ensure_world_progress(profile: Dictionary) -> Dictionary:
 	if not profile.has("world_progress") or not (profile["world_progress"] is Dictionary):
 		profile["world_progress"] = _default_world_progress()
 	var wp: Dictionary = profile["world_progress"] as Dictionary
-	for k in ["discovered_locations", "discovered_regions", "discovered_lore", "opened_chests", "exploration_milestones", "explored_cells", "custom_markers", "unlocked_waystones"]:
+	for k in ["discovered_locations", "discovered_regions", "discovered_lore", "opened_chests", "exploration_milestones", "explored_cells", "custom_markers", "destroyed_props", "unlocked_waystones"]:
 		if not wp.has(k) or not (wp[k] is Array):
 			wp[k] = []
+	if not wp.has("mechanism_states") or not (wp["mechanism_states"] is Dictionary):
+		wp["mechanism_states"] = {}
+	if not wp.has("prop_transforms") or not (wp["prop_transforms"] is Dictionary):
+		wp["prop_transforms"] = {}
 	if not wp.has("tracked_destination") or not (wp["tracked_destination"] is Dictionary):
 		wp["tracked_destination"] = {}
 	if not wp.has("tracked_quest_id") or str(wp["tracked_quest_id"]).is_empty():
@@ -596,6 +603,78 @@ func get_map_preferences() -> Dictionary:
 		"rotate_minimap": bool(prefs.get("rotate_minimap", false)),
 		"minimap_zoom": clampf(float(prefs.get("minimap_zoom", 1.0)), 0.75, 2.0),
 	}
+
+
+func get_mechanism_state(mech_id: String) -> bool:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return false
+	var wp: Dictionary = ensure_world_progress(p)
+	var states: Dictionary = wp.get("mechanism_states", {}) as Dictionary
+	return bool(states.get(mech_id, false))
+
+
+func set_mechanism_state(mech_id: String, active: bool) -> void:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty() or mech_id.is_empty():
+		return
+	var wp: Dictionary = ensure_world_progress(p)
+	var states: Dictionary = wp.get("mechanism_states", {}) as Dictionary
+	states[mech_id] = active
+	wp["mechanism_states"] = states
+	save_store()
+	world_progress_changed.emit(p)
+
+
+func is_prop_destroyed(prop_id: String) -> bool:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return false
+	var wp: Dictionary = ensure_world_progress(p)
+	var arr: Array = wp.get("destroyed_props", []) as Array
+	return arr.has(prop_id)
+
+
+func mark_prop_destroyed(prop_id: String) -> bool:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty() or prop_id.is_empty():
+		return false
+	var wp: Dictionary = ensure_world_progress(p)
+	var arr: Array = wp.get("destroyed_props", []) as Array
+	if arr.has(prop_id):
+		return false
+	arr.append(prop_id)
+	wp["destroyed_props"] = arr
+	save_store()
+	world_progress_changed.emit(p)
+	return true
+
+
+func save_prop_transform(prop_id: String, world_pos: Vector3, yaw_deg: float) -> void:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty() or prop_id.is_empty():
+		return
+	var wp: Dictionary = ensure_world_progress(p)
+	var pts: Dictionary = wp.get("prop_transforms", {}) as Dictionary
+	pts[prop_id] = {
+		"x": snappedf(world_pos.x, 0.05),
+		"y": snappedf(world_pos.y, 0.05),
+		"z": snappedf(world_pos.z, 0.05),
+		"yaw": snappedf(yaw_deg, 1.0),
+	}
+	wp["prop_transforms"] = pts
+	save_store()
+
+
+func get_prop_transform(prop_id: String) -> Dictionary:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return {}
+	var wp: Dictionary = ensure_world_progress(p)
+	var pts: Dictionary = wp.get("prop_transforms", {}) as Dictionary
+	if pts.has(prop_id) and pts[prop_id] is Dictionary:
+		return (pts[prop_id] as Dictionary).duplicate(true)
+	return {}
 
 
 func add_exploration_exp(amount: int) -> int:

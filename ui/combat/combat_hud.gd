@@ -62,6 +62,10 @@ var _region_title_label: Label
 var _region_sub_label: Label
 var _notif_label: Label
 var _notif_timer: float = 0.0
+var _discovery_panel: PanelContainer
+var _discovery_title: Label
+var _discovery_sub: Label
+var _discovery_timer: float = 0.0
 
 var _player_level: int = 1
 var _player_exp: float = 20.0
@@ -303,6 +307,15 @@ func _process(delta: float) -> void:
 		_notif_timer = maxf(_notif_timer - delta, 0.0)
 		if _notif_timer <= 0.0 and _notif_label != null:
 			_notif_label.visible = false
+	if _discovery_timer > 0.0:
+		_discovery_timer = maxf(_discovery_timer - delta, 0.0)
+		if _discovery_panel != null:
+			if _discovery_timer <= 0.0:
+				_discovery_panel.visible = false
+			elif _discovery_timer < 0.6:
+				_discovery_panel.modulate.a = clampf(_discovery_timer / 0.6, 0.0, 1.0)
+			else:
+				_discovery_panel.modulate.a = 1.0
 
 	_update_minimap()
 
@@ -896,6 +909,43 @@ func _build_drawer_and_notifications() -> void:
 	_notif_label.visible = false
 	add_child(_notif_label)
 
+	# Atmospheric Exploration Discovery Banner (Phase 3 — Landmarks, Hidden Locations & Regions)
+	_discovery_panel = PanelContainer.new()
+	_discovery_panel.name = "DiscoveryBanner"
+	_discovery_panel.anchor_left = 0.5
+	_discovery_panel.anchor_right = 0.5
+	_discovery_panel.offset_left = -240.0
+	_discovery_panel.offset_right = 240.0
+	_discovery_panel.offset_top = 104.0
+	_discovery_panel.offset_bottom = 162.0
+	_discovery_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var d_style := StyleBoxFlat.new()
+	d_style.bg_color = Color(0.06, 0.09, 0.13, 0.86)
+	d_style.border_color = Color("#d8b66c")
+	d_style.set_border_width_all(2)
+	d_style.set_corner_radius_all(8)
+	d_style.content_margin_left = 18.0
+	d_style.content_margin_right = 18.0
+	d_style.content_margin_top = 6.0
+	d_style.content_margin_bottom = 6.0
+	_discovery_panel.add_theme_stylebox_override("panel", d_style)
+	var d_vb := VBoxContainer.new()
+	d_vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	d_vb.add_theme_constant_override("separation", 2)
+	_discovery_panel.add_child(d_vb)
+	_discovery_title = Label.new()
+	_discovery_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_discovery_title.add_theme_font_size_override("font_size", 17)
+	_discovery_title.add_theme_color_override("font_color", Color("#f6dc90"))
+	d_vb.add_child(_discovery_title)
+	_discovery_sub = Label.new()
+	_discovery_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_discovery_sub.add_theme_font_size_override("font_size", 12)
+	_discovery_sub.add_theme_color_override("font_color", Color("#d4e2ea"))
+	d_vb.add_child(_discovery_sub)
+	_discovery_panel.visible = false
+	add_child(_discovery_panel)
+
 
 func _toggle_drawer(mode: String) -> void:
 	if _drawer_panel == null or _drawer_label == null:
@@ -1054,6 +1104,18 @@ func show_notification(msg: String, duration: float = 2.2) -> void:
 	_notif_label.text = msg
 	_notif_label.visible = true
 	_notif_timer = duration
+
+
+func show_discovery_banner(title: String, subtitle: String = "", accent_color: Color = Color("#f6dc90"), duration: float = 3.6) -> void:
+	if _discovery_panel == null or _discovery_title == null or _discovery_sub == null:
+		return
+	_discovery_title.text = title
+	_discovery_title.add_theme_color_override("font_color", accent_color)
+	_discovery_sub.text = subtitle
+	_discovery_sub.visible = not subtitle.is_empty()
+	_discovery_panel.modulate.a = 1.0
+	_discovery_panel.visible = true
+	_discovery_timer = duration
 
 
 func _update_minimap() -> void:

@@ -42,6 +42,7 @@ var gate_opened: bool = false
 var _noise: FastNoiseLite
 var _noise_tex: NoiseTexture2D
 var _normal_tex: NoiseTexture2D
+var _world_env: WorldEnvironment
 var _sun: DirectionalLight3D
 var _sun_base_energy: float = 1.12
 var _atmo_time: float = 0.0
@@ -57,6 +58,9 @@ var _mobile_controls: MobileControls
 var _combat_hud: CombatHUD
 var _combat_feedback: CombatFeedback
 var _sfx_bank: CombatSFXBank
+var _exploration: ExplorationManager
+var _wildlife: AmbientWildlifeController
+var _treasure_chests: Array[TreasureChestInteractable] = []
 
 var _lore_tablet: LoreTabletInteractable
 var _shrine_seal: ShrineMechanismInteractable
@@ -76,9 +80,11 @@ func _ready() -> void:
 	_build_landmarks_and_foliage()
 	_build_sunfall_hamlet_and_boss_sanctum()
 	_build_traversal_course()
+	_build_frostfall_and_hidden_locations()
 	_build_interactables()
 	_build_navigation_and_encounter()
 	_spawn_player_and_hud()
+	_setup_exploration_and_wildlife()
 	_refresh_exploration_quest()
 
 
@@ -101,11 +107,7 @@ func _process(delta: float) -> void:
 			)
 			mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, pos))
 
-	# Throttled zone discovery check (every 0.35s, zero per-frame overhead)
-	_discovery_timer += delta
-	if _discovery_timer >= 0.35:
-		_discovery_timer = 0.0
-		_check_zone_discovery()
+	# ExplorationManager owns throttled region + landmark discovery (zero duplicate polling)
 
 
 func _init_noises() -> void:
@@ -170,10 +172,10 @@ func _setup_environment() -> void:
 	env.glow_hdr_threshold = 1.28
 	env.ssao_enabled = QualitySettings.use_ssao()
 
-	var world_env := WorldEnvironment.new()
-	world_env.name = "WorldEnvironment"
-	world_env.environment = env
-	add_child(world_env)
+	_world_env = WorldEnvironment.new()
+	_world_env.name = "WorldEnvironment"
+	_world_env.environment = env
+	add_child(_world_env)
 
 	_sun = DirectionalLight3D.new()
 	_sun.name = "Sun"
@@ -809,6 +811,185 @@ func _build_traversal_course() -> void:
 	beacon.add_child(beacon_light)
 
 
+func _build_frostfall_and_hidden_locations() -> void:
+	## Phase 3 — Interconnected Frostfall Highlands alpine ridge + 3 enterable hidden locations
+	## with persistent TreasureChestInteractable rewards and original ELYNDRA lore inscriptions.
+	var exp_root := Node3D.new()
+	exp_root.name = "Phase3ExplorationSites"
+	add_child(exp_root)
+
+	# 1. THE FROSTFALL HIGHLANDS (North-West snow-dusted alpine ridge around -28, -25)
+	var snow_mat := StandardMaterial3D.new()
+	snow_mat.albedo_texture = _noise_tex
+	snow_mat.uv1_scale = Vector3(3.0, 3.0, 3.0)
+	snow_mat.albedo_color = Color("#e3f0f8")
+	snow_mat.roughness = 0.78
+
+	var ice_mat := StandardMaterial3D.new()
+	ice_mat.albedo_color = Color("#9be0ff")
+	ice_mat.emission_enabled = true
+	ice_mat.emission = Color("#5ec4f8")
+	ice_mat.emission_energy_multiplier = 0.75
+	ice_mat.roughness = 0.22
+	ice_mat.metallic = 0.15
+
+	var ridge_x: float = -28.0
+	var ridge_z: float = -25.0
+	var ridge_y: float = _sample_height(ridge_x, ridge_z)
+	var snow_patch := MeshInstance3D.new()
+	snow_patch.name = "FrostfallSnowField"
+	var sp_mesh := CylinderMesh.new()
+	sp_mesh.top_radius = 6.8
+	sp_mesh.bottom_radius = 8.4
+	sp_mesh.height = 0.22
+	snow_patch.mesh = sp_mesh
+	snow_patch.material_override = snow_mat
+	snow_patch.position = Vector3(ridge_x, ridge_y + 0.02, ridge_z)
+	exp_root.add_child(snow_patch)
+
+	for i in range(4):
+		var ang: float = float(i) * 1.55 + 0.4
+		var cx: float = ridge_x + cos(ang) * 4.4
+		var cz: float = ridge_z + sin(ang) * 4.2
+		var spire := MeshInstance3D.new()
+		spire.name = "FrostCrystalSpire_%d" % i
+		var cm := PrismMesh.new()
+		cm.size = Vector3(0.75, 2.2 + float(i) * 0.35, 0.75)
+		spire.mesh = cm
+		spire.material_override = ice_mat
+		spire.position = Vector3(cx, _sample_height(cx, cz) + 1.0, cz)
+		spire.rotation_degrees = Vector3(float(i % 2) * 8.0 - 4.0, float(i) * 45.0, 5.0)
+		exp_root.add_child(spire)
+
+	# Hidden Location A: Frostfall Ice Alcove (-28.5, -24.5)
+	_spawn_treasure_chest(
+		exp_root,
+		"chest_frostfall_vault",
+		Vector2(-28.5, -24.5),
+		35.0,
+		"frostfall_crystal_pendant",
+		"Frostfall Crystal Pendant",
+		"accessory",
+		"Rare",
+		4, 5, 20, 5, 30,
+		"A chilled alpine crystal pendant left behind by northern summit scouts."
+	)
+	_spawn_lore_note(
+		exp_root,
+		"FrostfallExpeditionNote",
+		"lore_frostfall_journal",
+		Vector2(-26.8, -23.5),
+		"Summit Scout's Journal",
+		"Day 14 — The frost winds along the northwestern ridge never truly sleep. We cached our crystal pendant inside the Ice Alcove before descending toward the Hollowlight gates."
+	)
+
+	# Hidden Location B: Whispering Grotto (-22.5, -14.5) beside Crystal Pool
+	_place_prop(HAND_PAINTED_DIR + "Rock_Arch_Natural.glb", "WhisperingGrottoArch", Vector2(-21.2, -14.5), 90.0, 1.35, "convex")
+	_spawn_treasure_chest(
+		exp_root,
+		"chest_whispering_grotto",
+		Vector2(-22.5, -14.5),
+		90.0,
+		"warden_moss_charm",
+		"Warden's Moss Charm",
+		"accessory",
+		"Rare",
+		3, 6, 25, 4, 30,
+		"An ancient river-stone talisman hidden inside the Whispering Grotto."
+	)
+	_spawn_lore_note(
+		exp_root,
+		"WhisperingGrottoInscription",
+		"lore_grotto_oath",
+		Vector2(-21.8, -13.2),
+		"Oath of the Brook Wardens",
+		"Beneath the singing waters of the Crystal Pool, the first Wardens swore to guard the basin and shelter any traveler brave enough to seek the grotto behind the arch."
+	)
+
+	# Hidden Location C: Abandoned Ashen Camp (25.5, 9.5) behind eastern ruins
+	_place_prop(RUINS_DIR + "MR_Column_Broken_Tall.gltf", "AshenCampRuinA", Vector2(23.2, 8.2), 18.0, 1.15, "convex")
+	_place_prop(RUINS_DIR + "MR_Wall_Stub.gltf", "AshenCampRuinB", Vector2(27.2, 11.4), -24.0, 1.05, "convex")
+	_spawn_treasure_chest(
+		exp_root,
+		"chest_ashen_camp",
+		Vector2(25.5, 9.5),
+		-135.0,
+		"ember_forged_signet",
+		"Ember-Forged Signet",
+		"accessory",
+		"Rare",
+		6, 3, 15, 7, 30,
+		"A warm bronze signet ring recovered from an abandoned camp on the Ashen border."
+	)
+	_spawn_lore_note(
+		exp_root,
+		"AshenCampLetter",
+		"lore_ashen_letter",
+		Vector2(24.6, 10.6),
+		"Weathered Camp Letter",
+		"To whoever finds our firepit: the eastern ridge grows hotter each dusk. We retreated toward Sunfall Hamlet before the horned giant claimed the northern sanctum."
+	)
+
+
+func _spawn_treasure_chest(parent: Node3D, cid: String, pos_xz: Vector2, yaw_deg: float, item_id: String, item_name: String, slot_name: String, rarity: String, atk: int, def_v: int, hp_v: int, crit_v: int, exp_v: int, desc: String) -> TreasureChestInteractable:
+	var chest := TreasureChestInteractable.new()
+	chest.name = cid
+	chest.chest_id = cid
+	chest.reward_item_id = item_id
+	chest.reward_name = item_name
+	chest.reward_slot = slot_name
+	chest.reward_rarity = rarity
+	chest.reward_atk = atk
+	chest.reward_def = def_v
+	chest.reward_hp = hp_v
+	chest.reward_crit = crit_v
+	chest.reward_exp = exp_v
+	chest.reward_desc = desc
+	chest.position = Vector3(pos_xz.x, _sample_height(pos_xz.x, pos_xz.y), pos_xz.y)
+	chest.rotation_degrees.y = yaw_deg
+	var col := CollisionShape3D.new()
+	var sph := SphereShape3D.new()
+	sph.radius = 2.4
+	col.shape = sph
+	chest.add_child(col)
+	chest.chest_opened.connect(_on_treasure_chest_opened)
+	parent.add_child(chest)
+	_treasure_chests.append(chest)
+	return chest
+
+
+func _spawn_lore_note(parent: Node3D, node_name: String, lore_id: String, pos_xz: Vector2, title: String, body: String) -> LoreTabletInteractable:
+	var note := LoreTabletInteractable.new()
+	note.name = node_name
+	note.lore_title = title
+	note.lore_body = body
+	note.prompt_text = "Read " + title
+	note.position = Vector3(pos_xz.x, _sample_height(pos_xz.x, pos_xz.y), pos_xz.y)
+	var stone := MeshInstance3D.new()
+	var sm := BoxMesh.new()
+	sm.size = Vector3(0.55, 0.92, 0.16)
+	stone.mesh = sm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color("#72797e")
+	mat.roughness = 0.85
+	stone.material_override = mat
+	stone.position = Vector3(0.0, 0.46, 0.0)
+	note.add_child(stone)
+	var col := CollisionShape3D.new()
+	var sph := SphereShape3D.new()
+	sph.radius = 2.3
+	col.shape = sph
+	note.add_child(col)
+	note.lore_requested.connect(func(t: String, b: String) -> void:
+		if _exploration != null:
+			_exploration.record_lore_entry(lore_id, t, b)
+		if _combat_hud != null:
+			_combat_hud.show_lore_panel(t, b)
+	)
+	parent.add_child(note)
+	return note
+
+
 func _build_interactables() -> void:
 	# A. Ancient Lore Tablet (Arrival Clearing north-east edge)
 	var tablet_pos := Vector2(3.8, 17.0)
@@ -1148,8 +1329,85 @@ func _spawn_player_and_hud() -> void:
 
 
 func _on_lore_requested(title: String, body: String) -> void:
+	if _exploration != null:
+		_exploration.record_lore_entry("lore_" + title.to_snake_case(), title, body)
 	if _combat_hud != null:
 		_combat_hud.show_lore_panel(title, body)
+
+
+func _setup_exploration_and_wildlife() -> void:
+	_exploration = ExplorationManager.new()
+	_exploration.name = "ExplorationManager"
+	add_child(_exploration)
+	_exploration.setup(_player, _sun, _world_env)
+	_exploration.landmark_discovered.connect(_on_landmark_discovered)
+	_exploration.hidden_location_found.connect(_on_hidden_location_found)
+	_exploration.region_entered.connect(_on_region_entered)
+	_exploration.exploration_milestone_reached.connect(_on_exploration_milestone)
+
+	_wildlife = AmbientWildlifeController.new()
+	_wildlife.name = "AmbientWildlifeController"
+	add_child(_wildlife)
+	_wildlife.setup(_player, Callable(self, "_sample_height"))
+
+
+func get_exploration_manager() -> ExplorationManager:
+	return _exploration
+
+
+func get_wildlife_controller() -> AmbientWildlifeController:
+	return _wildlife
+
+
+func get_treasure_chests() -> Array[TreasureChestInteractable]:
+	return _treasure_chests
+
+
+func _on_landmark_discovered(_loc_id: String, data: Dictionary) -> void:
+	if _combat_hud != null:
+		_combat_hud.show_discovery_banner(
+			"DISCOVERED: %s" % str(data.get("name", "")).to_upper(),
+			str(data.get("desc", "")),
+			Color("#f6dc90"),
+			3.4
+		)
+
+
+func _on_hidden_location_found(_loc_id: String, data: Dictionary) -> void:
+	if _combat_hud != null:
+		_combat_hud.show_discovery_banner(
+			"SECRET FOUND: %s" % str(data.get("name", "")).to_upper(),
+			str(data.get("desc", "")),
+			Color("#66f2e8"),
+			3.8
+		)
+
+
+func _on_region_entered(_region_id: String, data: Dictionary) -> void:
+	if _combat_hud != null:
+		_combat_hud.show_discovery_banner(
+			str(data.get("name", "")).to_upper(),
+			str(data.get("subtitle", "")),
+			data.get("accent", Color("#f6dc90")) as Color,
+			3.2
+		)
+
+
+func _on_exploration_milestone(_milestone_id: String, disc_count: int, total_count: int) -> void:
+	if _combat_hud != null:
+		_combat_hud.show_notification("EXPLORATION MILESTONE REACHED (%d/%d DISCOVERED)!" % [disc_count, total_count], 3.2)
+
+
+func _on_treasure_chest_opened(chest_id: String, reward: Dictionary) -> void:
+	if _exploration != null:
+		_exploration.notify_treasure_collected(chest_id, reward)
+	if _combat_hud != null:
+		_combat_hud.show_discovery_banner(
+			"TREASURE FOUND: %s" % str(reward.get("name", "")).to_upper(),
+			"+%d EXP · Added to Inventory" % int(reward.get("exp", 0)),
+			Color("#ffd56b"),
+			3.2
+		)
 
 
 func _on_shrine_activated() -> void:

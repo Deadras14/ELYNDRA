@@ -92,6 +92,36 @@ const VERDANT_LOCATIONS := {
 		"pos": Vector2(-9.5, -24.5),
 		"desc": "Ancient subterranean temple sealed behind resonance puzzles and arcane conduits.",
 	},
+	"crystal_pool": {
+		"name": "Crystal Pool",
+		"type": "landmark",
+		"pos": Vector2(-15.5, -16.0),
+		"desc": "Deep emerald basin along Whispering Brook ideal for swimming and diving.",
+	},
+	"frostfall_highlands": {
+		"name": "Frostfall Highlands",
+		"type": "landmark",
+		"pos": Vector2(-28.0, -25.0),
+		"desc": "Snow-dusted alpine ridge crowned with pale frost crystals overlooking the valley.",
+	},
+	"whispering_grotto": {
+		"name": "Whispering Grotto",
+		"type": "secret",
+		"pos": Vector2(-22.5, -14.5),
+		"desc": "Concealed stone-arch cavern tucked beside the Crystal Pool.",
+	},
+	"frostfall_alcove": {
+		"name": "Frostfall Ice Alcove",
+		"type": "secret",
+		"pos": Vector2(-28.5, -24.5),
+		"desc": "Hidden frost-rimmed expedition vault carved into the northern highland cliff.",
+	},
+	"ashen_camp": {
+		"name": "Abandoned Ashen Camp",
+		"type": "secret",
+		"pos": Vector2(25.5, 9.5),
+		"desc": "Forgotten explorer's camp sheltered behind mossy eastern ruins.",
+	},
 }
 
 var profiles: Array[Dictionary] = []
@@ -183,8 +213,12 @@ func _make_default_profile(char_id: String, char_name: String, is_male: bool, ti
 
 func _default_world_progress() -> Dictionary:
 	return {
-		"region": "The Verdant Reach",
+		"region": "The Verdant Wilds",
 		"discovered_locations": ["arrival_clearing"],
+		"discovered_regions": ["verdant_wilds"],
+		"discovered_lore": [],
+		"opened_chests": [],
+		"exploration_milestones": [],
 		"unlocked_waystones": ["arrival_waystone"],
 		"shrine_activated": false,
 		"relic_collected": false,
@@ -197,7 +231,11 @@ func ensure_world_progress(profile: Dictionary) -> Dictionary:
 		return _default_world_progress()
 	if not profile.has("world_progress") or not (profile["world_progress"] is Dictionary):
 		profile["world_progress"] = _default_world_progress()
-	return profile["world_progress"] as Dictionary
+	var wp: Dictionary = profile["world_progress"] as Dictionary
+	for k in ["discovered_locations", "discovered_regions", "discovered_lore", "opened_chests", "exploration_milestones", "unlocked_waystones"]:
+		if not wp.has(k) or not (wp[k] is Array):
+			wp[k] = []
+	return wp
 
 
 func discover_location(loc_id: String) -> bool:
@@ -259,6 +297,120 @@ func get_world_flag(flag_name: String) -> bool:
 		return false
 	var wp: Dictionary = ensure_world_progress(p)
 	return bool(wp.get(flag_name, false))
+
+
+func is_chest_opened(chest_id: String) -> bool:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return false
+	var wp: Dictionary = ensure_world_progress(p)
+	var opened: Array = wp.get("opened_chests", []) as Array
+	return opened.has(chest_id)
+
+
+func mark_chest_opened(chest_id: String) -> bool:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return false
+	var wp: Dictionary = ensure_world_progress(p)
+	var opened: Array = wp.get("opened_chests", []) as Array
+	if opened.has(chest_id):
+		return false
+	opened.append(chest_id)
+	wp["opened_chests"] = opened
+	save_store()
+	world_progress_changed.emit(p)
+	return true
+
+
+func discover_lore(lore_id: String, title: String, body: String) -> bool:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return false
+	var wp: Dictionary = ensure_world_progress(p)
+	var lore_list: Array = wp.get("discovered_lore", []) as Array
+	for entry in lore_list:
+		if entry is Dictionary and str((entry as Dictionary).get("id", "")) == lore_id:
+			return false
+	lore_list.append({"id": lore_id, "title": title, "body": body})
+	wp["discovered_lore"] = lore_list
+	save_store()
+	world_progress_changed.emit(p)
+	return true
+
+
+func get_discovered_lore(profile: Dictionary = {}) -> Array:
+	var p: Dictionary = profile if not profile.is_empty() else get_active_profile()
+	if p.is_empty():
+		return []
+	var wp: Dictionary = ensure_world_progress(p)
+	return (wp.get("discovered_lore", []) as Array).duplicate(true)
+
+
+func record_region_discovered(region_id: String, region_name: String) -> bool:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return false
+	var wp: Dictionary = ensure_world_progress(p)
+	wp["region"] = region_name
+	var regions: Array = wp.get("discovered_regions", []) as Array
+	var is_new: bool = not regions.has(region_id)
+	if is_new:
+		regions.append(region_id)
+		wp["discovered_regions"] = regions
+	save_store()
+	world_progress_changed.emit(p)
+	return is_new
+
+
+func record_exploration_milestone(milestone_id: String) -> bool:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return false
+	var wp: Dictionary = ensure_world_progress(p)
+	var ms: Array = wp.get("exploration_milestones", []) as Array
+	if ms.has(milestone_id):
+		return false
+	ms.append(milestone_id)
+	wp["exploration_milestones"] = ms
+	save_store()
+	world_progress_changed.emit(p)
+	return true
+
+
+func add_exploration_exp(amount: int) -> int:
+	if amount <= 0:
+		return 0
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return 0
+	var exp_val: int = int(p.get("exp", 0)) + amount
+	var lvl: int = maxi(int(p.get("level", 1)), 1)
+	var next_req: int = lvl * 100
+	while exp_val >= next_req:
+		exp_val -= next_req
+		lvl += 1
+		next_req = lvl * 100
+	p["exp"] = exp_val
+	p["level"] = lvl
+	save_store()
+	world_progress_changed.emit(p)
+	return lvl
+
+
+func add_item_to_active_inventory(item_data: Dictionary) -> bool:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return false
+	var item_id: String = str(item_data.get("id", ""))
+	if item_id.is_empty() or not get_item_by_id(p, item_id).is_empty():
+		return false
+	var inv: Array = p.get("inventory", []) as Array
+	inv.append(item_data.duplicate(true))
+	p["inventory"] = inv
+	save_store()
+	equipment_changed.emit(p)
+	return true
 
 
 func get_quests(profile: Dictionary = {}) -> Array[Dictionary]:

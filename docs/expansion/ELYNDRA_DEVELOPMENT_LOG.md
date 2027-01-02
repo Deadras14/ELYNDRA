@@ -17,3 +17,10 @@
 - Upgraded `PlayerTraversalController` with `StaminaComponent` drain/exhaustion release during climbing & ledge hanging, `LEDGE_HANGING` (sideways shimmy, mantle-up, drop), `SWIMMING` & `DIVING` (buoyancy, seabed clamp, mobile-safe underwater tint & bubbles, shore exit), and stamina-backed Glider Shift-boost fallback.
 - Created reusable `WaterVolume3D` (`scripts/world/water_volume_3d.gd`) and carved the **Crystal Pool** deep swim/dive basin along northern Whispering Brook in `verdant_reach_runtime.gd`.
 - Verified via `test_phase2_advanced_traversal.gd` (33/33 PASS), `test_phase7_traversal.gd` (33/33 PASS), `test_phase1_advanced_movement.gd` (27/27 PASS), `test_phase6_verdant_reach.gd` (PASS), and `test_phase4_combat.gd` (PASS).
+
+## 2027-01-02 — Phase 3: Open-World Exploration System
+- Audited existing world architecture in `docs/expansion/ELYNDRA_WORLD_AUDIT.md`.
+- Created modular `ExplorationManager` (`scripts/world/exploration_manager.gd`) supporting 5 interconnected geographic regions (**The Verdant Wilds**, **The Whispering Marshes**, **The Frostfall Highlands**, **The Ashen Wastelands**, **The Forgotten Kingdom**) with smooth sun/fog atmosphere blending, 15 discoverable locations, exploration milestones, and 6 integration signals for future phases.
+- Added **Frostfall Highlands** alpine snow/ice ridge + 3 enterable hidden locations (**Whispering Grotto**, **Frostfall Ice Alcove**, **Abandoned Ashen Camp**) featuring persistent `TreasureChestInteractable` rewards (`warden_moss_charm`, `frostfall_crystal_pendant`, `ember_forged_signet`) and original ELYNDRA lore inscriptions persisted in `CharacterStore`.
+- Created lightweight, distance-culled `AmbientWildlifeController` (`scripts/world/ambient_wildlife.gd`, strict cap `max_wildlife = 8`, soaring birds + wandering/fleeing meadow critters) and `CombatHUD.show_discovery_banner()`.
+- Verified via `test_phase3_open_world_exploration.gd` (26/26 PASS), `test_phase2_advanced_traversal.gd` (33/33 PASS), and `test_phase6_verdant_reach.gd` (PASS, avg `16.56 ms/frame`).

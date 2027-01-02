@@ -293,6 +293,15 @@ func _build_3d_stage() -> void:
 	_male_vfx.name = "MALE_HERO_SELECTION_VFX"
 	add_child(_male_vfx)
 
+	_male_ctrl.sword_swing_started.connect(func() -> void:
+		if _male_vfx != null:
+			_male_vfx.set_sword_trail_emitting(true)
+	)
+	_male_ctrl.sword_swing_ended.connect(func() -> void:
+		if _male_vfx != null:
+			_male_vfx.set_sword_trail_emitting(false)
+	)
+
 	_camera = Camera3D.new()
 	_camera.name = "CharacterStageCamera"
 	_camera.fov = 40.0

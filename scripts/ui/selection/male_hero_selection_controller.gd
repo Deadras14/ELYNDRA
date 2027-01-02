@@ -2,32 +2,62 @@ class_name MaleHeroSelectionController
 extends Node
 
 ## Dedicated, independent Character Selection Animation Controller for the MALE HERO.
-## Owns its own AnimationPlayer and procedural SkeletonProfileHumanoid AnimationLibrary
-## so it never shares resources with FemaleHeroSelectionController or gameplay PlayerAnimationController.
+## Uses real, retargeted humanoid swordsman animations from ELYNDRA_MIXAMO_LIB.glb
+## loaded into an independent AnimationPlayer so it never shares resources with
+## FemaleHeroSelectionController or gameplay PlayerAnimationController, and eliminates T-pose completely.
 
 signal animation_changed(anim_name: String)
+signal sword_swing_started()
+signal sword_swing_ended()
 
-const LIB_NAME: StringName = &"male_select"
+const MIXAMO_LIB_PATH := "res://assets/animations/mixamo/ELYNDRA_MIXAMO_LIB.glb"
+const LIB_NAME: StringName = &"male_hero"
+
 const REQUIRED_ANIMS: Array[String] = [
-	"MALE_SELECT_IDLE",
-	"MALE_SELECT_BREATHING",
-	"MALE_SELECT_WEIGHT_SHIFT",
-	"MALE_SELECT_WEAPON_READY",
-	"MALE_SELECT_WEAPON_INSPECT",
-	"MALE_SELECT_LOOK_AROUND",
-	"MALE_SELECT_VICTORY",
-	"MALE_SELECT_TRANSITION",
+	"MALE_HERO_IDLE",
+	"MALE_HERO_BREATHING",
+	"MALE_HERO_WEIGHT_SHIFT",
+	"MALE_HERO_SWORD_READY",
+	"MALE_HERO_SWORD_RAISE",
+	"MALE_HERO_SWORD_SWING",
+	"MALE_HERO_SWORD_RECOVERY",
+	"MALE_HERO_SWORD_INSPECT",
+	"MALE_HERO_LOOK_AROUND",
+	"MALE_HERO_VICTORY",
 ]
+
 const LOOPING_ANIMS: Array[String] = [
-	"MALE_SELECT_IDLE",
-	"MALE_SELECT_BREATHING",
-	"MALE_SELECT_WEIGHT_SHIFT",
+	"MALE_HERO_IDLE",
+	"MALE_HERO_BREATHING",
+	"MALE_HERO_WEIGHT_SHIFT",
 ]
-const IDLE_VARIATIONS: Array[String] = [
-	"MALE_SELECT_BREATHING",
-	"MALE_SELECT_WEIGHT_SHIFT",
-	"MALE_SELECT_LOOK_AROUND",
-	"MALE_SELECT_WEAPON_INSPECT",
+
+# Maps each required Male Hero showcase state to a verified retargeted humanoid clip in ELYNDRA_MIXAMO_LIB.glb
+const CLIP_SOURCES: Dictionary = {
+	"MALE_HERO_IDLE": "breathing_idle",
+	"MALE_HERO_BREATHING": "breathing_idle",
+	"MALE_HERO_WEIGHT_SHIFT": "sword_and_shield_idle_2",
+	"MALE_HERO_SWORD_READY": "sword_and_shield_idle",
+	"MALE_HERO_SWORD_RAISE": "sword_and_shield_casting",
+	"MALE_HERO_SWORD_SWING": "stable_sword_inward_slash",
+	"MALE_HERO_SWORD_RECOVERY": "sword_and_shield_idle_3",
+	"MALE_HERO_SWORD_INSPECT": "sword_and_shield_block_idle",
+	"MALE_HERO_LOOK_AROUND": "sword_and_shield_idle_4",
+	"MALE_HERO_VICTORY": "sword_and_shield_power_up",
+}
+
+const SHOWCASE_SEQUENCE: Array[String] = [
+	"MALE_HERO_SWORD_READY",
+	"MALE_HERO_SWORD_RAISE",
+	"MALE_HERO_SWORD_SWING",
+	"MALE_HERO_SWORD_RECOVERY",
+]
+
+const CALM_VARIATIONS: Array[String] = [
+	"MALE_HERO_BREATHING",
+	"MALE_HERO_WEIGHT_SHIFT",
+	"MALE_HERO_LOOK_AROUND",
+	"MALE_HERO_SWORD_INSPECT",
 ]
 
 var _hero_root: Node3D = null
@@ -35,15 +65,23 @@ var _skeleton: Skeleton3D = null
 var _anim_player: AnimationPlayer = null
 var _sword: Node3D = null
 var _current_anim: String = ""
-var _variation_timer: float = 5.5
-var _variation_index: int = 0
 var _active: bool = false
+var _rng := RandomNumberGenerator.new()
+
+var _variation_timer: float = 5.0
+var _sword_showcase_cooldown: float = 12.0
+var _variation_index: int = 0
+var _in_showcase_sequence: bool = false
+var _sequence_step: int = -1
+var _one_shot_timer: float = 0.0
+var _trail_active: bool = false
 
 
 func setup(hero_model: Node3D, sword_node: Node3D = null) -> bool:
 	teardown()
 	if hero_model == null:
 		return false
+	_rng.randomize()
 	_hero_root = hero_model
 	_sword = sword_node
 	_skeleton = _find_skeleton(hero_model)
@@ -51,7 +89,7 @@ func setup(hero_model: Node3D, sword_node: Node3D = null) -> bool:
 		push_warning("MaleHeroSelectionController: Skeleton3D not found on male hero.")
 		return false
 
-	# Stop any imported GLB AnimationPlayer so there are zero conflicting animation playbacks
+	# Stop any imported GLB AnimationPlayer/AnimationTree so there are zero conflicts
 	_stop_other_animation_players(hero_model)
 
 	# Create dedicated independent AnimationPlayer for the Male Hero
@@ -59,28 +97,29 @@ func setup(hero_model: Node3D, sword_node: Node3D = null) -> bool:
 	_anim_player.name = "MaleSelectionAnimPlayer"
 	_hero_root.add_child(_anim_player)
 
-	var lib := AnimationLibrary.new()
-	var skel_path: String = String(_hero_root.get_path_to(_skeleton))
-	lib.add_animation(&"MALE_SELECT_IDLE", _build_idle_anim(skel_path))
-	lib.add_animation(&"MALE_SELECT_BREATHING", _build_breathing_anim(skel_path))
-	lib.add_animation(&"MALE_SELECT_WEIGHT_SHIFT", _build_weight_shift_anim(skel_path))
-	lib.add_animation(&"MALE_SELECT_WEAPON_READY", _build_weapon_ready_anim(skel_path))
-	lib.add_animation(&"MALE_SELECT_WEAPON_INSPECT", _build_weapon_inspect_anim(skel_path))
-	lib.add_animation(&"MALE_SELECT_LOOK_AROUND", _build_look_around_anim(skel_path))
-	lib.add_animation(&"MALE_SELECT_VICTORY", _build_victory_anim(skel_path))
-	lib.add_animation(&"MALE_SELECT_TRANSITION", _build_transition_anim(skel_path))
+	var lib: AnimationLibrary = _build_male_animation_library()
 	_anim_player.add_animation_library(LIB_NAME, lib)
 	_anim_player.animation_finished.connect(_on_animation_finished)
 
 	_active = true
-	_variation_timer = 5.5
+	_in_showcase_sequence = false
+	_sequence_step = -1
+	_variation_timer = _rng.randf_range(4.8, 6.8)
+	_sword_showcase_cooldown = _rng.randf_range(10.0, 14.0)
 	_variation_index = 0
-	play_state("MALE_SELECT_IDLE", 0.0)
+	play_state("MALE_HERO_IDLE", 0.0)
+	# Immediately advance 0.01s so skeleton pose evaluates out of T-pose on frame 0
+	_anim_player.advance(0.01)
 	return true
 
 
 func teardown() -> void:
+	if _trail_active:
+		_trail_active = false
+		sword_swing_ended.emit()
 	_active = false
+	_in_showcase_sequence = false
+	_sequence_step = -1
 	_current_anim = ""
 	if _anim_player != null and is_instance_valid(_anim_player):
 		_anim_player.stop()
@@ -97,16 +136,31 @@ func update_preview(delta: float) -> void:
 	if _hero_root != null and is_instance_valid(_hero_root):
 		_hero_root.position.x = 0.0
 		_hero_root.position.z = 0.0
-	if _current_anim == "MALE_SELECT_IDLE" or _current_anim == "MALE_SELECT_BREATHING" or _current_anim == "MALE_SELECT_WEIGHT_SHIFT":
-		_variation_timer = maxf(_variation_timer - delta, 0.0)
-		if _variation_timer <= 0.0:
-			var next_var: String = IDLE_VARIATIONS[_variation_index % IDLE_VARIATIONS.size()]
+
+	if _one_shot_timer > 0.0:
+		_one_shot_timer = maxf(_one_shot_timer - delta, 0.0)
+		if _one_shot_timer <= 0.0:
+			_handle_clip_complete(_current_anim)
+		return
+
+	if _in_showcase_sequence:
+		return
+
+	_sword_showcase_cooldown = maxf(_sword_showcase_cooldown - delta, 0.0)
+	_variation_timer = maxf(_variation_timer - delta, 0.0)
+	if _variation_timer <= 0.0:
+		if _sword_showcase_cooldown <= 0.0:
+			start_sword_showcase_sequence()
+		else:
+			var next_var: String = CALM_VARIATIONS[_variation_index % CALM_VARIATIONS.size()]
 			_variation_index += 1
-			_variation_timer = 6.5
-			play_state(next_var, 0.45)
+			_variation_timer = _rng.randf_range(5.2, 7.6)
+			play_state(next_var, 0.40)
+			if LOOPING_ANIMS.has(next_var):
+				_one_shot_timer = _rng.randf_range(3.6, 5.0)
 
 
-func play_state(anim_name: String, blend: float = 0.35) -> bool:
+func play_state(anim_name: String, blend: float = 0.32) -> bool:
 	if _anim_player == null or not is_instance_valid(_anim_player):
 		return false
 	var full_key: StringName = StringName("%s/%s" % [String(LIB_NAME), anim_name])
@@ -114,24 +168,45 @@ func play_state(anim_name: String, blend: float = 0.35) -> bool:
 		return false
 	if _current_anim == anim_name and _anim_player.is_playing():
 		return true
+
+	# Manage curved sword trail strictly during MALE_HERO_SWORD_SWING
+	if _trail_active and anim_name != "MALE_HERO_SWORD_SWING":
+		_trail_active = false
+		sword_swing_ended.emit()
+
 	_current_anim = anim_name
-	_anim_player.play(full_key, blend)
+	_one_shot_timer = 0.0
+	var speed: float = 0.90 if anim_name == "MALE_HERO_SWORD_SWING" else 1.0
+	_anim_player.play(full_key, blend, speed)
+	if anim_name == "MALE_HERO_SWORD_SWING":
+		_trail_active = true
+		sword_swing_started.emit()
 	animation_changed.emit(anim_name)
 	return true
 
 
 func play_selection_intro() -> void:
-	_variation_timer = 6.5
-	play_state("MALE_SELECT_WEAPON_READY", 0.25)
+	# Start smoothly on MALE_HERO_IDLE (never T-pose), then calmly ready the sword after a beat
+	_in_showcase_sequence = false
+	_sequence_step = -1
+	_sword_showcase_cooldown = _rng.randf_range(9.0, 13.0)
+	_variation_timer = _rng.randf_range(4.2, 5.8)
+	play_state("MALE_HERO_IDLE", 0.25)
+
+
+func start_sword_showcase_sequence() -> void:
+	if not _active or _in_showcase_sequence:
+		return
+	_in_showcase_sequence = true
+	_sequence_step = 0
+	_sword_showcase_cooldown = _rng.randf_range(18.0, 24.0)
+	play_state(SHOWCASE_SEQUENCE[0], 0.30)
 
 
 func play_victory() -> void:
-	_variation_timer = 6.5
-	play_state("MALE_SELECT_VICTORY", 0.28)
-
-
-func play_confirm_transition() -> void:
-	play_state("MALE_SELECT_TRANSITION", 0.20)
+	_in_showcase_sequence = false
+	_sequence_step = -1
+	play_state("MALE_HERO_VICTORY", 0.28)
 
 
 func get_current_animation() -> String:
@@ -153,6 +228,14 @@ func is_active() -> bool:
 	return _active
 
 
+func is_in_showcase_sequence() -> bool:
+	return _in_showcase_sequence
+
+
+func is_sword_trail_active() -> bool:
+	return _trail_active
+
+
 func get_animation_player() -> AnimationPlayer:
 	return _anim_player
 
@@ -161,9 +244,88 @@ func _on_animation_finished(anim_name: StringName) -> void:
 	if not _active:
 		return
 	var short_name: String = String(anim_name).get_slice("/", 1)
-	if not LOOPING_ANIMS.has(short_name) and short_name != "MALE_SELECT_TRANSITION":
-		_variation_timer = 6.0
-		play_state("MALE_SELECT_IDLE", 0.42)
+	_handle_clip_complete(short_name)
+
+
+func _handle_clip_complete(short_name: String) -> void:
+	if _trail_active and short_name == "MALE_HERO_SWORD_SWING":
+		_trail_active = false
+		sword_swing_ended.emit()
+
+	if _in_showcase_sequence:
+		_sequence_step += 1
+		if _sequence_step < SHOWCASE_SEQUENCE.size():
+			play_state(SHOWCASE_SEQUENCE[_sequence_step], 0.24)
+			return
+		_in_showcase_sequence = false
+		_sequence_step = -1
+		_variation_timer = _rng.randf_range(5.5, 8.0)
+		play_state("MALE_HERO_IDLE", 0.40)
+		return
+
+	if short_name != "MALE_HERO_IDLE":
+		_variation_timer = _rng.randf_range(5.0, 7.5)
+		play_state("MALE_HERO_IDLE", 0.40)
+
+
+func _build_male_animation_library() -> AnimationLibrary:
+	var lib := AnimationLibrary.new()
+	var src_anims: Dictionary = {}
+
+	# Load real retargeted humanoid swordsman clips from ELYNDRA_MIXAMO_LIB.glb
+	if ResourceLoader.exists(MIXAMO_LIB_PATH):
+		var mixamo_scene: PackedScene = load(MIXAMO_LIB_PATH) as PackedScene
+		if mixamo_scene != null:
+			var temp_inst: Node = mixamo_scene.instantiate()
+			var src_ap: AnimationPlayer = _find_animation_player(temp_inst)
+			if src_ap != null:
+				for a_name in src_ap.get_animation_list():
+					src_anims[String(a_name)] = src_ap.get_animation(a_name)
+			temp_inst.free()
+
+	# Also fall back to hero's own Idle clip if Mixamo library were ever unavailable
+	var hero_ap: AnimationPlayer = _find_animation_player(_hero_root)
+	var fallback_idle: Animation = null
+	if hero_ap != null and hero_ap.has_animation(&"Idle"):
+		fallback_idle = hero_ap.get_animation(&"Idle")
+
+	for target_name in REQUIRED_ANIMS:
+		var src_key: String = String(CLIP_SOURCES.get(target_name, "sword_and_shield_idle"))
+		var src_anim: Animation = src_anims.get(src_key, null) as Animation
+		if src_anim == null:
+			src_anim = src_anims.get("sword_and_shield_idle", fallback_idle) as Animation
+		if src_anim == null:
+			continue
+		var dup: Animation = src_anim.duplicate() as Animation
+		_strip_horizontal_root_motion(dup)
+		var is_loop: bool = LOOPING_ANIMS.has(target_name)
+		dup.loop_mode = Animation.LOOP_LINEAR if is_loop else Animation.LOOP_NONE
+		# Trim long recovery/inspect/look clips cleanly so showcase pacing stays crisp
+		if target_name == "MALE_HERO_SWORD_RECOVERY" and dup.length > 1.35:
+			dup.length = 1.35
+		elif target_name == "MALE_HERO_SWORD_INSPECT" and dup.length > 2.2:
+			dup.length = 2.2
+		elif target_name == "MALE_HERO_LOOK_AROUND" and dup.length > 2.6:
+			dup.length = 2.6
+		lib.add_animation(StringName(target_name), dup)
+
+	return lib
+
+
+func _strip_horizontal_root_motion(anim: Animation) -> void:
+	for t in range(anim.get_track_count()):
+		if anim.track_get_type(t) != Animation.TYPE_POSITION_3D:
+			continue
+		var pstr: String = String(anim.track_get_path(t))
+		if not pstr.ends_with(":Hips") and not pstr.ends_with(":Root"):
+			continue
+		var kc: int = anim.track_get_key_count(t)
+		if kc <= 0:
+			continue
+		var base_pos: Vector3 = anim.track_get_key_value(t, 0) as Vector3
+		for k in range(kc):
+			var v: Vector3 = anim.track_get_key_value(t, k) as Vector3
+			anim.track_set_key_value(t, k, Vector3(base_pos.x, v.y, base_pos.z))
 
 
 func _find_skeleton(node: Node) -> Skeleton3D:
@@ -176,247 +338,20 @@ func _find_skeleton(node: Node) -> Skeleton3D:
 	return null
 
 
+func _find_animation_player(node: Node) -> AnimationPlayer:
+	if node is AnimationPlayer and node != _anim_player:
+		return node as AnimationPlayer
+	for c in node.get_children():
+		var f: AnimationPlayer = _find_animation_player(c)
+		if f != null:
+			return f
+	return null
+
+
 func _stop_other_animation_players(node: Node) -> void:
-	if node is AnimationPlayer:
+	if node is AnimationPlayer and node != _anim_player:
 		(node as AnimationPlayer).stop()
 	elif node is AnimationTree:
 		(node as AnimationTree).active = false
 	for c in node.get_children():
 		_stop_other_animation_players(c)
-
-
-# --- Natural Base Warrior Standing Posture (Rest-Pose-Relative Quaternions) ---
-# All angles are small, anatomically grounded Euler degree offsets composed onto
-# each bone's actual Skeleton3D rest quaternion, guaranteeing zero deformation or foot slide.
-
-func _base_standing_pose() -> Dictionary:
-	return {
-		"Spine": Vector3(1.5, 0.0, 0.0),
-		"Chest": Vector3(1.5, -2.0, 0.0),
-		"UpperChest": Vector3(1.0, -2.0, 0.0),
-		"Neck": Vector3(-1.0, 2.0, 0.0),
-		"Head": Vector3(-1.0, 2.0, 0.0),
-		# Relaxed left arm hanging naturally at side (from T-pose down ~72 deg)
-		"LeftShoulder": Vector3(0.0, 0.0, -6.0),
-		"LeftUpperArm": Vector3(5.0, 4.0, -68.0),
-		"LeftLowerArm": Vector3(0.0, -14.0, 0.0),
-		"LeftHand": Vector3(0.0, 0.0, -6.0),
-		# Confident right arm holding Dragon Sword slightly angled out away from thigh (zero clipping)
-		"RightShoulder": Vector3(0.0, 0.0, 5.0),
-		"RightUpperArm": Vector3(8.0, -10.0, 58.0),
-		"RightLowerArm": Vector3(0.0, 22.0, 0.0),
-		"RightHand": Vector3(4.0, 6.0, 8.0),
-		# Grounded heroic stance (slight outward foot/hip stability, zero vertical drift)
-		"LeftUpperLeg": Vector3(-2.0, 4.0, -3.5),
-		"LeftLowerLeg": Vector3(3.0, 0.0, 0.0),
-		"LeftFoot": Vector3(-1.0, 0.0, 3.5),
-		"RightUpperLeg": Vector3(2.0, -4.0, 3.5),
-		"RightLowerLeg": Vector3(2.5, 0.0, 0.0),
-		"RightFoot": Vector3(-4.5, 0.0, -3.5),
-	}
-
-
-func _make_pose_anim(skel_path: String, duration: float, loop: bool, keyframes: Array) -> Animation:
-	var anim := Animation.new()
-	anim.length = duration
-	anim.loop_mode = Animation.LOOP_LINEAR if loop else Animation.LOOP_NONE
-	var base: Dictionary = _base_standing_pose()
-
-	# Collect every bone referenced across base + keyframes
-	var bone_set: Dictionary = {}
-	for bname in base.keys():
-		bone_set[String(bname)] = true
-	for kf in keyframes:
-		var offsets: Dictionary = (kf as Dictionary).get("bones", {}) as Dictionary
-		for bname in offsets.keys():
-			bone_set[String(bname)] = true
-
-	for bname_var in bone_set.keys():
-		var bname: String = String(bname_var)
-		var bidx: int = _skeleton.find_bone(bname)
-		if bidx < 0:
-			continue
-		var rest_q: Quaternion = _skeleton.get_bone_rest(bidx).basis.get_rotation_quaternion()
-		var base_deg: Vector3 = base.get(bname, Vector3.ZERO) as Vector3
-		var track_idx: int = anim.add_track(Animation.TYPE_ROTATION_3D)
-		anim.track_set_path(track_idx, NodePath("%s:%s" % [skel_path, bname]))
-		anim.track_set_interpolation_type(track_idx, Animation.INTERPOLATION_CUBIC)
-		for kf in keyframes:
-			var kd: Dictionary = kf as Dictionary
-			var t: float = float(kd.get("t", 0.0))
-			var offsets: Dictionary = kd.get("bones", {}) as Dictionary
-			var add_deg: Vector3 = offsets.get(bname, Vector3.ZERO) as Vector3
-			var total_deg: Vector3 = base_deg + add_deg
-			var delta_q := Quaternion.from_euler(Vector3(deg_to_rad(total_deg.x), deg_to_rad(total_deg.y), deg_to_rad(total_deg.z)))
-			var final_q: Quaternion = (rest_q * delta_q).normalized()
-			anim.rotation_track_insert_key(track_idx, t, final_q)
-
-	return anim
-
-
-func _build_idle_anim(skel_path: String) -> Animation:
-	return _make_pose_anim(skel_path, 4.0, true, [
-		{"t": 0.0, "bones": {}},
-		{"t": 2.0, "bones": {
-			"Chest": Vector3(-1.4, 0.5, 0.0),
-			"UpperChest": Vector3(-1.0, 0.5, 0.0),
-			"LeftShoulder": Vector3(0.0, 0.0, 1.2),
-			"RightShoulder": Vector3(0.0, 0.0, -1.2),
-			"Head": Vector3(0.8, 1.5, 0.0),
-			"RightLowerArm": Vector3(0.0, 2.5, 0.0),
-		}},
-		{"t": 4.0, "bones": {}},
-	])
-
-
-func _build_breathing_anim(skel_path: String) -> Animation:
-	return _make_pose_anim(skel_path, 3.6, true, [
-		{"t": 0.0, "bones": {}},
-		{"t": 1.6, "bones": {
-			"Spine": Vector3(-1.0, 0.0, 0.0),
-			"Chest": Vector3(-2.6, 0.0, 0.0),
-			"UpperChest": Vector3(-2.0, 0.0, 0.0),
-			"LeftShoulder": Vector3(0.0, 0.0, 2.6),
-			"RightShoulder": Vector3(0.0, 0.0, -2.6),
-			"LeftUpperArm": Vector3(0.0, 0.0, -1.5),
-			"RightUpperArm": Vector3(0.0, 0.0, 1.5),
-		}},
-		{"t": 3.6, "bones": {}},
-	])
-
-
-func _build_weight_shift_anim(skel_path: String) -> Animation:
-	return _make_pose_anim(skel_path, 4.4, true, [
-		{"t": 0.0, "bones": {}},
-		{"t": 1.3, "bones": {
-			"Hips": Vector3(0.0, 2.5, 2.2),
-			"Spine": Vector3(0.5, -1.5, -1.8),
-			"Chest": Vector3(0.5, -1.5, -1.2),
-			"Head": Vector3(0.0, 1.5, -0.8),
-			"LeftUpperLeg": Vector3(1.5, 0.0, -2.2),
-			"RightUpperLeg": Vector3(-1.5, 0.0, -2.0),
-		}},
-		{"t": 3.1, "bones": {
-			"Hips": Vector3(0.0, -2.2, -1.8),
-			"Spine": Vector3(0.5, 1.4, 1.4),
-			"Chest": Vector3(0.5, 1.2, 1.0),
-			"Head": Vector3(0.0, -1.5, 0.6),
-			"LeftUpperLeg": Vector3(-1.2, 0.0, 1.8),
-			"RightUpperLeg": Vector3(1.2, 0.0, 1.8),
-		}},
-		{"t": 4.4, "bones": {}},
-	])
-
-
-func _build_weapon_ready_anim(skel_path: String) -> Animation:
-	return _make_pose_anim(skel_path, 2.2, false, [
-		{"t": 0.0, "bones": {}},
-		{"t": 0.65, "bones": {
-			"Chest": Vector3(2.0, -8.0, 0.0),
-			"UpperChest": Vector3(1.5, -6.0, 0.0),
-			"Head": Vector3(0.0, 10.0, 0.0),
-			"RightShoulder": Vector3(0.0, -6.0, -4.0),
-			"RightUpperArm": Vector3(-28.0, -16.0, -16.0),
-			"RightLowerArm": Vector3(0.0, 36.0, 0.0),
-			"RightHand": Vector3(-6.0, 8.0, -8.0),
-			"LeftUpperArm": Vector3(-6.0, 8.0, 4.0),
-			"LeftLowerArm": Vector3(0.0, -14.0, 0.0),
-		}},
-		{"t": 1.35, "bones": {
-			"Chest": Vector3(1.5, -6.0, 0.0),
-			"UpperChest": Vector3(1.0, -5.0, 0.0),
-			"Head": Vector3(0.0, 8.0, 0.0),
-			"RightShoulder": Vector3(0.0, -4.0, -3.0),
-			"RightUpperArm": Vector3(-24.0, -14.0, -14.0),
-			"RightLowerArm": Vector3(0.0, 32.0, 0.0),
-			"RightHand": Vector3(-4.0, 6.0, -6.0),
-		}},
-		{"t": 2.2, "bones": {}},
-	])
-
-
-func _build_weapon_inspect_anim(skel_path: String) -> Animation:
-	return _make_pose_anim(skel_path, 2.8, false, [
-		{"t": 0.0, "bones": {}},
-		{"t": 0.9, "bones": {
-			"Chest": Vector3(1.5, -5.0, 0.0),
-			"Neck": Vector3(5.0, -10.0, 0.0),
-			"Head": Vector3(6.0, -12.0, 3.0),
-			"RightUpperArm": Vector3(-34.0, -24.0, -22.0),
-			"RightLowerArm": Vector3(0.0, 52.0, 0.0),
-			"RightHand": Vector3(12.0, 14.0, -10.0),
-		}},
-		{"t": 1.85, "bones": {
-			"Chest": Vector3(1.5, -4.0, 0.0),
-			"Neck": Vector3(4.0, -8.0, 0.0),
-			"Head": Vector3(5.0, -10.0, 2.0),
-			"RightUpperArm": Vector3(-30.0, -20.0, -18.0),
-			"RightLowerArm": Vector3(0.0, 46.0, 0.0),
-			"RightHand": Vector3(-8.0, 10.0, -8.0),
-		}},
-		{"t": 2.8, "bones": {}},
-	])
-
-
-func _build_look_around_anim(skel_path: String) -> Animation:
-	return _make_pose_anim(skel_path, 3.4, false, [
-		{"t": 0.0, "bones": {}},
-		{"t": 0.95, "bones": {
-			"UpperChest": Vector3(0.0, 4.0, 0.0),
-			"Neck": Vector3(0.0, 8.0, 0.0),
-			"Head": Vector3(-1.5, 14.0, 2.0),
-		}},
-		{"t": 2.25, "bones": {
-			"UpperChest": Vector3(0.0, -4.5, 0.0),
-			"Neck": Vector3(0.0, -8.0, 0.0),
-			"Head": Vector3(1.0, -15.0, -2.0),
-		}},
-		{"t": 3.4, "bones": {}},
-	])
-
-
-func _build_victory_anim(skel_path: String) -> Animation:
-	return _make_pose_anim(skel_path, 2.5, false, [
-		{"t": 0.0, "bones": {}},
-		{"t": 0.75, "bones": {
-			"Spine": Vector3(-2.5, 0.0, 0.0),
-			"Chest": Vector3(-4.0, -6.0, 0.0),
-			"Head": Vector3(-5.0, 4.0, 0.0),
-			"RightShoulder": Vector3(0.0, 0.0, -14.0),
-			"RightUpperArm": Vector3(-52.0, -18.0, -48.0),
-			"RightLowerArm": Vector3(0.0, 24.0, 0.0),
-			"RightHand": Vector3(-10.0, 0.0, -12.0),
-			"LeftUpperArm": Vector3(4.0, 0.0, 6.0),
-		}},
-		{"t": 1.6, "bones": {
-			"Spine": Vector3(-2.0, 0.0, 0.0),
-			"Chest": Vector3(-3.0, -5.0, 0.0),
-			"Head": Vector3(-4.0, 4.0, 0.0),
-			"RightShoulder": Vector3(0.0, 0.0, -12.0),
-			"RightUpperArm": Vector3(-48.0, -16.0, -44.0),
-			"RightLowerArm": Vector3(0.0, 22.0, 0.0),
-		}},
-		{"t": 2.5, "bones": {}},
-	])
-
-
-func _build_transition_anim(skel_path: String) -> Animation:
-	return _make_pose_anim(skel_path, 1.2, false, [
-		{"t": 0.0, "bones": {}},
-		{"t": 0.55, "bones": {
-			"Spine": Vector3(4.5, -4.0, 0.0),
-			"Chest": Vector3(3.0, -5.0, 0.0),
-			"Head": Vector3(-3.0, 6.0, 0.0),
-			"RightUpperArm": Vector3(-26.0, -14.0, -16.0),
-			"RightLowerArm": Vector3(0.0, 34.0, 0.0),
-			"LeftUpperArm": Vector3(10.0, 0.0, 6.0),
-			"LeftLowerArm": Vector3(0.0, -24.0, 0.0),
-		}},
-		{"t": 1.2, "bones": {
-			"Spine": Vector3(3.5, -3.0, 0.0),
-			"Chest": Vector3(2.5, -4.0, 0.0),
-			"Head": Vector3(-2.0, 5.0, 0.0),
-			"RightUpperArm": Vector3(-22.0, -12.0, -12.0),
-			"RightLowerArm": Vector3(0.0, 30.0, 0.0),
-		}},
-	])

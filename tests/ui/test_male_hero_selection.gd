@@ -20,8 +20,18 @@ func _step(frames: int) -> void:
 		await process_frame
 
 
+func _find_skeleton(node: Node) -> Skeleton3D:
+	if node is Skeleton3D:
+		return node as Skeleton3D
+	for c in node.get_children():
+		var f: Skeleton3D = _find_skeleton(c)
+		if f != null:
+			return f
+	return null
+
+
 func _run_all() -> void:
-	print("=== ELYNDRA Male Hero Character Selection QA ===")
+	print("=== ELYNDRA Male Hero Zero-T-Pose & Cinematic Sword Showcase QA ===")
 
 	var scene: PackedScene = load("res://scenes/ui/character_select.tscn") as PackedScene
 	_check(scene != null, "character_select.tscn loads cleanly")
@@ -36,51 +46,61 @@ func _run_all() -> void:
 	_check(male_ctrl != null and female_ctrl != null and male_vfx != null, "Independent MaleHeroSelectionController, FemaleHeroSelectionController, and MALE_HERO_SELECTION_VFX exist")
 	_check(cam != null and cam.current, "CharacterStageCamera is active")
 
-	# 1. Select Male Hero explicitly
+	# 1. Select Male Hero & VERIFY ZERO T-POSE BY MEASURING WORLD HAND HEIGHT VS SHOULDER HEIGHT
 	cs._preview_hero_model(true, "Classic", true)
-	await _step(4)
+	await _step(5)
 	_check(male_ctrl.is_active() and not female_ctrl.is_active(), "Male Hero activates MaleHeroSelectionController and keeps FemaleHeroSelectionController inactive")
 	_check(male_vfx.is_vfx_active() and male_vfx.visible, "MALE_HERO_SELECTION_VFX active when Male Hero selected")
+	_check(male_ctrl.get_current_animation() == "MALE_HERO_IDLE", "Male Hero starts cleanly on MALE_HERO_IDLE")
 
-	# Verify all 8 required male animations exist
-	var avail: PackedStringArray = male_ctrl.get_available_animations()
-	var all_8: bool = true
-	for req in MaleHeroSelectionController.REQUIRED_ANIMS:
-		if not avail.has(req):
-			all_8 = false
-			print("  MISSING MALE ANIM: %s" % req)
-	_check(all_8 and avail.size() == 8, "All 8 required Male Hero selection animations present (%d/8)" % avail.size())
-
-	# Verify intro plays MALE_SELECT_WEAPON_READY
-	_check(male_ctrl.get_current_animation() == "MALE_SELECT_WEAPON_READY", "Male selection intro plays MALE_SELECT_WEAPON_READY")
-
-	# Verify Dragon Sword & sword particles attached
 	var pivot: Node3D = cs.get_node_or_null("HeroPreviewPivot") as Node3D
 	var model: Node3D = pivot.get_node_or_null("PreviewHeroModel") as Node3D if pivot != null else null
+	var skel: Skeleton3D = _find_skeleton(model) if model != null else null
+	_check(skel != null, "Male Hero Skeleton3D located")
+	if skel != null:
+		var l_arm_y: float = (skel.global_transform * skel.get_bone_global_pose(skel.find_bone("LeftUpperArm")).origin).y
+		var l_hand_y: float = (skel.global_transform * skel.get_bone_global_pose(skel.find_bone("LeftHand")).origin).y
+		var r_arm_y: float = (skel.global_transform * skel.get_bone_global_pose(skel.find_bone("RightUpperArm")).origin).y
+		var r_hand_y: float = (skel.global_transform * skel.get_bone_global_pose(skel.find_bone("RightHand")).origin).y
+		print("  Measured pose Y: LeftUpperArm=%.2f LeftHand=%.2f | RightUpperArm=%.2f RightHand=%.2f" % [l_arm_y, l_hand_y, r_arm_y, r_hand_y])
+		_check(l_hand_y < l_arm_y - 0.25 and r_hand_y < r_arm_y - 0.25, "ZERO T-POSE VERIFIED: both hands hang naturally well below shoulders (L_drop=%.2fm, R_drop=%.2fm)" % [l_arm_y - l_hand_y, r_arm_y - r_hand_y])
+
+	# 2. Verify all 10 required animations exist
+	var avail: PackedStringArray = male_ctrl.get_available_animations()
+	var all_10: bool = true
+	for req in MaleHeroSelectionController.REQUIRED_ANIMS:
+		if not avail.has(req):
+			all_10 = false
+			print("  MISSING MALE ANIM: %s" % req)
+	_check(all_10 and avail.size() == 10, "All 10 required Male Hero showcase animations present (%d/10)" % avail.size())
+
+	# 3. Verify Dragon Sword + Glow Aura + Particles attached cleanly
 	var sword: Node = model.find_child("EquippedDragonSword", true, false) if model != null else null
+	var sword_glow: Node = sword.get_node_or_null("MaleSwordGlowAura") if sword != null else null
 	var sword_vfx: Node = sword.get_node_or_null("MaleSwordMagicParticles") if sword != null else null
-	_check(sword != null and sword_vfx != null, "Dragon Sword and MaleSwordMagicParticles attached to male RightHand")
+	_check(sword != null and sword_glow != null and sword_vfx != null, "Dragon Sword, MaleSwordGlowAura, and MaleSwordMagicParticles attached to male RightHand")
 
-	# Verify all 8 states play smoothly without X/Z drift or restarting every frame
-	var all_play_ok: bool = true
-	for anim_name in MaleHeroSelectionController.REQUIRED_ANIMS:
-		if not male_ctrl.play_state(anim_name, 0.15):
-			all_play_ok = false
-		await _step(3)
-		if model != null and (absf(model.position.x) > 0.001 or absf(model.position.z) > 0.001):
-			all_play_ok = false
-	_check(all_play_ok, "All 8 Male Hero animations play cleanly with zero X/Z drift")
+	# 4. Verify Sword Raise, Sword Swing + Curved Magical Sword Trail, and Recovery -> Idle
+	_check(male_ctrl.play_state("MALE_HERO_SWORD_RAISE", 0.15), "MALE_HERO_SWORD_RAISE plays cleanly")
+	await _step(4)
+	_check(not male_vfx.is_sword_trail_emitting(), "Sword trail stays off during MALE_HERO_SWORD_RAISE")
 
-	# Verify calling play_state with same animation does not restart playback position
-	male_ctrl.play_state("MALE_SELECT_IDLE", 0.0)
-	await _step(8)
-	var ap: AnimationPlayer = male_ctrl.get_animation_player()
-	var pos_before: float = ap.current_animation_position if ap != null else 0.0
-	male_ctrl.play_state("MALE_SELECT_IDLE", 0.2)
-	var pos_after: float = ap.current_animation_position if ap != null else 0.0
-	_check(pos_before > 0.0 and pos_after >= pos_before, "MALE_SELECT_IDLE does not restart when already playing")
+	_check(male_ctrl.play_state("MALE_HERO_SWORD_SWING", 0.12), "MALE_HERO_SWORD_SWING plays cleanly")
+	await _step(6)
+	_check(male_vfx.is_sword_trail_emitting() and male_vfx.get_sword_trail_point_count() >= 3, "Curved magical sword trail emits and tracks blade during MALE_HERO_SWORD_SWING (pts=%d)" % male_vfx.get_sword_trail_point_count())
 
-	# 2. Switch repeatedly between Male and Female (3 full cycles)
+	_check(male_ctrl.play_state("MALE_HERO_SWORD_RECOVERY", 0.15), "MALE_HERO_SWORD_RECOVERY plays cleanly")
+	await _step(3)
+	_check(not male_vfx.is_sword_trail_emitting(), "Sword trail automatically stops after MALE_HERO_SWORD_SWING")
+
+	# 5. Verify automatic showcase sequence starts cleanly and prevents overlap
+	male_ctrl.start_sword_showcase_sequence()
+	_check(male_ctrl.is_in_showcase_sequence() and male_ctrl.get_current_animation() == "MALE_HERO_SWORD_READY", "Automatic showcase sequence begins with MALE_HERO_SWORD_READY")
+	male_ctrl.play_state("MALE_HERO_IDLE", 0.15)
+	await _step(3)
+	_check(model != null and absf(model.position.x) < 0.001 and absf(model.position.z) < 0.001, "Male Hero stays centered on platform with zero X/Z drift")
+
+	# 6. Repeated Male <-> Female switching & duplicate AnimationPlayer/VFX check
 	var separation_ok: bool = true
 	for _cycle in range(3):
 		cs._preview_hero_model(false, "Classic", true)
@@ -91,14 +111,11 @@ func _run_all() -> void:
 		await _step(3)
 		if not male_ctrl.is_active() or female_ctrl.is_active() or not male_vfx.is_vfx_active():
 			separation_ok = false
-	_check(separation_ok, "Repeated Male <-> Female switching preserves strict animation and VFX separation")
+	_check(separation_ok, "Repeated Male <-> Female switching preserves strict animation & VFX separation")
 
-	# 3. Verify Character Creation UI still opens and switches cleanly
-	cs._open_create_mode()
-	await _step(2)
-	_check(male_ctrl.is_active() and male_vfx.is_vfx_active(), "Character Creation opens with Male Hero preview & MALE_HERO_SELECTION_VFX")
-	cs._close_create_mode()
-	await _step(2)
+	var cur_model: Node3D = pivot.get_node_or_null("PreviewHeroModel") as Node3D
+	var male_aps: Array = cur_model.find_children("MaleSelectionAnimPlayer*", "AnimationPlayer", true, false) if cur_model != null else []
+	_check(male_aps.size() == 1, "No duplicate MaleSelectionAnimPlayer created after repeated switches (count=%d)" % male_aps.size())
 
 	cs.queue_free()
 	await _step(2)

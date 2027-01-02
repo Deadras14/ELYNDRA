@@ -1,0 +1,18 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/vulnalux_fx/core/vulnalux_flash_3d.gd" id="1"]
+
+[node name="HitFlashWhite" type="Node3D"]
+script = ExtResource("1")
+spot_enabled = false
+light_enabled = false
+rim_enabled = true
+body_fill = 0.8
+body_color = Color(1.0, 1.0, 1.0, 1)
+body_rim_color = Color(1.0, 1.0, 1.0, 1)
+body_energy = 1.15
+rim_seconds = 0.14
+body_hold_seconds = 0.05
+rim_power = 2.0
+rim_strength = 1.0
+blinks = 1

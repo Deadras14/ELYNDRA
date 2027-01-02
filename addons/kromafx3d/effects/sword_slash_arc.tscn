@@ -1,0 +1,93 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/kromafx3d/scripts/vfx_effect.gd" id="1_rgw6l"]
+[ext_resource type="Shader" path="res://addons/kromafx3d/shaders/stylized_dissolve.gdshader" id="2_ee6d2"]
+[ext_resource type="Texture2D" path="res://addons/kromafx3d/textures/slash_arc.png" id="3_ogflt"]
+[ext_resource type="Texture2D" path="res://addons/kromafx3d/textures/noise_streaks.png" id="4_m686b"]
+[ext_resource type="ArrayMesh" path="res://addons/kromafx3d/meshes/slash_mesh.obj" id="5_oc0yj"]
+[ext_resource type="Shader" path="res://addons/kromafx3d/shaders/stylized_particle_add.gdshader" id="6_oubox"]
+[ext_resource type="Texture2D" path="res://addons/kromafx3d/textures/spark_streak.png" id="7_uoo5m"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_m5jjj"]
+render_priority = 0
+shader = ExtResource("2_ee6d2")
+shader_parameter/noise_tex = ExtResource("4_m686b")
+shader_parameter/mask_tex = ExtResource("3_ogflt")
+shader_parameter/use_mask = true
+shader_parameter/color_core = Color(1, 0.95, 1, 1)
+shader_parameter/color_mid = Color(0.88, 0.38, 1, 1)
+shader_parameter/color_edge = Color(0.32, 0.52, 1, 1)
+shader_parameter/emission_strength = 2.8
+shader_parameter/scroll_speed = Vector2(-1.8, 0)
+shader_parameter/uv_scale = Vector2(1, 1)
+shader_parameter/dissolve = 0.04
+shader_parameter/edge_softness = 0.14
+shader_parameter/fade_top = 0.02
+shader_parameter/fade_bottom = 0.02
+shader_parameter/opacity = 1.0
+
+[sub_resource type="Gradient" id="Gradient_rbeqn"]
+offsets = PackedFloat32Array(0, 0.45, 1)
+colors = PackedColorArray(1, 0.96, 1, 1, 0.88, 0.42, 1, 0.95, 0.32, 0.52, 1, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_mnp1p"]
+gradient = SubResource("Gradient_rbeqn")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_u7y5w"]
+emission_shape = 6
+emission_ring_axis = Vector3(0, 0, 1)
+emission_ring_height = 0.3
+emission_ring_radius = 1.45
+emission_ring_inner_radius = 0.95
+emission_ring_cone_angle = 90.0
+direction = Vector3(0, 0.4, 0)
+spread = 80.0
+initial_velocity_min = 1.5
+initial_velocity_max = 4.2
+gravity = Vector3(0, -2.5, 0)
+scale_min = 0.25
+scale_max = 0.65
+color_ramp = SubResource("GradientTexture1D_mnp1p")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_8cal2"]
+render_priority = 0
+shader = ExtResource("6_oubox")
+shader_parameter/particle_tex = ExtResource("7_uoo5m")
+shader_parameter/h_frames = 1
+shader_parameter/v_frames = 1
+shader_parameter/anim_speed = 0.0
+shader_parameter/emission_boost = 5.2
+shader_parameter/soft_fade = 0.1
+shader_parameter/additive_feel = null
+
+[sub_resource type="QuadMesh" id="QuadMesh_48tgh"]
+material = SubResource("ShaderMaterial_8cal2")
+size = Vector2(0.14, 0.62)
+
+[node name="SwordSlashArc" type="Node3D" unique_id=1525279208]
+script = ExtResource("1_rgw6l")
+effect_name = "Sword Slash Arc"
+behavior = "SwordSlash"
+duration = 1.0
+
+[node name="SlashMesh" type="MeshInstance3D" parent="." unique_id=1962345851]
+transform = Transform3D(0.44594532, -0.15330803, -1.1576395, -0.30180112, 1.1819489, -0.27278703, 1.1280731, 0.37682003, 0.38465288, 0, 0.95, 0)
+material_override = SubResource("ShaderMaterial_m5jjj")
+mesh = ExtResource("5_oc0yj")
+
+[node name="SlashSparks" type="GPUParticles3D" parent="." unique_id=800415611]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, 0)
+amount = 28
+lifetime = 0.62
+one_shot = true
+explosiveness = 0.85
+transform_align = 2
+process_material = SubResource("ParticleProcessMaterial_u7y5w")
+draw_pass_1 = SubResource("QuadMesh_48tgh")
+
+[node name="Light" type="OmniLight3D" parent="." unique_id=689095716]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, 0)
+light_color = Color(0.85, 0.45, 1, 1)
+light_energy = 4.2
+omni_range = 6.0
+omni_attenuation = 1.6

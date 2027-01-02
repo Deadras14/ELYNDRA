@@ -1,0 +1,28 @@
+MONSTER HORDE - FREE SLIME SAMPLE - LICENSE
+Copyright (c) 2026 Orpheus Lab Studio
+
+By downloading or purchasing this pack you get a worldwide, non-exclusive,
+perpetual, royalty-free license to:
+
+  - Use the models, animations, textures, sounds and scripts in any number of personal or commercial
+    projects (games, apps, films, videos, renders, prototypes, game jams).
+  - Modify them in any way (recolor, remesh, cut, combine).
+  - Sell and distribute your finished project that includes them.
+
+Credit is appreciated but not required.
+
+You may NOT:
+
+  - Resell, share, or redistribute the models, animations, textures, sounds or scripts as standalone
+    assets or as part of another asset pack, original or modified, paid
+    or free.
+  - Upload them to asset stores, model sites, or public repositories
+    where others can download them as files.
+  - Claim that you created the original models.
+  - Use them to train or fine-tune AI or machine-learning models.
+
+If your game or app must ship the files in a readable format (for example
+an open-source project), that is allowed as long as the files are part of
+the project and not offered as a separate asset download.
+
+THE ASSETS ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.

@@ -1,0 +1,225 @@
+[gd_scene format=4]
+
+[ext_resource type="Script" path="res://addons/kromafx3d/scripts/vfx_effect.gd" id="1_q87kr"]
+[ext_resource type="ArrayMesh" path="res://addons/kromafx3d/meshes/rock_chunk.obj" id="2_nddwb"]
+[ext_resource type="Shader" path="res://addons/kromafx3d/shaders/stylized_particle.gdshader" id="3_d63tk"]
+[ext_resource type="Texture2D" path="res://addons/kromafx3d/textures/smoke_puff.png" id="4_1v41n"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_osyvl"]
+albedo_color = Color(0.36, 0.19, 0.09, 1)
+metallic = 0.04
+roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_o1xeo"]
+albedo_color = Color(0.22, 0.11, 0.06, 1)
+roughness = 0.9
+
+[sub_resource type="Curve" id="Curve_gmq5m"]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(0.75, 0.85), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="CurveTexture" id="CurveTexture_tk76b"]
+curve = SubResource("Curve_gmq5m")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_bu6yh"]
+emission_shape = 1
+emission_sphere_radius = 0.45
+direction = Vector3(0, 1, 0)
+spread = 52.0
+initial_velocity_min = 3.2
+initial_velocity_max = 6.2
+angular_velocity_min = -320.0
+angular_velocity_max = 320.0
+gravity = Vector3(0, -13.5, 0)
+scale_min = 0.28
+scale_max = 0.62
+scale_curve = SubResource("CurveTexture_tk76b")
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_yriql"]
+_surfaces = [{
+"aabb": AABB(-0.46946, -0.40388, -0.45775, 0.87472, 0.77305996, 0.91182),
+"format": 34896613377,
+"index_count": 60,
+"index_data": PackedByteArray("BAABAAcABwABAAUACAABAAQABQABAAkACQABAAgABQAJAAYACQAIAAAAAAAGAAkACAAEAAIAAgAAAAgABAAHAAoACgACAAQABwAFAAMAAwAKAAcABgADAAUACgALAAIAAgALAAAAAwALAAoAAAALAAYABgALAAMA"),
+"lods": [0.56515515, PackedByteArray("BAABAAUABQABAAAAAAABAAQAAAAGAAUABgADAAUAAAADAAYABAAFAAMAAgADAAAAAwACAAQAAAAEAAIA"), 0.8477327, PackedByteArray("AAABAAIAAwACAAEAAgADAAAAAAADAAEA")],
+"name": "Mesh",
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 12,
+"vertex_data": PackedByteArray("ZImOLwAAAAAYQyX8g4AAAPw5AACDgAAA7v2+hZvFAAAAAL6F+NEAAPnR//+DgAAA//++hTE6AABkiT3b//8AAKYbvoVzPwAAZIkqwGYpAABkiW85TfIAAN3EkSGDgAAA")
+}]
+blend_shape_mode = 0
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_kerys"]
+_surfaces = [{
+"aabb": AABB(-0.46946, -0.40388, -0.45775, 0.87472, 0.77305996, 0.91182),
+"attribute_data": PackedByteArray("/z+gwv//dyT//2Pn//9j542W/3//P6DC//93JHHp/3//f30hcWn/f/9/fSFx6f9//7/nPf+//br/f3DN/z/VUo0W/3//P9VSjRb/fw=="),
+"format": 34896613399,
+"index_count": 60,
+"index_data": PackedByteArray("BwAGAAwADAAGAAgABwAMAA0ADQADAAcADAAIAAQABAANAAwADQAOAAMABAAOAA0AAwAOAAUACQAEAAgACQAOAAQABQAOAAkACAAPAAkABQAJAA8ADwAQAAUACgABABEAEQABABIAEgABAAsAEgALAAIAAgAAABIA"),
+"lods": [0.56515515, PackedByteArray("BwAGAAgABwAIAAQABAADAAcAAwAEAAUACQAEAAgABQAEAAkABQAJAAgACgABAAAAAAABAAsAAAALAAIA"), 0.8477327, PackedByteArray("AAABAAIAAwAEAAUABQAEAAYABAADAAYA")],
+"name": "Mesh",
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 19,
+"vertex_data": PackedByteArray("ZImOLwAA3/sYQyX8g4Cg3/w5AACDgBPU/DkAAIOAAB3u/b6Fm8XoAWSJji8AAJwTGEMl/IOABQAAAL6F+NEJAPnR//+DgE8Q//++hTE6qwD50f//g4Di8QAAvoX40firZIk92///dwFkiW85TfLhAd3EkSGDgDEcZIkqwGYptRmmG76Fcz8LBmSJKsBmKav8phu+hXM/b9p0U7/o2oqIxeg8+OiNQt/70AOq0csPbZW1ZHmzD/+UL/aoGadH0myAHzzSDveAc/zhHVoCRh+o+bobKs8B+v2FP//Qqo2H69oBhVP0")
+}]
+blend_shape_mode = 0
+shadow_mesh = SubResource("ArrayMesh_yriql")
+
+[sub_resource type="Gradient" id="Gradient_6of8r"]
+offsets = PackedFloat32Array(0, 0.14, 0.62, 1)
+colors = PackedColorArray(0.84, 0.76, 0.65, 0, 0.76, 0.68, 0.58, 0.85, 0.6, 0.55, 0.49, 0.55, 0.48, 0.45, 0.42, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_oyqra"]
+gradient = SubResource("Gradient_6of8r")
+
+[sub_resource type="Curve" id="Curve_yd0yc"]
+_data = [Vector2(0, 0.35), 0.0, 0.0, 0, 0, Vector2(0.25, 1), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="CurveTexture" id="CurveTexture_ccn1h"]
+curve = SubResource("Curve_yd0yc")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_r7pff"]
+emission_shape = 6
+emission_ring_axis = Vector3(0, 0, 1)
+emission_ring_height = 0.25
+emission_ring_radius = 0.65
+emission_ring_inner_radius = 0.1
+emission_ring_cone_angle = 90.0
+angle_max = 360.0
+direction = Vector3(0, 0.75, 0)
+spread = 82.0
+initial_velocity_min = 1.1
+initial_velocity_max = 2.6
+angular_velocity_min = -45.0
+angular_velocity_max = 45.0
+gravity = Vector3(0, 0.25, 0)
+damping_min = 1.4
+damping_max = 2.4
+scale_min = 0.75
+scale_max = 1.55
+scale_curve = SubResource("CurveTexture_ccn1h")
+color_ramp = SubResource("GradientTexture1D_oyqra")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_pult6"]
+render_priority = 0
+shader = ExtResource("3_d63tk")
+shader_parameter/particle_tex = ExtResource("4_1v41n")
+shader_parameter/h_frames = 1
+shader_parameter/v_frames = 1
+shader_parameter/anim_speed = 0.0
+shader_parameter/emission_boost = 0.95
+shader_parameter/soft_fade = 0.55
+shader_parameter/additive_feel = null
+
+[sub_resource type="QuadMesh" id="QuadMesh_obg7b"]
+material = SubResource("ShaderMaterial_pult6")
+size = Vector2(1.25, 1.25)
+
+[node name="EarthRockBurst" type="Node3D" unique_id=1687670127]
+script = ExtResource("1_q87kr")
+effect_name = "Earth / Rock Burst"
+behavior = "RockBurst"
+duration = 2.3
+
+[node name="RockCluster" type="Node3D" parent="." unique_id=1275655795]
+
+[node name="Rock_00" type="Node3D" parent="RockCluster" unique_id=440091911]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.34, 0)
+
+[node name="@MeshInstance3D@13" type="MeshInstance3D" parent="RockCluster/Rock_00" unique_id=2039912424]
+transform = Transform3D(1.0151132, 0.012528671, 0.4933624, 0.11251991, 1.7065482, -0.20860279, -0.52856827, 0.38734573, 0.9030938, 0, 0, 0)
+material_override = SubResource("StandardMaterial3D_osyvl")
+mesh = ExtResource("2_nddwb")
+
+[node name="Rock_01" type="Node3D" parent="RockCluster" unique_id=1365022778]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.42, 0.26, 0.22)
+
+[node name="@MeshInstance3D@14" type="MeshInstance3D" parent="RockCluster/Rock_01" unique_id=323668112]
+transform = Transform3D(0.28384683, 0.6184464, 0.7367148, -0.3475185, 1.1680464, -0.30175006, -0.83735406, -0.275121, 0.3749643, 0, 0, 0)
+material_override = SubResource("StandardMaterial3D_o1xeo")
+mesh = ExtResource("2_nddwb")
+
+[node name="Rock_02" type="Node3D" parent="RockCluster" unique_id=409348545]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.44, 0.28, 0.18)
+
+[node name="@MeshInstance3D@15" type="MeshInstance3D" parent="RockCluster/Rock_02" unique_id=1732345777]
+transform = Transform3D(-0.43454066, 0.5737417, 0.7050259, 0.3306383, 1.2777084, -0.22266357, -0.7404409, 0.23384078, -0.5131855, 0, 0, 0)
+material_override = SubResource("StandardMaterial3D_osyvl")
+mesh = ExtResource("2_nddwb")
+
+[node name="Rock_03" type="Node3D" parent="RockCluster" unique_id=1653654720]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.15, 0.24, -0.42)
+
+[node name="@MeshInstance3D@16" type="MeshInstance3D" parent="RockCluster/Rock_03" unique_id=43006956]
+transform = Transform3D(-0.84467626, -0.30997756, 0.1205689, -0.16235751, 1.1376915, 0.34124684, -0.18590885, 0.4148157, -0.8458213, 0, 0, 0)
+material_override = SubResource("StandardMaterial3D_o1xeo")
+mesh = ExtResource("2_nddwb")
+
+[node name="Rock_04" type="Node3D" parent="RockCluster" unique_id=445536044]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.24, 0.22, -0.38)
+
+[node name="@MeshInstance3D@17" type="MeshInstance3D" parent="RockCluster/Rock_04" unique_id=1855512495]
+transform = Transform3D(-0.18074311, 0.43968874, -0.7587673, 0.2229776, 1.0764761, 0.26423588, 0.8000706, -0.20068142, -0.24505419, 0, 0, 0)
+material_override = SubResource("StandardMaterial3D_osyvl")
+mesh = ExtResource("2_nddwb")
+
+[node name="Rock_05" type="Node3D" parent="RockCluster" unique_id=2061889143]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.74, 0.16, -0.18)
+
+[node name="@MeshInstance3D@18" type="MeshInstance3D" parent="RockCluster/Rock_05" unique_id=151584294]
+transform = Transform3D(0.5724669, 0.47414392, 0.13175033, -0.34662732, 0.6438862, -0.2803812, -0.26557717, 0.18165386, 0.6499448, 0, 0, 0)
+material_override = SubResource("StandardMaterial3D_o1xeo")
+mesh = ExtResource("2_nddwb")
+
+[node name="Rock_06" type="Node3D" parent="RockCluster" unique_id=664875086]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.76, 0.16, -0.12)
+
+[node name="@MeshInstance3D@19" type="MeshInstance3D" parent="RockCluster/Rock_06" unique_id=321817649]
+transform = Transform3D(-0.56219673, 0.29291442, 0.2932025, 0.3311434, 0.6634061, 0.13906853, -0.19151731, 0.28721687, -0.6202356, 0, 0, 0)
+material_override = SubResource("StandardMaterial3D_osyvl")
+mesh = ExtResource("2_nddwb")
+
+[node name="Rock_07" type="Node3D" parent="RockCluster" unique_id=382858097]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.28, 0.15, 0.68)
+
+[node name="@MeshInstance3D@20" type="MeshInstance3D" parent="RockCluster/Rock_07" unique_id=1284471538]
+transform = Transform3D(-0.15369157, 0.3895114, 0.57488465, -0.10683898, 0.67100066, -0.35542732, -0.6745104, -0.19503574, -0.07469333, 0, 0, 0)
+material_override = SubResource("StandardMaterial3D_o1xeo")
+mesh = ExtResource("2_nddwb")
+
+[node name="Rock_08" type="Node3D" parent="RockCluster" unique_id=433762606]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.32, 0.14, 0.64)
+
+[node name="@MeshInstance3D@21" type="MeshInstance3D" parent="RockCluster/Rock_08" unique_id=1383397671]
+transform = Transform3D(-0.50044113, -0.09224952, -0.4026298, 0.14044547, 0.6187827, -0.30477425, 0.37340826, -0.35636783, -0.42497283, 0, 0, 0)
+material_override = SubResource("StandardMaterial3D_osyvl")
+mesh = ExtResource("2_nddwb")
+
+[node name="RockDebris" type="GPUParticles3D" parent="." unique_id=1519474061]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.25, 0)
+material_override = SubResource("StandardMaterial3D_osyvl")
+amount = 22
+lifetime = 1.25
+one_shot = true
+explosiveness = 0.92
+process_material = SubResource("ParticleProcessMaterial_bu6yh")
+draw_pass_1 = SubResource("ArrayMesh_kerys")
+
+[node name="DustCloud" type="GPUParticles3D" parent="." unique_id=1438730658]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.32, 0)
+amount = 28
+lifetime = 1.55
+one_shot = true
+explosiveness = 0.85
+process_material = SubResource("ParticleProcessMaterial_r7pff")
+draw_pass_1 = SubResource("QuadMesh_obg7b")
+
+[node name="Light" type="OmniLight3D" parent="." unique_id=939369018]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
+light_color = Color(1, 0.68, 0.36, 1)
+light_energy = 1.1
+omni_range = 3.8
+omni_attenuation = 1.6

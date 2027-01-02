@@ -44,9 +44,14 @@ var _active_puffs: int = 0
 var _active_dmg_numbers: int = 0
 var _puff_mesh: SphereMesh
 var _puff_mat: StandardMaterial3D
+var _vfx_hub: ElyndraVFXHub
 
 
 func _ready() -> void:
+	_vfx_hub = ElyndraVFXHub.new()
+	_vfx_hub.name = "ElyndraVFXHub"
+	add_child(_vfx_hub)
+
 	_noise = FastNoiseLite.new()
 	_noise.seed = 404
 	_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
@@ -62,6 +67,10 @@ func _ready() -> void:
 	_puff_mat.albedo_color = Color(1.0, 0.90, 0.65, 0.85)
 	_puff_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_puff_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+
+
+func get_vfx_hub() -> ElyndraVFXHub:
+	return _vfx_hub
 
 
 func bind_camera(cam: Camera3D) -> void:
@@ -172,9 +181,14 @@ func _exit_tree() -> void:
 
 func _on_player_attack_started(attack_id: String, combo_step: int) -> void:
 	sfx_swing.emit(attack_id)
-	if _slash_scene != null and _player_ref != null and is_instance_valid(_player_ref) and _active_puffs < MAX_ACTIVE_PUFFS:
+	if _player_ref != null and is_instance_valid(_player_ref):
 		var visual: Node3D = _player_ref.get_node_or_null("VisualRoot") as Node3D
-		if visual != null:
+		if visual != null and _vfx_hub != null and get_parent() != null:
+			var fwd: Vector3 = visual.global_basis.z.normalized()
+			var slash_pos: Vector3 = _player_ref.global_position + Vector3(0.0, 1.05, 0.0) + fwd * 0.55
+			var slash_tint: Color = Color(1.0, 0.78, 0.34) if attack_id == "heavy_1" else Color(0.74, 0.96, 1.0)
+			_vfx_hub.spawn_kroma(ElyndraVFXHub.KROMA_SWORD_SLASH, get_parent(), slash_pos, 1.15 if attack_id == "heavy_1" else 0.85, slash_tint, visual.global_rotation.y)
+		if _slash_scene != null and visual != null and _active_puffs < MAX_ACTIVE_PUFFS:
 			var fx: Node3D = _slash_scene.instantiate() as Node3D
 			if fx != null:
 				fx.set("autoplay", false)
@@ -199,10 +213,15 @@ func _on_player_hit_landed(target_owner: Node, info: DamageInfo, actual_damage: 
 		trigger_hit_stop(heavy_hit_stop_duration)
 		add_trauma(heavy_shake_trauma)
 		sfx_hit_heavy.emit(pos)
+		if _vfx_hub != null and get_parent() != null:
+			_vfx_hub.flash_hit(pos, target_owner, true)
+			_vfx_hub.spawn_vefects_shockwave(get_parent(), pos - Vector3(0.0, 0.9, 0.0), 0.75)
 	else:
 		trigger_hit_stop(light_hit_stop_duration)
 		add_trauma(light_shake_trauma)
 		sfx_hit_light.emit(pos)
+		if _vfx_hub != null:
+			_vfx_hub.flash_hit(pos, target_owner, false)
 	if _impact_scene != null and get_parent() != null:
 		var hit_fx: Node3D = _impact_scene.instantiate() as Node3D
 		if hit_fx != null:
@@ -227,6 +246,12 @@ func _on_ability_hit(ability_id: StringName, target: Node, actual_damage: float)
 	var pos: Vector3 = (target as Node3D).global_position + Vector3(0.0, 1.45, 0.0)
 	var col: Color = Color(1.0, 0.56, 0.18) if ability_id == &"ember_bolt" else Color(0.46, 0.90, 1.0)
 	spawn_damage_number(pos, "%.0f" % actual_damage, col, false)
+	if _vfx_hub != null and get_parent() != null:
+		_vfx_hub.flash_hit(pos - Vector3(0.0, 0.4, 0.0), target, ability_id == &"frost_pulse")
+		if ability_id == &"ember_bolt":
+			_vfx_hub.spawn_kroma(ElyndraVFXHub.KROMA_EXPLOSION, get_parent(), pos - Vector3(0.0, 0.45, 0.0), 0.55, Color(1.0, 0.55, 0.18))
+		elif ability_id == &"frost_pulse":
+			_vfx_hub.spawn_kroma(ElyndraVFXHub.KROMA_ICE_SPIKE, get_parent(), (target as Node3D).global_position, 0.72, Color(0.55, 0.92, 1.0))
 
 
 func spawn_damage_number(world_pos: Vector3, text_val: String, color: Color, is_crit: bool = false) -> void:
@@ -267,7 +292,11 @@ func _on_player_combat_state_changed(state_name: String) -> void:
 
 func _on_player_damaged(info: DamageInfo) -> void:
 	var pos: Vector3 = Vector3.ZERO
-	if info != null and info.source is Node3D:
+	if _player_ref != null and is_instance_valid(_player_ref):
+		pos = _player_ref.global_position + Vector3(0.0, 1.0, 0.0)
+		if _vfx_hub != null:
+			_vfx_hub.flash_hit(pos, _player_ref.get_node_or_null("VisualRoot"), true)
+	elif info != null and info.source is Node3D:
 		pos = (info.source as Node3D).global_position + Vector3(0.0, 1.0, 0.0)
 	add_trauma(light_shake_trauma)
 	sfx_hurt.emit(pos)
@@ -276,4 +305,6 @@ func _on_player_damaged(info: DamageInfo) -> void:
 func _on_enemy_defeated(enemy: EnemyBase) -> void:
 	if enemy == null:
 		return
+	if _vfx_hub != null:
+		_vfx_hub.trigger_death_dissolve(enemy, enemy.global_position + Vector3(0.0, 0.9, 0.0))
 	sfx_enemy_defeated.emit(enemy.enemy_name, enemy.global_position)

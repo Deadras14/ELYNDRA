@@ -1,0 +1,23 @@
+KromaFX 3D — Commercial Asset License
+Copyright (c) 2026 Zan Produk (https://nirzan.itch.io)
+
+GRANT OF LICENSE
+Upon purchasing or legally obtaining KromaFX 3D, you are granted a non-exclusive,
+worldwide, perpetual license to:
+  - Use, modify, and integrate the included scenes, shaders, scripts, procedural
+    textures, and procedural 3D meshes in unlimited personal and commercial games,
+    apps, videos, and interactive projects.
+  - Distribute compiled/exported games and applications that include these assets.
+
+RESTRICTIONS
+You may NOT:
+  - Resell, redistribute, sublicense, or repackage the source files (scenes,
+    shaders, textures, meshes, scripts) as standalone assets or as part of another
+    asset pack, template, or marketplace listing, even if modified.
+  - Claim authorship of the original asset pack.
+
+ATTRIBUTION
+Attribution to "Zan Produk / nirzan.itch.io" is appreciated but not required.
+
+DISCLAIMER
+This software and asset pack is provided "as is", without warranty of any kind.

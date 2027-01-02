@@ -1,0 +1,138 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/kromafx3d/scripts/vfx_effect.gd" id="1_s0hey"]
+[ext_resource type="Shader" path="res://addons/kromafx3d/shaders/ground_ring.gdshader" id="2_s2med"]
+[ext_resource type="Texture2D" path="res://addons/kromafx3d/textures/rune_circle.png" id="3_leghp"]
+[ext_resource type="Shader" path="res://addons/kromafx3d/shaders/stylized_dissolve.gdshader" id="4_jotfr"]
+[ext_resource type="Texture2D" path="res://addons/kromafx3d/textures/noise_streaks.png" id="5_touj3"]
+[ext_resource type="ArrayMesh" path="res://addons/kromafx3d/meshes/aura_cylinder.obj" id="6_qi1q3"]
+[ext_resource type="Texture2D" path="res://addons/kromafx3d/textures/wind_ribbon.png" id="7_1bi3j"]
+[ext_resource type="Texture2D" path="res://addons/kromafx3d/textures/noise_fbm.png" id="8_wlofk"]
+[ext_resource type="ArrayMesh" path="res://addons/kromafx3d/meshes/helix_ribbon.obj" id="9_ups1w"]
+[ext_resource type="Shader" path="res://addons/kromafx3d/shaders/stylized_particle_add.gdshader" id="10_v1cua"]
+[ext_resource type="Texture2D" path="res://addons/kromafx3d/textures/soft_circle.png" id="11_mpeev"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_o4ubb"]
+render_priority = 0
+shader = ExtResource("2_s2med")
+shader_parameter/ring_tex = ExtResource("3_leghp")
+shader_parameter/ring_color = Color(0.08, 0.95, 0.34, 1)
+shader_parameter/core_color = Color(0.68, 1, 0.78, 1)
+shader_parameter/emission_strength = 2.05
+shader_parameter/rotation_speed = 0.42
+shader_parameter/pulse_speed = 2.0
+shader_parameter/pulse_amount = 0.08
+shader_parameter/opacity = 1.0
+
+[sub_resource type="QuadMesh" id="QuadMesh_npl7e"]
+size = Vector2(2.3, 2.3)
+orientation = 1
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_7ij8r"]
+render_priority = 0
+shader = ExtResource("4_jotfr")
+shader_parameter/noise_tex = ExtResource("5_touj3")
+shader_parameter/use_mask = null
+shader_parameter/color_core = Color(0.7, 1, 0.8, 1)
+shader_parameter/color_mid = Color(0.12, 0.95, 0.38, 1)
+shader_parameter/color_edge = Color(0.02, 0.55, 0.22, 1)
+shader_parameter/emission_strength = 1.12
+shader_parameter/scroll_speed = Vector2(0.35, -0.75)
+shader_parameter/uv_scale = Vector2(1.4, 1.2)
+shader_parameter/dissolve = 0.34
+shader_parameter/edge_softness = 0.28
+shader_parameter/fade_top = 0.42
+shader_parameter/fade_bottom = 0.14
+shader_parameter/opacity = 0.55
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_7u7ot"]
+render_priority = 0
+shader = ExtResource("4_jotfr")
+shader_parameter/noise_tex = ExtResource("8_wlofk")
+shader_parameter/mask_tex = ExtResource("7_1bi3j")
+shader_parameter/use_mask = true
+shader_parameter/color_core = Color(0.88, 1, 0.9, 1)
+shader_parameter/color_mid = Color(0.22, 1, 0.48, 1)
+shader_parameter/color_edge = Color(0.05, 0.72, 0.28, 1)
+shader_parameter/emission_strength = 2.15
+shader_parameter/scroll_speed = Vector2(-0.6, 0)
+shader_parameter/uv_scale = Vector2(1, 1)
+shader_parameter/dissolve = 0.08
+shader_parameter/edge_softness = 0.18
+shader_parameter/fade_top = 0.02
+shader_parameter/fade_bottom = 0.02
+shader_parameter/opacity = 0.95
+
+[sub_resource type="Gradient" id="Gradient_ffjk6"]
+offsets = PackedFloat32Array(0, 0.2, 0.8, 1)
+colors = PackedColorArray(0.75, 1, 0.82, 0, 0.35, 1, 0.55, 1, 0.18, 0.95, 0.42, 0.8, 0.1, 0.8, 0.3, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_uce3q"]
+gradient = SubResource("Gradient_ffjk6")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_fw35s"]
+emission_shape = 6
+emission_ring_axis = Vector3(0, 0, 1)
+emission_ring_height = 0.2
+emission_ring_radius = 1.02
+emission_ring_inner_radius = 0.72
+emission_ring_cone_angle = 90.0
+direction = Vector3(0, 1, 0)
+spread = 10.0
+initial_velocity_min = 0.85
+initial_velocity_max = 1.55
+orbit_velocity_min = 0.18
+orbit_velocity_max = 0.35
+gravity = Vector3(0, 0, 0)
+scale_min = 0.08
+scale_max = 0.18
+color_ramp = SubResource("GradientTexture1D_uce3q")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ycmin"]
+render_priority = 0
+shader = ExtResource("10_v1cua")
+shader_parameter/particle_tex = ExtResource("11_mpeev")
+shader_parameter/h_frames = 1
+shader_parameter/v_frames = 1
+shader_parameter/anim_speed = 0.0
+shader_parameter/emission_boost = 3.8
+shader_parameter/soft_fade = 0.2
+shader_parameter/additive_feel = null
+
+[sub_resource type="QuadMesh" id="QuadMesh_a1nd7"]
+material = SubResource("ShaderMaterial_ycmin")
+size = Vector2(0.35, 0.35)
+
+[node name="GreenMagicAura" type="Node3D" unique_id=1612207790]
+script = ExtResource("1_s0hey")
+effect_name = "Green Magic Aura"
+behavior = "MagicAura"
+is_looping = true
+duration = 3.0
+
+[node name="RuneCircle" type="MeshInstance3D" parent="." unique_id=474148807]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.025, 0)
+material_override = SubResource("ShaderMaterial_o4ubb")
+mesh = SubResource("QuadMesh_npl7e")
+
+[node name="AuraCylinder" type="MeshInstance3D" parent="." unique_id=1802338134]
+material_override = SubResource("ShaderMaterial_7ij8r")
+mesh = ExtResource("6_qi1q3")
+
+[node name="AuraRibbons" type="MeshInstance3D" parent="." unique_id=1554056737]
+material_override = SubResource("ShaderMaterial_7u7ot")
+mesh = ExtResource("9_ups1w")
+
+[node name="MagicMotes" type="GPUParticles3D" parent="." unique_id=839672057]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.12, 0)
+amount = 24
+lifetime = 1.4
+process_material = SubResource("ParticleProcessMaterial_fw35s")
+draw_pass_1 = SubResource("QuadMesh_a1nd7")
+
+[node name="Light" type="OmniLight3D" parent="." unique_id=1887020784]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, 0)
+light_color = Color(0.14, 0.95, 0.38, 1)
+light_energy = 1.4
+omni_range = 4.5
+omni_attenuation = 1.6

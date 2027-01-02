@@ -1,0 +1,172 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/kromafx3d/scripts/vfx_effect.gd" id="1_bwyv7"]
+[ext_resource type="Shader" path="res://addons/kromafx3d/shaders/water_stylized.gdshader" id="2_udcs7"]
+[ext_resource type="Texture2D" path="res://addons/kromafx3d/textures/water_stream.png" id="3_pp3rl"]
+[ext_resource type="ArrayMesh" path="res://addons/kromafx3d/meshes/water_umbrella.obj" id="4_fhcyo"]
+[ext_resource type="Shader" path="res://addons/kromafx3d/shaders/ground_ring.gdshader" id="5_rifrm"]
+[ext_resource type="Texture2D" path="res://addons/kromafx3d/textures/water_ripples.png" id="6_1u307"]
+[ext_resource type="Shader" path="res://addons/kromafx3d/shaders/stylized_particle_add.gdshader" id="7_7pksx"]
+[ext_resource type="Texture2D" path="res://addons/kromafx3d/textures/soft_circle.png" id="8_io8qj"]
+[ext_resource type="Shader" path="res://addons/kromafx3d/shaders/stylized_particle.gdshader" id="9_rkare"]
+[ext_resource type="Texture2D" path="res://addons/kromafx3d/textures/smoke_puff.png" id="10_i02fn"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_jjvwt"]
+render_priority = 0
+shader = ExtResource("2_udcs7")
+shader_parameter/stream_tex = ExtResource("3_pp3rl")
+shader_parameter/deep_water = Color(0.05, 0.34, 0.92, 0.95)
+shader_parameter/foam_color = Color(0.94, 0.99, 1, 1)
+shader_parameter/scroll_speed = 1.75
+shader_parameter/emission_strength = 1.02
+shader_parameter/opacity = 0.95
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_1u2ay"]
+render_priority = 0
+shader = ExtResource("5_rifrm")
+shader_parameter/ring_tex = ExtResource("6_1u307")
+shader_parameter/ring_color = Color(0.14, 0.58, 1, 1)
+shader_parameter/core_color = Color(0.9, 0.98, 1, 1)
+shader_parameter/emission_strength = 1.55
+shader_parameter/rotation_speed = 0.15
+shader_parameter/pulse_speed = 2.0
+shader_parameter/pulse_amount = 0.08
+shader_parameter/opacity = 1.0
+
+[sub_resource type="QuadMesh" id="QuadMesh_cbwlv"]
+size = Vector2(2.75, 2.75)
+orientation = 1
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_x1j1n"]
+render_priority = 0
+shader = ExtResource("5_rifrm")
+shader_parameter/ring_tex = ExtResource("6_1u307")
+shader_parameter/ring_color = Color(0.14, 0.58, 1, 1)
+shader_parameter/core_color = Color(0.9, 0.98, 1, 1)
+shader_parameter/emission_strength = 1.55
+shader_parameter/rotation_speed = -0.12
+shader_parameter/pulse_speed = 2.0
+shader_parameter/pulse_amount = 0.08
+shader_parameter/opacity = 1.0
+
+[sub_resource type="QuadMesh" id="QuadMesh_2hjvf"]
+size = Vector2(2.75, 2.75)
+orientation = 1
+
+[sub_resource type="Gradient" id="Gradient_ccjd1"]
+offsets = PackedFloat32Array(0, 0.6, 1)
+colors = PackedColorArray(0.95, 0.99, 1, 0.95, 0.45, 0.84, 1, 0.85, 0.25, 0.68, 1, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_7iu48"]
+gradient = SubResource("Gradient_ccjd1")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_dkwp8"]
+emission_shape = 6
+emission_ring_axis = Vector3(0, 0, 1)
+emission_ring_height = 0.12
+emission_ring_radius = 0.28
+emission_ring_inner_radius = 0.05
+emission_ring_cone_angle = 90.0
+direction = Vector3(0, 1, 0)
+spread = 58.0
+initial_velocity_min = 1.8
+initial_velocity_max = 3.2
+gravity = Vector3(0, -7.8, 0)
+scale_min = 0.12
+scale_max = 0.28
+color_ramp = SubResource("GradientTexture1D_7iu48")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_yyccs"]
+render_priority = 0
+shader = ExtResource("7_7pksx")
+shader_parameter/particle_tex = ExtResource("8_io8qj")
+shader_parameter/h_frames = 1
+shader_parameter/v_frames = 1
+shader_parameter/anim_speed = 0.0
+shader_parameter/emission_boost = 1.35
+shader_parameter/soft_fade = 0.15
+shader_parameter/additive_feel = null
+
+[sub_resource type="QuadMesh" id="QuadMesh_jo0hl"]
+material = SubResource("ShaderMaterial_yyccs")
+size = Vector2(0.26, 0.34)
+
+[sub_resource type="Gradient" id="Gradient_15frd"]
+offsets = PackedFloat32Array(0, 0.25, 1)
+colors = PackedColorArray(0.88, 0.97, 1, 0, 0.82, 0.95, 1, 0.62, 0.55, 0.85, 1, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_sot2m"]
+gradient = SubResource("Gradient_15frd")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_1l56l"]
+emission_shape = 6
+emission_ring_axis = Vector3(0, 0, 1)
+emission_ring_height = 0.08
+emission_ring_radius = 0.98
+emission_ring_inner_radius = 0.78
+emission_ring_cone_angle = 90.0
+angle_max = 360.0
+direction = Vector3(0, 1, 0)
+initial_velocity_min = 0.35
+initial_velocity_max = 0.85
+gravity = Vector3(0, -1.2, 0)
+scale_min = 0.32
+scale_max = 0.62
+color_ramp = SubResource("GradientTexture1D_sot2m")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_vuvvj"]
+render_priority = 0
+shader = ExtResource("9_rkare")
+shader_parameter/particle_tex = ExtResource("10_i02fn")
+shader_parameter/h_frames = 1
+shader_parameter/v_frames = 1
+shader_parameter/anim_speed = 0.0
+shader_parameter/emission_boost = 1.2
+shader_parameter/soft_fade = 0.35
+shader_parameter/additive_feel = null
+
+[sub_resource type="QuadMesh" id="QuadMesh_p3g06"]
+material = SubResource("ShaderMaterial_vuvvj")
+size = Vector2(0.65, 0.65)
+
+[node name="WaterFountainSplash" type="Node3D" unique_id=1685073640]
+script = ExtResource("1_bwyv7")
+effect_name = "Water Fountain Splash"
+behavior = "WaterFountain"
+is_looping = true
+duration = 3.0
+
+[node name="WaterUmbrella" type="MeshInstance3D" parent="." unique_id=964898280]
+material_override = SubResource("ShaderMaterial_jjvwt")
+mesh = ExtResource("4_fhcyo")
+
+[node name="RipplesA" type="MeshInstance3D" parent="." unique_id=2097153062]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.025, 0)
+material_override = SubResource("ShaderMaterial_1u2ay")
+mesh = SubResource("QuadMesh_cbwlv")
+
+[node name="RipplesB" type="MeshInstance3D" parent="." unique_id=1750430998]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.03, 0)
+material_override = SubResource("ShaderMaterial_x1j1n")
+mesh = SubResource("QuadMesh_2hjvf")
+
+[node name="WaterDroplets" type="GPUParticles3D" parent="." unique_id=921009002]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.38, 0)
+amount = 36
+lifetime = 0.85
+process_material = SubResource("ParticleProcessMaterial_dkwp8")
+draw_pass_1 = SubResource("QuadMesh_jo0hl")
+
+[node name="SplashFoam" type="GPUParticles3D" parent="." unique_id=22458955]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.12, 0)
+amount = 18
+lifetime = 0.75
+process_material = SubResource("ParticleProcessMaterial_1l56l")
+draw_pass_1 = SubResource("QuadMesh_p3g06")
+
+[node name="Light" type="OmniLight3D" parent="." unique_id=146472337]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+light_color = Color(0.16, 0.58, 1, 1)
+light_energy = 1.1
+omni_range = 4.2
+omni_attenuation = 1.6

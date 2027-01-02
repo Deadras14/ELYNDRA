@@ -214,6 +214,10 @@ func _trigger_frost_pulse(def: AbilityDefinition) -> void:
 		fx.name = "FrostPulseFX"
 		scene_root.add_child(fx)
 		fx.play(_player.global_position, def.radius)
+		var fb: CombatFeedback = scene_root.get_node_or_null("CombatFeedback") as CombatFeedback
+		if fb != null and fb.get_vfx_hub() != null:
+			fb.get_vfx_hub().spawn_kroma(ElyndraVFXHub.KROMA_ICE_SPIKE, scene_root, _player.global_position, 0.95, Color(0.55, 0.92, 1.0))
+			fb.get_vfx_hub().spawn_arcflux_emp(scene_root, _player.global_position, def.radius * 0.85)
 
 	var tree: SceneTree = get_tree()
 	if tree == null:
@@ -261,6 +265,12 @@ func _activate_aegis_ward(def: AbilityDefinition) -> void:
 		_ward_effect = AegisWardEffect.new()
 		_ward_effect.name = "AegisWardFX"
 		_player.add_child(_ward_effect)
+	var scene_root: Node = _player.get_parent()
+	if scene_root != null:
+		var fb: CombatFeedback = scene_root.get_node_or_null("CombatFeedback") as CombatFeedback
+		if fb != null and fb.get_vfx_hub() != null:
+			fb.get_vfx_hub().spawn_glyphlux_circle(ElyndraVFXHub.GLYPHLUX_WARD, scene_root, _player.global_position, 1.35, 1.6)
+			fb.get_vfx_hub().spawn_kroma(ElyndraVFXHub.KROMA_HEALING_WAVE, scene_root, _player.global_position, 0.85, Color(0.32, 0.92, 0.80))
 	ward_state_changed.emit(true, _ward_timer)
 
 

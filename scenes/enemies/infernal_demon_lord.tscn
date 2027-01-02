@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://combat/enemies/infernal_demon_lord_boss.gd" id="1"]
+
+[node name="InfernalDemonLord" type="CharacterBody3D"]
+script = ExtResource("1")

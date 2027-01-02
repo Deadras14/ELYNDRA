@@ -1,0 +1,38 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://huyigb7pq7yq"]
+
+[ext_resource type="Shader" uid="uid://cvtfqs0ldy4vl" path="res://Vefects/Easy Shockwaves VFX/Shared/Shaders/SH_Vefects_VFX_Easy_Shockwave_URP.gdshader" id="1_d498a"]
+[ext_resource type="Texture2D" uid="uid://k6ppegwumrac" path="res://Vefects/Easy Shockwaves VFX/Shared/Textures/T_VFX_Easy_Shockwaves_Noise_03.tga" id="2_69c8c"]
+[ext_resource type="Texture2D" uid="uid://cbraas5whl7le" path="res://Vefects/Easy Shockwaves VFX/Shared/Textures/T_VFX_Easy_Shockwaves_Noise_01.tga" id="3_83aa1"]
+[ext_resource type="Texture2D" uid="uid://cbbl3v30ujqop" path="res://Vefects/Easy Shockwaves VFX/Shared/Textures/T_VFX_Easy_Shockwaves_Noise_01_Normal.tga" id="4_114e5"]
+[ext_resource type="Texture2D" uid="uid://b0iblk1gvhnw1" path="res://Vefects/Easy Shockwaves VFX/Shared/Textures/T_VFX_Easy_Shockwaves_Linear_Mask_01.tga" id="5_df79d"]
+[ext_resource type="Texture2D" uid="uid://egsl6boh8a6" path="res://Vefects/Easy Shockwaves VFX/Shared/Textures/T_VFX_Linear_Gradient_TD.tga" id="6_c94d8"]
+
+[resource]
+shader = ExtResource("1_d498a")
+shader_parameter/base_texture = ExtResource("2_69c8c")
+shader_parameter/base_texture_sampling = Vector3i(0, 0, 1)
+shader_parameter/noise_texture = ExtResource("3_83aa1")
+shader_parameter/noise_texture_sampling = Vector3i(0, 0, 1)
+shader_parameter/noise01_uvs = Vector4(1, 1, 0, 0)
+shader_parameter/noise01_uvp = Vector4(-0.07, -0.3, 0, 0)
+shader_parameter/noise_distortion_texture = ExtResource("4_114e5")
+shader_parameter/noise_distortion_texture_sampling = Vector3i(0, 0, 0)
+shader_parameter/noise_dist_uvs = Vector4(1, 1, 0, 0)
+shader_parameter/noise_dist_uvp = Vector4(0.02, -0.1, 0, 0)
+shader_parameter/tile_uvs = Vector4(1, 1, 0, 0)
+shader_parameter/tile02_uvp = Vector4(-0.05, -0.2, 0, 0)
+shader_parameter/noise01_intensity = 1
+shader_parameter/noise02_intensity = 0.1
+shader_parameter/custom_offset_lerp = 1
+shader_parameter/custom_offset_base = 0
+shader_parameter/intensity_mask = ExtResource("5_df79d")
+shader_parameter/intensity_mask_sampling = Vector3i(1, 1, 1)
+shader_parameter/intensity_mask_uvs = Vector4(1, 1, 0, 0)
+shader_parameter/intensity_mask_power = 5
+shader_parameter/intensity_mask_multiply = 5
+shader_parameter/depth_fade = 0.3
+shader_parameter/opacity_multiply = 1
+shader_parameter/opacity_mask = ExtResource("6_c94d8")
+shader_parameter/opacity_mask_sampling = Vector3i(1, 1, 1)
+shader_parameter/opacity_mask_st = Vector4(1, 1, 0, 0)
+shader_parameter/erosion_smoothness = 1

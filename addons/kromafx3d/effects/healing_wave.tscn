@@ -1,0 +1,112 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/kromafx3d/scripts/vfx_effect.gd" id="1_a52ah"]
+[ext_resource type="Shader" path="res://addons/kromafx3d/shaders/ground_ring.gdshader" id="2_lmefn"]
+[ext_resource type="Texture2D" path="res://addons/kromafx3d/textures/rune_circle.png" id="3_s1qrb"]
+[ext_resource type="Shader" path="res://addons/kromafx3d/shaders/stylized_dissolve.gdshader" id="4_4j8f3"]
+[ext_resource type="Texture2D" path="res://addons/kromafx3d/textures/noise_streaks.png" id="5_4viyr"]
+[ext_resource type="ArrayMesh" path="res://addons/kromafx3d/meshes/aura_cylinder.obj" id="6_6djub"]
+[ext_resource type="Shader" path="res://addons/kromafx3d/shaders/stylized_particle_add.gdshader" id="7_6j5wb"]
+[ext_resource type="Texture2D" path="res://addons/kromafx3d/textures/plus_spark.png" id="8_8vc84"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_744cc"]
+render_priority = 0
+shader = ExtResource("2_lmefn")
+shader_parameter/ring_tex = ExtResource("3_s1qrb")
+shader_parameter/ring_color = Color(0.18, 0.96, 0.52, 1)
+shader_parameter/core_color = Color(1, 0.94, 0.58, 1)
+shader_parameter/emission_strength = 2.0
+shader_parameter/rotation_speed = 0.55
+shader_parameter/pulse_speed = 2.0
+shader_parameter/pulse_amount = 0.08
+shader_parameter/opacity = 1.0
+
+[sub_resource type="QuadMesh" id="QuadMesh_ebukt"]
+size = Vector2(2.3, 2.3)
+orientation = 1
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_4e3gf"]
+render_priority = 0
+shader = ExtResource("4_4j8f3")
+shader_parameter/noise_tex = ExtResource("5_4viyr")
+shader_parameter/use_mask = null
+shader_parameter/color_core = Color(1, 0.98, 0.72, 1)
+shader_parameter/color_mid = Color(0.25, 1, 0.62, 1)
+shader_parameter/color_edge = Color(0.08, 0.75, 0.45, 1)
+shader_parameter/emission_strength = 2.8
+shader_parameter/scroll_speed = Vector2(0.25, -1.2)
+shader_parameter/uv_scale = Vector2(1.5, 1.2)
+shader_parameter/dissolve = 0.25
+shader_parameter/edge_softness = 0.25
+shader_parameter/fade_top = 0.35
+shader_parameter/fade_bottom = 0.15
+shader_parameter/opacity = 0.9
+
+[sub_resource type="Gradient" id="Gradient_qucra"]
+offsets = PackedFloat32Array(0, 0.2, 0.8, 1)
+colors = PackedColorArray(1, 0.98, 0.68, 0, 0.45, 1, 0.68, 1, 0.22, 0.95, 0.55, 0.85, 0.15, 0.85, 0.45, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_romvd"]
+gradient = SubResource("Gradient_qucra")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_6nmtx"]
+emission_shape = 6
+emission_ring_axis = Vector3(0, 0, 1)
+emission_ring_height = 0.25
+emission_ring_radius = 1.15
+emission_ring_inner_radius = 0.2
+emission_ring_cone_angle = 90.0
+direction = Vector3(0, 1, 0)
+spread = 15.0
+initial_velocity_min = 1.1
+initial_velocity_max = 2.1
+gravity = Vector3(0, 0, 0)
+scale_min = 0.18
+scale_max = 0.38
+color_ramp = SubResource("GradientTexture1D_romvd")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_6fr3y"]
+render_priority = 0
+shader = ExtResource("7_6j5wb")
+shader_parameter/particle_tex = ExtResource("8_8vc84")
+shader_parameter/h_frames = 1
+shader_parameter/v_frames = 1
+shader_parameter/anim_speed = 0.0
+shader_parameter/emission_boost = 4.0
+shader_parameter/soft_fade = 0.15
+shader_parameter/additive_feel = null
+
+[sub_resource type="QuadMesh" id="QuadMesh_ue33b"]
+material = SubResource("ShaderMaterial_6fr3y")
+size = Vector2(0.45, 0.45)
+
+[node name="HealingWave" type="Node3D" unique_id=1744472074]
+script = ExtResource("1_a52ah")
+effect_name = "Healing Wave"
+behavior = "HealingWave"
+duration = 1.8
+
+[node name="HealRing" type="MeshInstance3D" parent="." unique_id=534988300]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.025, 0)
+material_override = SubResource("ShaderMaterial_744cc")
+mesh = SubResource("QuadMesh_ebukt")
+
+[node name="HealCylinder" type="MeshInstance3D" parent="." unique_id=659214348]
+material_override = SubResource("ShaderMaterial_4e3gf")
+mesh = ExtResource("6_6djub")
+
+[node name="HealPluses" type="GPUParticles3D" parent="." unique_id=372472586]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
+amount = 28
+lifetime = 1.35
+one_shot = true
+explosiveness = 0.55
+process_material = SubResource("ParticleProcessMaterial_6nmtx")
+draw_pass_1 = SubResource("QuadMesh_ue33b")
+
+[node name="Light" type="OmniLight3D" parent="." unique_id=1033240992]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+light_color = Color(0.32, 1, 0.62, 1)
+light_energy = 3.5
+omni_range = 6.0
+omni_attenuation = 1.6

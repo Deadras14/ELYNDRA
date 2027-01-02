@@ -1,0 +1,106 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/kromafx3d/scripts/vfx_effect.gd" id="1_8u75t"]
+[ext_resource type="Shader" path="res://addons/kromafx3d/shaders/stylized_particle.gdshader" id="2_o4r2g"]
+[ext_resource type="Texture2D" path="res://addons/kromafx3d/textures/smoke_puff.png" id="3_g0pjw"]
+
+[sub_resource type="Gradient" id="Gradient_d1cso"]
+offsets = PackedFloat32Array(0, 0.12, 0.65, 1)
+colors = PackedColorArray(0.86, 0.88, 0.92, 0, 0.84, 0.86, 0.9, 0.9, 0.76, 0.79, 0.84, 0.72, 0.64, 0.68, 0.74, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_52lpx"]
+gradient = SubResource("Gradient_d1cso")
+
+[sub_resource type="Curve" id="Curve_hodjf"]
+_data = [Vector2(0, 0.28), 0.0, 0.0, 0, 0, Vector2(0.25, 0.72), 0.0, 0.0, 0, 0, Vector2(0.68, 1), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 4
+
+[sub_resource type="CurveTexture" id="CurveTexture_k6u24"]
+curve = SubResource("Curve_hodjf")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_cvddv"]
+emission_shape = 1
+emission_sphere_radius = 0.16
+angle_max = 360.0
+direction = Vector3(-0.14, 1, 0.05)
+spread = 14.0
+initial_velocity_min = 0.7
+initial_velocity_max = 1.08
+angular_velocity_min = -42.0
+angular_velocity_max = 42.0
+gravity = Vector3(-0.12, 0.18, 0)
+damping_min = 0.25
+damping_max = 0.45
+scale_min = 0.75
+scale_max = 1.28
+scale_curve = SubResource("CurveTexture_k6u24")
+color_ramp = SubResource("GradientTexture1D_52lpx")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_kujt4"]
+render_priority = 0
+shader = ExtResource("2_o4r2g")
+shader_parameter/particle_tex = ExtResource("3_g0pjw")
+shader_parameter/h_frames = 1
+shader_parameter/v_frames = 1
+shader_parameter/anim_speed = 0.0
+shader_parameter/emission_boost = 1.02
+shader_parameter/soft_fade = 0.5
+shader_parameter/additive_feel = null
+
+[sub_resource type="QuadMesh" id="QuadMesh_820xg"]
+material = SubResource("ShaderMaterial_kujt4")
+size = Vector2(1.15, 1.15)
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_2h6p5"]
+emission_shape = 1
+emission_sphere_radius = 0.16
+angle_max = 360.0
+direction = Vector3(-0.14, 1, 0.05)
+spread = 24.0
+initial_velocity_min = 0.7
+initial_velocity_max = 1.08
+angular_velocity_min = -42.0
+angular_velocity_max = 42.0
+gravity = Vector3(-0.12, 0.18, 0)
+damping_min = 0.25
+damping_max = 0.45
+scale_min = 0.42
+scale_max = 0.78
+scale_curve = SubResource("CurveTexture_k6u24")
+color_ramp = SubResource("GradientTexture1D_52lpx")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_fcova"]
+render_priority = 0
+shader = ExtResource("2_o4r2g")
+shader_parameter/particle_tex = ExtResource("3_g0pjw")
+shader_parameter/h_frames = 1
+shader_parameter/v_frames = 1
+shader_parameter/anim_speed = 0.0
+shader_parameter/emission_boost = 1.08
+shader_parameter/soft_fade = 0.45
+shader_parameter/additive_feel = null
+
+[sub_resource type="QuadMesh" id="QuadMesh_ppa64"]
+material = SubResource("ShaderMaterial_fcova")
+size = Vector2(0.85, 0.85)
+
+[node name="SmokePlume" type="Node3D" unique_id=1629811384]
+script = ExtResource("1_8u75t")
+effect_name = "Smoke Plume"
+behavior = "SmokePlume"
+is_looping = true
+duration = 3.0
+
+[node name="MainPlume" type="GPUParticles3D" parent="." unique_id=1517754625]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.18, 0)
+amount = 46
+lifetime = 2.15
+process_material = SubResource("ParticleProcessMaterial_cvddv")
+draw_pass_1 = SubResource("QuadMesh_820xg")
+
+[node name="DetailWisps" type="GPUParticles3D" parent="." unique_id=1766138659]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.25, 0)
+amount = 24
+lifetime = 1.8
+process_material = SubResource("ParticleProcessMaterial_2h6p5")
+draw_pass_1 = SubResource("QuadMesh_ppa64")

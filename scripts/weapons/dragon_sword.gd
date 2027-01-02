@@ -55,6 +55,7 @@ func _build_lod_hierarchy() -> void:
 func _configure_lod_meshes(node: Node, r_begin: float, r_end: float, cast_shadows: bool) -> void:
 	if node is MeshInstance3D:
 		var mi: MeshInstance3D = node as MeshInstance3D
+		mi.add_to_group(&"vulnalux_no_flash")
 		mi.visibility_range_begin = r_begin
 		mi.visibility_range_end = r_end
 		if r_end > 0.0:

@@ -1,0 +1,9 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/glyphlux_fx/core/glyphlux_circle_3d.gd" id="1"]
+
+[node name="Circle" type="Node3D"]
+script = ExtResource("1")
+school = 0
+style = 0
+ground_dark = 0.18

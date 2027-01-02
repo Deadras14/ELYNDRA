@@ -28,6 +28,12 @@ signal defeated(enemy: EnemyBase)
 @export var attack_damage: float = 14.0
 @export var attack_knockback: float = 3.5
 @export var patrol_waypoints: Array[Vector3] = []
+@export var anim_map: Dictionary = {}
+@export var strip_hips_root_motion: bool = false
+@export var body_radius: float = 0.42
+@export var body_height: float = 1.85
+@export var model_scale: float = 1.0
+@export var hitbox_size: Vector3 = Vector3(1.5, 1.4, 2.2)
 
 const NON_LOOPING_ANIMS: Array[String] = ["ANIM_ALERT", "ANIM_TELEGRAPH", "ANIM_ATTACK", "ANIM_HURT", "ANIM_DEFEATED"]
 const INTERRUPTIBLE_STATES: Array[String] = ["idle", "patrol", "detect", "chase", "telegraph", "recovery"]
@@ -81,10 +87,10 @@ func _build_body_collision() -> void:
 	_body_col = CollisionShape3D.new()
 	_body_col.name = "BodyCollision"
 	var cap := CapsuleShape3D.new()
-	cap.radius = 0.42
-	cap.height = 1.85
+	cap.radius = body_radius
+	cap.height = body_height
 	_body_col.shape = cap
-	_body_col.position = Vector3(0.0, 0.925, 0.0)
+	_body_col.position = Vector3(0.0, body_height * 0.5, 0.0)
 	add_child(_body_col)
 
 
@@ -101,15 +107,24 @@ func _build_visual_model() -> void:
 		return
 	var inst: Node3D = scene.instantiate() as Node3D
 	inst.name = "Model"
+	if not is_equal_approx(model_scale, 1.0):
+		inst.scale = Vector3.ONE * model_scale
 	_visual_root.add_child(inst)
 	_apply_toon_materials(inst)
 
 	_anim_player = _find_animation_player(inst)
 	if _anim_player != null:
+		var non_loop_resolved: Dictionary = {}
+		for k in NON_LOOPING_ANIMS:
+			non_loop_resolved[k] = true
+			if anim_map.has(k):
+				non_loop_resolved[String(anim_map[k])] = true
 		for anim_name in _anim_player.get_animation_list():
 			var anim: Animation = _anim_player.get_animation(anim_name)
 			if anim != null:
-				anim.loop_mode = Animation.LOOP_NONE if NON_LOOPING_ANIMS.has(String(anim_name)) else Animation.LOOP_LINEAR
+				if strip_hips_root_motion:
+					_strip_enemy_hips_xz(anim)
+				anim.loop_mode = Animation.LOOP_NONE if non_loop_resolved.has(String(anim_name)) else Animation.LOOP_LINEAR
 
 
 func _apply_toon_materials(node: Node) -> void:
@@ -143,10 +158,10 @@ func _build_combat_components() -> void:
 	hurtbox.health_component = health
 	var hb_col := CollisionShape3D.new()
 	var hb_cap := CapsuleShape3D.new()
-	hb_cap.radius = 0.50
-	hb_cap.height = 1.90
+	hb_cap.radius = body_radius + 0.08
+	hb_cap.height = body_height + 0.05
 	hb_col.shape = hb_cap
-	hb_col.position = Vector3(0.0, 0.95, 0.0)
+	hb_col.position = Vector3(0.0, (body_height + 0.05) * 0.5, 0.0)
 	hurtbox.add_child(hb_col)
 	add_child(hurtbox)
 
@@ -156,7 +171,7 @@ func _build_combat_components() -> void:
 	hitbox.owner_node = self
 	var hit_col := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(1.5, 1.4, 2.2)
+	box.size = hitbox_size
 	hit_col.shape = box
 	hit_col.position = Vector3(0.0, 1.0, 1.25)
 	hitbox.add_child(hit_col)
@@ -247,7 +262,11 @@ func _physics_process(delta: float) -> void:
 func play_anim(clip_name: String, blend: float = 0.14) -> void:
 	if _anim_player == null:
 		return
-	if _anim_player.has_animation(StringName(clip_name)):
+	var resolved_clip: String = String(anim_map.get(clip_name, clip_name))
+	if _anim_player.has_animation(StringName(resolved_clip)):
+		if _anim_player.current_animation != resolved_clip:
+			_anim_player.play(StringName(resolved_clip), blend)
+	elif _anim_player.has_animation(StringName(clip_name)):
 		if _anim_player.current_animation != clip_name:
 			_anim_player.play(StringName(clip_name), blend)
 
@@ -523,6 +542,22 @@ func _set_flash_active(active: bool) -> void:
 
 func _on_state_machine_changed(_old_id: String, new_id: String) -> void:
 	state_changed.emit(new_id)
+
+
+func _strip_enemy_hips_xz(anim: Animation) -> void:
+	for t in range(anim.get_track_count()):
+		if anim.track_get_type(t) != Animation.TYPE_POSITION_3D:
+			continue
+		var pstr: String = String(anim.track_get_path(t))
+		if not pstr.ends_with(":Hips") and not pstr.ends_with(":mixamorig:Hips") and not pstr.ends_with(":mixamorig_Hips"):
+			continue
+		var kc: int = anim.track_get_key_count(t)
+		if kc <= 0:
+			continue
+		var base: Vector3 = anim.track_get_key_value(t, 0) as Vector3
+		for k in range(kc):
+			var v: Vector3 = anim.track_get_key_value(t, k) as Vector3
+			anim.track_set_key_value(t, k, Vector3(base.x, v.y, base.z))
 
 
 func _find_animation_player(node: Node) -> AnimationPlayer:

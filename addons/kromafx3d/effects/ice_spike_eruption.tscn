@@ -1,0 +1,247 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/kromafx3d/scripts/vfx_effect.gd" id="1_8jdxq"]
+[ext_resource type="Shader" path="res://addons/kromafx3d/shaders/ground_ring.gdshader" id="2_jfsx7"]
+[ext_resource type="Texture2D" path="res://addons/kromafx3d/textures/frost_cracks.png" id="3_0noj8"]
+[ext_resource type="Shader" path="res://addons/kromafx3d/shaders/crystal_fresnel.gdshader" id="4_c78c6"]
+[ext_resource type="ArrayMesh" path="res://addons/kromafx3d/meshes/ice_crystal.obj" id="5_q2o22"]
+[ext_resource type="Shader" path="res://addons/kromafx3d/shaders/stylized_particle.gdshader" id="6_akhv1"]
+[ext_resource type="Texture2D" path="res://addons/kromafx3d/textures/smoke_puff.png" id="7_7con3"]
+[ext_resource type="Shader" path="res://addons/kromafx3d/shaders/stylized_particle_add.gdshader" id="8_ixr68"]
+[ext_resource type="Texture2D" path="res://addons/kromafx3d/textures/soft_circle.png" id="9_0qxes"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_iu3q2"]
+render_priority = 0
+shader = ExtResource("2_jfsx7")
+shader_parameter/ring_tex = ExtResource("3_0noj8")
+shader_parameter/ring_color = Color(0.42, 0.8, 1, 1)
+shader_parameter/core_color = Color(0.92, 0.98, 1, 1)
+shader_parameter/emission_strength = 1.15
+shader_parameter/rotation_speed = 0.0
+shader_parameter/pulse_speed = 2.0
+shader_parameter/pulse_amount = 0.08
+shader_parameter/opacity = 1.0
+
+[sub_resource type="QuadMesh" id="QuadMesh_2tand"]
+size = Vector2(2.75, 2.75)
+orientation = 1
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_0maff"]
+render_priority = 0
+shader = ExtResource("4_c78c6")
+shader_parameter/base_color = Color(0.32, 0.8, 1, 1)
+shader_parameter/rim_color = Color(0.92, 0.99, 1, 1)
+shader_parameter/deep_color = Color(0.08, 0.34, 0.72, 1)
+shader_parameter/fresnel_power = 2.1
+shader_parameter/emission_strength = 1.15
+shader_parameter/roughness_val = null
+shader_parameter/metallic_val = null
+shader_parameter/alpha_val = 0.93
+
+[sub_resource type="Gradient" id="Gradient_lk0u4"]
+offsets = PackedFloat32Array(0, 0.18, 0.7, 1)
+colors = PackedColorArray(0.85, 0.96, 1, 0, 0.8, 0.94, 1, 0.58, 0.68, 0.88, 1, 0.35, 0.6, 0.84, 1, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_cvolh"]
+gradient = SubResource("Gradient_lk0u4")
+
+[sub_resource type="Curve" id="Curve_2npw5"]
+_data = [Vector2(0, 0.4), 0.0, 0.0, 0, 0, Vector2(0.3, 1), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="CurveTexture" id="CurveTexture_hq775"]
+curve = SubResource("Curve_2npw5")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_pustg"]
+emission_shape = 6
+emission_ring_axis = Vector3(0, 0, 1)
+emission_ring_height = 0.15
+emission_ring_radius = 0.65
+emission_ring_inner_radius = 0.1
+emission_ring_cone_angle = 90.0
+angle_max = 360.0
+direction = Vector3(0, 0.6, 0)
+spread = 75.0
+initial_velocity_min = 0.8
+initial_velocity_max = 1.9
+gravity = Vector3(0, -0.4, 0)
+damping_min = 1.2
+damping_max = 2.0
+scale_min = 0.55
+scale_max = 1.15
+scale_curve = SubResource("CurveTexture_hq775")
+color_ramp = SubResource("GradientTexture1D_cvolh")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_s6axh"]
+render_priority = 0
+shader = ExtResource("6_akhv1")
+shader_parameter/particle_tex = ExtResource("7_7con3")
+shader_parameter/h_frames = 1
+shader_parameter/v_frames = 1
+shader_parameter/anim_speed = 0.0
+shader_parameter/emission_boost = 1.15
+shader_parameter/soft_fade = 0.5
+shader_parameter/additive_feel = null
+
+[sub_resource type="QuadMesh" id="QuadMesh_ff774"]
+material = SubResource("ShaderMaterial_s6axh")
+size = Vector2(1.1, 1.1)
+
+[sub_resource type="Gradient" id="Gradient_40kpm"]
+offsets = PackedFloat32Array(0, 0.6, 1)
+colors = PackedColorArray(0.95, 1, 1, 1, 0.45, 0.88, 1, 0.9, 0.2, 0.7, 1, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_ff3p2"]
+gradient = SubResource("Gradient_40kpm")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_obkvd"]
+emission_shape = 1
+emission_sphere_radius = 0.75
+direction = Vector3(0, 1, 0)
+spread = 60.0
+initial_velocity_min = 1.2
+initial_velocity_max = 2.8
+gravity = Vector3(0, -1.8, 0)
+scale_min = 0.08
+scale_max = 0.18
+color_ramp = SubResource("GradientTexture1D_ff3p2")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_01xsp"]
+render_priority = 0
+shader = ExtResource("8_ixr68")
+shader_parameter/particle_tex = ExtResource("9_0qxes")
+shader_parameter/h_frames = 1
+shader_parameter/v_frames = 1
+shader_parameter/anim_speed = 0.0
+shader_parameter/emission_boost = 3.8
+shader_parameter/soft_fade = 0.2
+shader_parameter/additive_feel = null
+
+[sub_resource type="QuadMesh" id="QuadMesh_qigp8"]
+material = SubResource("ShaderMaterial_01xsp")
+size = Vector2(0.45, 0.45)
+
+[node name="IceSpikeEruption" type="Node3D" unique_id=1571601795]
+script = ExtResource("1_8jdxq")
+effect_name = "Ice Spike Eruption"
+behavior = "IceSpike"
+duration = 2.3
+
+[node name="FrostDecal" type="MeshInstance3D" parent="." unique_id=207624376]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.025, 0)
+material_override = SubResource("ShaderMaterial_iu3q2")
+mesh = SubResource("QuadMesh_2tand")
+
+[node name="CrystalCluster" type="Node3D" parent="." unique_id=2111360717]
+
+[node name="Spike_00" type="Node3D" parent="CrystalCluster" unique_id=1824597655]
+
+[node name="@MeshInstance3D@2" type="MeshInstance3D" parent="CrystalCluster/Spike_00" unique_id=336157458]
+transform = Transform3D(1.14977, 0.03699753, 0, -0.022988116, 1.8487979, -0.034494825, -0.0006898505, 0.055480577, 1.1494825, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_0maff")
+mesh = ExtResource("5_q2o22")
+
+[node name="Spike_01" type="Node3D" parent="CrystalCluster" unique_id=1147190433]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.34, 0, 0.14)
+
+[node name="@MeshInstance3D@3" type="MeshInstance3D" parent="CrystalCluster/Spike_01" unique_id=1751530816]
+transform = Transform3D(0.7413539, 0.4197423, 0.32565776, -0.21498804, 1.3120718, -0.15217514, -0.35591355, 0.081755444, 0.77025306, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_0maff")
+mesh = ExtResource("5_q2o22")
+
+[node name="Spike_02" type="Node3D" parent="CrystalCluster" unique_id=1266950754]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.32, 0, 0.18)
+
+[node name="@MeshInstance3D@4" type="MeshInstance3D" parent="CrystalCluster/Spike_02" unique_id=1734483284]
+transform = Transform3D(-0.13954173, 0.33856887, 0.7793078, 0.19021817, 1.2323041, -0.17894828, -0.7853312, 0.23832256, -0.18181524, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_0maff")
+mesh = ExtResource("5_q2o22")
+
+[node name="Spike_03" type="Node3D" parent="CrystalCluster" unique_id=953671376]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.06, 0, -0.35)
+
+[node name="@MeshInstance3D@5" type="MeshInstance3D" parent="CrystalCluster/Spike_03" unique_id=1967913735]
+transform = Transform3D(-0.84738505, -0.19724287, 0.2034631, -0.067961305, 1.3678848, 0.22623089, -0.22742008, 0.32616916, -0.8257253, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_0maff")
+mesh = ExtResource("5_q2o22")
+
+[node name="Spike_04" type="Node3D" parent="CrystalCluster" unique_id=1420734389]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.18, 0, -0.28)
+
+[node name="@MeshInstance3D@6" type="MeshInstance3D" parent="CrystalCluster/Spike_04" unique_id=1769006332]
+transform = Transform3D(-0.39937425, 0.34659216, -0.60949415, 0.16254847, 1.1668624, 0.15098868, 0.625842, -0.081892386, -0.42815802, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_0maff")
+mesh = ExtResource("5_q2o22")
+
+[node name="Spike_05" type="Node3D" parent="CrystalCluster" unique_id=750339712]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.62, 0, 0.36)
+
+[node name="@MeshInstance3D@7" type="MeshInstance3D" parent="CrystalCluster/Spike_05" unique_id=532498612]
+transform = Transform3D(0.38529897, 0.4375683, 0.38599062, -0.25520664, 0.8043955, -0.15938994, -0.41329685, -0.08877997, 0.4582642, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_0maff")
+mesh = ExtResource("5_q2o22")
+
+[node name="Spike_06" type="Node3D" parent="CrystalCluster" unique_id=337641527]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.64, 0, 0.32)
+
+[node name="@MeshInstance3D@8" type="MeshInstance3D" parent="CrystalCluster/Spike_06" unique_id=1606144842]
+transform = Transform3D(-0.21676569, 0.35902584, 0.50308084, 0.2587342, 0.7659254, -0.14262158, -0.49605373, 0.24260809, -0.2942257, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_0maff")
+mesh = ExtResource("5_q2o22")
+
+[node name="Spike_07" type="Node3D" parent="CrystalCluster" unique_id=207009744]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.55, 0, -0.48)
+
+[node name="@MeshInstance3D@9" type="MeshInstance3D" parent="CrystalCluster/Spike_07" unique_id=1995921216]
+transform = Transform3D(0.18736658, 0.40568924, -0.4758512, -0.18974388, 0.7474555, 0.21513388, 0.51506406, 0.12777536, 0.25235492, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_0maff")
+mesh = ExtResource("5_q2o22")
+
+[node name="Spike_08" type="Node3D" parent="CrystalCluster" unique_id=1514395906]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.56, 0, -0.46)
+
+[node name="@MeshInstance3D@10" type="MeshInstance3D" parent="CrystalCluster/Spike_08" unique_id=198548181]
+transform = Transform3D(-0.4659028, 0.42618686, -0.24941494, 0.20905955, 0.785126, 0.2057387, 0.31500587, 0.10927912, -0.5054343, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_0maff")
+mesh = ExtResource("5_q2o22")
+
+[node name="Spike_09" type="Node3D" parent="CrystalCluster" unique_id=1594822605]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.05, 0, 0.66)
+
+[node name="@MeshInstance3D@11" type="MeshInstance3D" parent="CrystalCluster/Spike_09" unique_id=388264420]
+transform = Transform3D(0.23668265, 0.35568264, 0.52282363, 0.028035617, 0.8494037, -0.26408246, -0.57235944, 0.18868817, 0.20326312, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_0maff")
+mesh = ExtResource("5_q2o22")
+
+[node name="Spike_10" type="Node3D" parent="CrystalCluster" unique_id=47170638]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.08, 0, -0.68)
+
+[node name="@MeshInstance3D@12" type="MeshInstance3D" parent="CrystalCluster/Spike_10" unique_id=634193059]
+transform = Transform3D(-0.13713475, 0.35746887, -0.50803256, -0.031163918, 0.76027405, 0.2574899, 0.56269246, 0.12922603, -0.10955278, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_0maff")
+mesh = ExtResource("5_q2o22")
+
+[node name="SnowyMist" type="GPUParticles3D" parent="." unique_id=101165855]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.25, 0)
+amount = 22
+lifetime = 1.35
+one_shot = true
+explosiveness = 0.78
+process_material = SubResource("ParticleProcessMaterial_pustg")
+draw_pass_1 = SubResource("QuadMesh_ff774")
+
+[node name="FrostGlints" type="GPUParticles3D" parent="." unique_id=1791495729]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 0)
+amount = 24
+lifetime = 1.1
+one_shot = true
+explosiveness = 0.82
+process_material = SubResource("ParticleProcessMaterial_obkvd")
+draw_pass_1 = SubResource("QuadMesh_qigp8")
+
+[node name="Light" type="OmniLight3D" parent="." unique_id=1753045485]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+light_color = Color(0.28, 0.76, 1, 1)
+light_energy = 1.6
+omni_range = 4.8
+omni_attenuation = 1.6

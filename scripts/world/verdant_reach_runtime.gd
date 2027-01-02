@@ -20,6 +20,10 @@ const WATER_CC0_NORMAL_B := "res://assets/shaders/water/stylized_water_cc0/water
 const RIVERBED_SHADER_PATH := "res://assets/shaders/water/forest_riverbed.gdshader"
 const PLAYER_SCENE_PATH := "res://scenes/player/player.tscn"
 const SCOUT_SCENE_PATH := "res://scenes/enemies/forest_scout.tscn"
+const GOBLIN_SCENE_PATH := "res://scenes/enemies/goblin_skirmisher.tscn"
+const SENTINEL_SCENE_PATH := "res://scenes/enemies/stone_sentinel.tscn"
+const SLIME_SCENE_PATH := "res://scenes/enemies/blue_slime.tscn"
+const BOSS_SCENE_PATH := "res://scenes/enemies/infernal_demon_lord.tscn"
 const ToonShaderApplier = preload("res://scripts/apply_toon_shader.gd")
 
 const TERRAIN_SIZE: float = 96.0
@@ -45,6 +49,8 @@ var _mote_phases: Array[float] = []
 
 var _player: PlayerController
 var _scout: EnemyBase
+var _extra_enemies: Array[EnemyBase] = []
+var _boss: InfernalDemonLordBoss
 var _mobile_controls: MobileControls
 var _combat_hud: CombatHUD
 var _combat_feedback: CombatFeedback
@@ -938,6 +944,44 @@ func _build_navigation_and_encounter() -> void:
 	]
 	add_child(_scout)
 
+	# Phase 6+7 Integrated Monster Encounters (Azure Slime, Goblin Skirmisher, Stone Sentinel, Infernal Demon Lord Boss)
+	_extra_enemies.clear()
+	_spawn_world_enemy(SLIME_SCENE_PATH, "BrookAzureSlime", Vector2(-9.5, 4.5), [
+		Vector2(-10.5, 2.5), Vector2(-8.0, 6.0)
+	])
+	_spawn_world_enemy(GOBLIN_SCENE_PATH, "HollowGoblinSkirmisher", Vector2(-19.0, -3.0), [
+		Vector2(-21.0, -5.0), Vector2(-17.5, -1.0)
+	])
+	_spawn_world_enemy(SENTINEL_SCENE_PATH, "ShrineStoneSentinel", Vector2(-6.5, -15.0), [
+		Vector2(-8.0, -14.0), Vector2(-5.0, -16.5)
+	])
+	var boss_inst: EnemyBase = _spawn_world_enemy(BOSS_SCENE_PATH, "SanctumInfernalDemonLord", Vector2(18.0, -18.5), [
+		Vector2(16.0, -17.0), Vector2(20.5, -20.0)
+	])
+	if boss_inst is InfernalDemonLordBoss:
+		_boss = boss_inst as InfernalDemonLordBoss
+
+
+func _spawn_world_enemy(scene_path: String, node_name: String, xz: Vector2, patrol_xz: Array) -> EnemyBase:
+	if not ResourceLoader.exists(scene_path):
+		return null
+	var ps: PackedScene = load(scene_path) as PackedScene
+	if ps == null:
+		return null
+	var e: EnemyBase = ps.instantiate() as EnemyBase
+	if e == null:
+		return null
+	e.name = node_name
+	e.position = Vector3(xz.x, _sample_height(xz.x, xz.y) + 0.08, xz.y)
+	var pts: Array[Vector3] = []
+	for p in patrol_xz:
+		var v2: Vector2 = p as Vector2
+		pts.append(Vector3(v2.x, _sample_height(v2.x, v2.y), v2.y))
+	e.patrol_waypoints = pts
+	add_child(e)
+	_extra_enemies.append(e)
+	return e
+
 
 func _spawn_player_and_hud() -> void:
 	var player_scene: PackedScene = load(PLAYER_SCENE_PATH) as PackedScene
@@ -951,6 +995,9 @@ func _spawn_player_and_hud() -> void:
 
 	if _scout != null:
 		_scout.set_target(_player)
+	for extra_e in _extra_enemies:
+		if extra_e != null and is_instance_valid(extra_e):
+			extra_e.set_target(_player)
 
 	if _player.get_combat_controller() != null and _player.get_combat_controller().health != null:
 		_player.get_combat_controller().health.died.connect(_on_player_died)
@@ -976,6 +1023,11 @@ func _spawn_player_and_hud() -> void:
 	_combat_feedback.bind_player(_player)
 	if _scout != null:
 		_combat_feedback.bind_enemy(_scout)
+	for extra_e in _extra_enemies:
+		if extra_e != null and is_instance_valid(extra_e):
+			_combat_feedback.bind_enemy(extra_e)
+
+	_spawn_stylized_world_vfx()
 
 	_sfx_bank = CombatSFXBank.new()
 	_sfx_bank.name = "CombatSFXBank"
@@ -1039,6 +1091,32 @@ func _on_checkpoint_activated(cp_name: String, pos: Vector3, waystone_id: String
 	if _combat_hud != null:
 		var prefix: String = "WAYSTONE UNLOCKED: " if newly_unlocked else "WAYSTONE RESTORED: "
 		_combat_hud.show_notification(prefix + cp_name, 2.4)
+	if _combat_feedback != null and _combat_feedback.get_vfx_hub() != null:
+		_combat_feedback.get_vfx_hub().spawn_kroma(ElyndraVFXHub.KROMA_HEALING_WAVE, self, pos, 1.0, Color(0.40, 0.96, 0.84))
+
+
+func _spawn_stylized_world_vfx() -> void:
+	if _combat_feedback == null or _combat_feedback.get_vfx_hub() == null:
+		return
+	var hub: ElyndraVFXHub = _combat_feedback.get_vfx_hub()
+	# Glyphlux Holy Magic Circles under Waystones (floor-aligned)
+	if _checkpoint != null:
+		hub.spawn_glyphlux_circle(ElyndraVFXHub.GLYPHLUX_HOLY, self, _checkpoint.global_position, 1.25)
+	if _shrine_waystone != null:
+		hub.spawn_glyphlux_circle(ElyndraVFXHub.GLYPHLUX_HOLY, self, _shrine_waystone.global_position, 1.25)
+	# Glyphlux Dark Summon Circle in the Infernal Demon Lord boss sanctum
+	if _boss != null:
+		hub.spawn_glyphlux_circle(ElyndraVFXHub.GLYPHLUX_DARK, self, _boss.global_position, 2.2)
+	# KromaFX3D stylized ambient world accents (mobile-safe low count)
+	var camp_pos := Vector3(4.2, _sample_height(4.2, 20.0) + 0.05, 20.0)
+	hub.spawn_ambient_kroma(ElyndraVFXHub.KROMA_CAMPFIRE, self, camp_pos, 0.72)
+	hub.spawn_ambient_kroma(ElyndraVFXHub.KROMA_SMOKE_PLUME, self, camp_pos + Vector3(0.0, 0.45, 0.0), 0.55)
+	var brook_pos := Vector3(_brook_center_x(2.0), WATER_LEVEL + 0.05, 2.0)
+	hub.spawn_ambient_kroma(ElyndraVFXHub.KROMA_WATER_SPLASH, self, brook_pos, 0.65)
+	var seal_pos := Vector3(0.0, _sample_height(0.0, -22.0) + 0.05, -22.0)
+	hub.spawn_ambient_kroma(ElyndraVFXHub.KROMA_GREEN_AURA, self, seal_pos, 0.85)
+	var updraft_pos := Vector3(-16.2, _sample_height(-16.2, 9.8) + 0.2, 9.8)
+	hub.spawn_ambient_kroma(ElyndraVFXHub.KROMA_TORNADO, self, updraft_pos, 0.50)
 
 
 func _on_waystone_map_requested(_waystone_id: String) -> void:

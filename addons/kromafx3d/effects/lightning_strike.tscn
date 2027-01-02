@@ -1,0 +1,177 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/kromafx3d/scripts/vfx_effect.gd" id="1_hck6i"]
+[ext_resource type="Shader" path="res://addons/kromafx3d/shaders/lightning_bolt.gdshader" id="2_cofs5"]
+[ext_resource type="ArrayMesh" path="res://addons/kromafx3d/meshes/lightning_bolt_a.obj" id="3_g7wlr"]
+[ext_resource type="ArrayMesh" path="res://addons/kromafx3d/meshes/lightning_bolt_b.obj" id="4_ncaig"]
+[ext_resource type="Shader" path="res://addons/kromafx3d/shaders/ground_ring.gdshader" id="5_wmsf1"]
+[ext_resource type="Texture2D" path="res://addons/kromafx3d/textures/ring_smooth.png" id="6_qmrva"]
+[ext_resource type="Texture2D" path="res://addons/kromafx3d/textures/soft_circle.png" id="7_5py66"]
+[ext_resource type="Shader" path="res://addons/kromafx3d/shaders/stylized_particle_add.gdshader" id="8_qn6kb"]
+[ext_resource type="Texture2D" path="res://addons/kromafx3d/textures/spark_streak.png" id="9_ei07o"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_wyy16"]
+render_priority = 0
+shader = ExtResource("2_cofs5")
+shader_parameter/outer_color = Color(0.24, 0.62, 1, 1)
+shader_parameter/core_color = Color(0.95, 0.99, 1, 1)
+shader_parameter/emission_strength = 4.4
+shader_parameter/flicker_speed = null
+shader_parameter/opacity = 1.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ljcx3"]
+render_priority = 0
+shader = ExtResource("2_cofs5")
+shader_parameter/outer_color = Color(0.24, 0.62, 1, 1)
+shader_parameter/core_color = Color(0.95, 0.99, 1, 1)
+shader_parameter/emission_strength = 4.4
+shader_parameter/flicker_speed = null
+shader_parameter/opacity = 1.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_dpomk"]
+render_priority = 0
+shader = ExtResource("5_wmsf1")
+shader_parameter/ring_tex = ExtResource("6_qmrva")
+shader_parameter/ring_color = Color(0.14, 0.48, 1, 1)
+shader_parameter/core_color = Color(0.78, 0.94, 1, 1)
+shader_parameter/emission_strength = 2.15
+shader_parameter/rotation_speed = 0.0
+shader_parameter/pulse_speed = 2.0
+shader_parameter/pulse_amount = 0.08
+shader_parameter/opacity = 1.0
+
+[sub_resource type="QuadMesh" id="QuadMesh_1ranp"]
+size = Vector2(1.3, 1.3)
+orientation = 1
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ct4fa"]
+render_priority = 0
+shader = ExtResource("5_wmsf1")
+shader_parameter/ring_tex = ExtResource("7_5py66")
+shader_parameter/ring_color = Color(0.22, 0.62, 1, 1)
+shader_parameter/core_color = Color(0.9, 0.98, 1, 1)
+shader_parameter/emission_strength = 2.6
+shader_parameter/rotation_speed = 0.0
+shader_parameter/pulse_speed = 2.0
+shader_parameter/pulse_amount = 0.08
+shader_parameter/opacity = 1.0
+
+[sub_resource type="QuadMesh" id="QuadMesh_hqvlo"]
+size = Vector2(1.1, 1.1)
+orientation = 1
+
+[sub_resource type="Gradient" id="Gradient_4jou4"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(0.65, 0.88, 1, 0.75, 0.25, 0.58, 1, 0.45, 0.15, 0.4, 0.95, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_bhhwy"]
+gradient = SubResource("Gradient_4jou4")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_1igf1"]
+emission_shape = 1
+emission_sphere_radius = 0.28
+direction = Vector3(0, 0.8, 0)
+spread = 70.0
+initial_velocity_min = 0.6
+initial_velocity_max = 1.6
+gravity = Vector3(0, 0.2, 0)
+scale_min = 0.5
+color_ramp = SubResource("GradientTexture1D_bhhwy")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_iryvc"]
+render_priority = 0
+shader = ExtResource("8_qn6kb")
+shader_parameter/particle_tex = ExtResource("7_5py66")
+shader_parameter/h_frames = 1
+shader_parameter/v_frames = 1
+shader_parameter/anim_speed = 0.0
+shader_parameter/emission_boost = 1.15
+shader_parameter/soft_fade = 0.5
+shader_parameter/additive_feel = null
+
+[sub_resource type="QuadMesh" id="QuadMesh_68g4l"]
+material = SubResource("ShaderMaterial_iryvc")
+size = Vector2(1.55, 1.55)
+
+[sub_resource type="Gradient" id="Gradient_ehgnr"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(0.95, 0.99, 1, 1, 0.32, 0.72, 1, 0.95, 0.12, 0.42, 1, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_7lh4f"]
+gradient = SubResource("Gradient_ehgnr")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_r4uak"]
+emission_shape = 1
+emission_sphere_radius = 0.2
+direction = Vector3(0, 1, 0)
+spread = 78.0
+initial_velocity_min = 3.2
+initial_velocity_max = 7.2
+gravity = Vector3(0, -8, 0)
+scale_min = 0.35
+scale_max = 0.75
+color_ramp = SubResource("GradientTexture1D_7lh4f")
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_g1386"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+depth_draw_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_color = Color(2.8, 2.8, 2.8, 1)
+albedo_texture = ExtResource("9_ei07o")
+
+[sub_resource type="QuadMesh" id="QuadMesh_532yx"]
+material = SubResource("StandardMaterial3D_g1386")
+size = Vector2(0.07, 0.48)
+
+[node name="LightningStrike" type="Node3D" unique_id=361409063]
+script = ExtResource("1_hck6i")
+effect_name = "Lightning Strike"
+behavior = "Lightning"
+duration = 1.5
+
+[node name="BoltA" type="MeshInstance3D" parent="." unique_id=850299141]
+material_override = SubResource("ShaderMaterial_wyy16")
+mesh = ExtResource("3_g7wlr")
+
+[node name="BoltB" type="MeshInstance3D" parent="." unique_id=2006426994]
+visible = false
+material_override = SubResource("ShaderMaterial_ljcx3")
+mesh = ExtResource("4_ncaig")
+
+[node name="ShockwaveRing" type="MeshInstance3D" parent="." unique_id=1997864242]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.03, 0)
+material_override = SubResource("ShaderMaterial_dpomk")
+mesh = SubResource("QuadMesh_1ranp")
+
+[node name="ImpactFlash" type="MeshInstance3D" parent="." unique_id=1932037143]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.04, 0)
+material_override = SubResource("ShaderMaterial_ct4fa")
+mesh = SubResource("QuadMesh_hqvlo")
+
+[node name="ImpactMist" type="GPUParticles3D" parent="." unique_id=1152485697]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
+lifetime = 0.75
+one_shot = true
+explosiveness = 0.92
+process_material = SubResource("ParticleProcessMaterial_1igf1")
+draw_pass_1 = SubResource("QuadMesh_68g4l")
+
+[node name="ElectricSparks" type="GPUParticles3D" parent="." unique_id=49567231]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.18, 0)
+amount = 24
+lifetime = 0.65
+one_shot = true
+explosiveness = 0.95
+transform_align = 2
+process_material = SubResource("ParticleProcessMaterial_r4uak")
+draw_pass_1 = SubResource("QuadMesh_532yx")
+
+[node name="Light" type="OmniLight3D" parent="." unique_id=664101661]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+light_color = Color(0.24, 0.62, 1, 1)
+light_energy = 3.0
+omni_range = 6.0
+omni_attenuation = 1.6

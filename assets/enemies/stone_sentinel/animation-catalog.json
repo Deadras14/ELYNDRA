@@ -1,0 +1,1872 @@
+[
+  {
+    "action_id": 0,
+    "name": "A000_Idle",
+    "display_name": "Idle",
+    "catalog_key": "Idle",
+    "duration": 4,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Presence and awareness",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      0.0006169664721868973,
+      -0.0020241698030928905,
+      -0.0023148887832115106
+    ]
+  },
+  {
+    "action_id": 11,
+    "name": "A011_Idle_1",
+    "display_name": "Idle 1",
+    "catalog_key": "Idle_02",
+    "duration": 2.3333333333333335,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Presence and awareness",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -2.239942500592562e-06,
+      -8.655711667213132e-07,
+      -1.5902518870625215e-06
+    ]
+  },
+  {
+    "action_id": 12,
+    "name": "A012_Idle_2",
+    "display_name": "Idle 2",
+    "catalog_key": "Idle_03",
+    "duration": 5.333333333333333,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Presence and awareness",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      2.7000903479734717e-07,
+      1.0508671267520085e-06,
+      1.370906799191829e-06
+    ]
+  },
+  {
+    "action_id": 2,
+    "name": "A002_Alert",
+    "display_name": "Alert",
+    "catalog_key": "Alert",
+    "duration": 4,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Presence and awareness",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -2.38418573772492e-09,
+      -2.1327286965161496e-07,
+      2.38418573772492e-09
+    ]
+  },
+  {
+    "action_id": 376,
+    "name": "A376_Punch_Pose",
+    "display_name": "Punch Pose",
+    "catalog_key": "Punch_Pose",
+    "duration": 4.3,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Presence and awareness",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -0.0007389247252287401,
+      -0.0031478464601944083,
+      -0.0015322661057353137
+    ]
+  },
+  {
+    "action_id": 333,
+    "name": "A333_Look_Around_Dumbfounded",
+    "display_name": "Look Around Dumbfounded",
+    "catalog_key": "Look_Around_Dumbfounded",
+    "duration": 6.366666666666666,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Presence and awareness",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      0.00029022454566751676,
+      0.00022740274368979958,
+      0.0003468430709799436
+    ]
+  },
+  {
+    "action_id": 336,
+    "name": "A336_Long_Breathe_and_Look_Around",
+    "display_name": "Long Breathe and Look Around",
+    "catalog_key": "Long_Breathe_and_Look_Around",
+    "duration": 11.266666666666667,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Presence and awareness",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      0.00027970402807658834,
+      0.00020092635696770115,
+      0.00046489312205702515
+    ]
+  },
+  {
+    "action_id": 338,
+    "name": "A338_Short_Breathe_and_Look_Around",
+    "display_name": "Short Breathe and Look Around",
+    "catalog_key": "Short_Breathe_and_Look_Around",
+    "duration": 7.866666666666666,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Presence and awareness",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      9.23424938542583e-07,
+      -5.218386718186525e-07,
+      6.905197942885799e-07
+    ]
+  },
+  {
+    "action_id": -2,
+    "name": "Bundled_Walking",
+    "display_name": "Walking",
+    "catalog_key": "Walking_man",
+    "duration": 1.0666666666666667,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Locomotion and turning",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      2.8610228852699038e-08,
+      -6.668269635834441e-07,
+      3.814697180359872e-08
+    ]
+  },
+  {
+    "action_id": -1,
+    "name": "Bundled_Running",
+    "display_name": "Running",
+    "catalog_key": "Running",
+    "duration": 0.6666666666666666,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Locomotion and turning",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      3.337860032814888e-08,
+      4.87864013971606e-07,
+      -9.53674295089968e-09
+    ]
+  },
+  {
+    "action_id": 679,
+    "name": "A679_Walk_Backward",
+    "display_name": "Walk Backward",
+    "catalog_key": "Walk_Backward_inplace",
+    "duration": 0.9,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Locomotion and turning",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -2.110004377886554e-07,
+      -1.9706041030148595e-06,
+      2.0694732203452304e-06
+    ]
+  },
+  {
+    "action_id": 576,
+    "name": "A576_Idle_Turn_Left",
+    "display_name": "Idle Turn Left",
+    "catalog_key": "Idle_Turn_Left",
+    "duration": 0.9333333333333333,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Locomotion and turning",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      0.09451145556916019,
+      -0.005302123518220023,
+      -0.0738491614047625
+    ]
+  },
+  {
+    "action_id": 586,
+    "name": "A586_Idle_Turn_Right",
+    "display_name": "Idle Turn Right",
+    "catalog_key": "Idle_Turn_Right",
+    "duration": 1.1,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Locomotion and turning",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      0.011468282681667441,
+      0.003594766903006536,
+      0.00047105788131673876
+    ]
+  },
+  {
+    "action_id": 571,
+    "name": "A571_Run_Turn_Left",
+    "display_name": "Run Turn Left",
+    "catalog_key": "Run_Turn_Left",
+    "duration": 1.6333333333333333,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Locomotion and turning",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      2.7671560241172592,
+      -0.02142959546827683,
+      2.7606240227678995
+    ]
+  },
+  {
+    "action_id": 582,
+    "name": "A582_Run_Turn_Right",
+    "display_name": "Run Turn Right",
+    "catalog_key": "Run_Turn_Right",
+    "duration": 1.6333333333333333,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Locomotion and turning",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -4.353046319938159,
+      0.011921081276511813,
+      2.0594118802380876
+    ]
+  },
+  {
+    "action_id": 572,
+    "name": "A572_Walk_Turn_Left",
+    "display_name": "Walk Turn Left",
+    "catalog_key": "Walk_Turn_Left",
+    "duration": 2.066666666666667,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Locomotion and turning",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      1.5200137776133311,
+      -0.0036178944867231717,
+      2.6641517043675833
+    ]
+  },
+  {
+    "action_id": 583,
+    "name": "A583_Walk_Turn_Right",
+    "display_name": "Walk Turn Right",
+    "catalog_key": "Walk_Turn_Right",
+    "duration": 2.2333333333333334,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Locomotion and turning",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -2.9066851466890005,
+      0.009929251150481348,
+      2.040856277625494
+    ]
+  },
+  {
+    "action_id": 116,
+    "name": "A116_Run_to_Walk_Transition",
+    "display_name": "Run to Walk Transition",
+    "catalog_key": "Run_to_Walk_Transition",
+    "duration": 2.2666666666666666,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Locomotion and turning",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      0.03730668282568417,
+      0.06884475554127789,
+      6.583648030229326
+    ]
+  },
+  {
+    "action_id": 531,
+    "name": "A531_Sprint_and_Sudden_Stop",
+    "display_name": "Sprint and Sudden Stop",
+    "catalog_key": "Sprint_and_Sudden_Stop",
+    "duration": 2.066666666666667,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Locomotion and turning",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -0.15398124350649312,
+      0.17921711079912941,
+      6.47993759930273
+    ]
+  },
+  {
+    "action_id": 5,
+    "name": "A005_BackLeft_Run",
+    "display_name": "BackLeft Run",
+    "catalog_key": "BackLeft_run",
+    "duration": 0.8,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Locomotion and turning",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      1.4305114426349519e-08,
+      0.0,
+      2.8610228852699038e-08
+    ]
+  },
+  {
+    "action_id": 607,
+    "name": "A607_BackRight_Run",
+    "display_name": "BackRight Run",
+    "catalog_key": "BackRight_Run_inplace",
+    "duration": 0.6333333333333333,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Locomotion and turning",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      6.5565107787435295e-09,
+      0.0,
+      1.907348590179936e-08
+    ]
+  },
+  {
+    "action_id": 630,
+    "name": "A630_ForwardLeft_Run_Fight",
+    "display_name": "ForwardLeft Run Fight",
+    "catalog_key": "ForwardLeft_Run_Fight_inplace",
+    "duration": 0.6333333333333333,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Locomotion and turning",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      1.907348590179936e-08,
+      0.0,
+      -4.76837147544984e-09
+    ]
+  },
+  {
+    "action_id": 631,
+    "name": "A631_ForwardRight_Run_Fight",
+    "display_name": "ForwardRight Run Fight",
+    "catalog_key": "ForwardRight_Run_Fight_inplace",
+    "duration": 0.6333333333333333,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Locomotion and turning",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      5.9604643443122995e-09,
+      0.0,
+      7.1525572131747595e-09
+    ]
+  },
+  {
+    "action_id": 692,
+    "name": "A692_Walking_2",
+    "display_name": "Walking 2",
+    "catalog_key": "walking_2_inplace",
+    "duration": 1.2,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Locomotion and turning",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      6.37769684841416e-08,
+      1.6984343458914523e-06,
+      -3.8877128685776974e-07
+    ]
+  },
+  {
+    "action_id": 171,
+    "name": "A171_Hit_Reaction_to_Waist",
+    "display_name": "Hit Reaction to Waist",
+    "catalog_key": "Hit_Reaction_to_Waist",
+    "duration": 1.6333333333333333,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Impact, knockdown and death",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -0.0013616043024896607,
+      -0.0017613328961943301,
+      0.0005734109750372696
+    ]
+  },
+  {
+    "action_id": 174,
+    "name": "A174_Face_Punch_Reaction",
+    "display_name": "Face Punch Reaction",
+    "catalog_key": "Face_Punch_Reaction",
+    "duration": 2.8333333333333335,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Impact, knockdown and death",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      0.0007622408696508209,
+      -0.005165880816235981,
+      -0.0008676099583295738
+    ]
+  },
+  {
+    "action_id": 175,
+    "name": "A175_Face_Punch_Reaction_1",
+    "display_name": "Face Punch Reaction 1",
+    "catalog_key": "Face_Punch_Reaction_1",
+    "duration": 4.5,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Impact, knockdown and death",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -1.3561248476179344e-05,
+      0.0012272425144885003,
+      -0.003938035876943857
+    ]
+  },
+  {
+    "action_id": 178,
+    "name": "A178_Hit_Reaction",
+    "display_name": "Hit Reaction",
+    "catalog_key": "Hit_Reaction",
+    "duration": 1.6333333333333333,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Impact, knockdown and death",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      1.6846228974024295,
+      -0.007065039644459052,
+      -0.0008294013702258157
+    ]
+  },
+  {
+    "action_id": 179,
+    "name": "A179_Hit_Reaction_1",
+    "display_name": "Hit Reaction 1",
+    "catalog_key": "Hit_Reaction_1",
+    "duration": 1.2333333333333334,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Impact, knockdown and death",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -0.0006221532682593178,
+      -0.0011143402516042655,
+      0.00029219388308687755
+    ]
+  },
+  {
+    "action_id": 192,
+    "name": "A192_Right_Jab_from_Guard",
+    "display_name": "Right Jab from Guard",
+    "catalog_key": "Right_Jab_from_Guard",
+    "duration": 2,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Impact, knockdown and death",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      0.0005290365100867334,
+      0.003072288021428572,
+      0.0011351442083311625
+    ]
+  },
+  {
+    "action_id": 93,
+    "name": "A093_Dodge_and_Counter",
+    "display_name": "Dodge and Counter",
+    "catalog_key": "Dodge_and_Counter",
+    "duration": 9.333333333333334,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Impact, knockdown and death",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -1.3074520045343332,
+      -0.12485703839058722,
+      1.6873608629250325
+    ]
+  },
+  {
+    "action_id": 206,
+    "name": "A206_Spartan_Kick",
+    "display_name": "Spartan Kick",
+    "catalog_key": "Spartan_Kick",
+    "duration": 1.4333333333333333,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Impact, knockdown and death",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -0.001435685125685815,
+      0.005611067520049939,
+      0.00467124690105214
+    ]
+  },
+  {
+    "action_id": 138,
+    "name": "A138_Block1",
+    "display_name": "Block1",
+    "catalog_key": "Block1",
+    "duration": 3.466666666666667,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Impact, knockdown and death",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      3.648757853014217e-05,
+      0.003451314572288189,
+      -3.587961116702232e-05
+    ]
+  },
+  {
+    "action_id": 139,
+    "name": "A139_Block2",
+    "display_name": "Block2",
+    "catalog_key": "Block2",
+    "duration": 1.6,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Impact, knockdown and death",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -0.0013997167036000624,
+      0.005673884035331751,
+      -0.005352535724210683
+    ]
+  },
+  {
+    "action_id": 156,
+    "name": "A156_Stand_Dodge",
+    "display_name": "Stand Dodge",
+    "catalog_key": "Stand_Dodge",
+    "duration": 1.4333333333333333,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Evasion",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      0.0005036556608157827,
+      0.0004508679931235228,
+      0.003711604691037429
+    ]
+  },
+  {
+    "action_id": 157,
+    "name": "A157_Stand_Dodge_1",
+    "display_name": "Stand Dodge 1",
+    "catalog_key": "Stand_Dodge_1",
+    "duration": 1.2666666666666666,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Evasion",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      0.9676879857252239,
+      -0.0032464694899659446,
+      0.6137018543399453
+    ]
+  },
+  {
+    "action_id": 158,
+    "name": "A158_Roll_Dodge",
+    "display_name": "Roll Dodge",
+    "catalog_key": "Roll_Dodge",
+    "duration": 1.8333333333333333,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Evasion",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      0.6337503577675587,
+      -0.1330203217337953,
+      5.583003276966436
+    ]
+  },
+  {
+    "action_id": 159,
+    "name": "A159_Roll_Dodge_1",
+    "display_name": "Roll Dodge 1",
+    "catalog_key": "Roll_Dodge_1",
+    "duration": 1.2666666666666666,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Evasion",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -0.025598539733919345,
+      -0.04246225652951813,
+      9.016733082456888
+    ]
+  },
+  {
+    "action_id": 142,
+    "name": "A142_Block5",
+    "display_name": "Block5",
+    "catalog_key": "Block5",
+    "duration": 2.533333333333333,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Recovery",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -0.0014604711206152032,
+      -0.00010936975510839269,
+      -0.0005002069361461636
+    ]
+  },
+  {
+    "action_id": 339,
+    "name": "A339_Walking_Scan_with_Sudden_Look_Back",
+    "display_name": "Walking Scan with Sudden Look Back",
+    "catalog_key": "Walking_Scan_with_Sudden_Look_Back",
+    "duration": 6.733333333333333,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Recovery",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      0.0020618563429596337,
+      -0.002355336042853603,
+      7.000161865349963
+    ]
+  },
+  {
+    "action_id": 30,
+    "name": "A030_Casual_Walk",
+    "display_name": "Casual Walk",
+    "catalog_key": "Casual_Walk",
+    "duration": 4.2,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Recovery",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      0.004659839764389995,
+      0.017109534107987785,
+      -0.001013312317133419
+    ]
+  },
+  {
+    "action_id": 341,
+    "name": "A341_Walk_Slowly_and_Look_Around",
+    "display_name": "Walk Slowly and Look Around",
+    "catalog_key": "Walk_Slowly_and_Look_Around",
+    "duration": 23.8,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Recovery",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -0.0006817477789130555,
+      -0.0017799970258352957,
+      0.008200936134138637
+    ]
+  },
+  {
+    "action_id": 466,
+    "name": "A466_Regular_Jump",
+    "display_name": "Regular Jump",
+    "catalog_key": "Regular_Jump",
+    "duration": 1.9333333333333333,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Basic traversal",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -0.0008817291062683807,
+      -0.006207122663994369,
+      0.00012312650405332803
+    ]
+  },
+  {
+    "action_id": 468,
+    "name": "A468_Back_Jump",
+    "display_name": "Back Jump",
+    "catalog_key": "Back_Jump",
+    "duration": 0.9333333333333333,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Basic traversal",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      0.0018871625836082706,
+      -0.005440444824685642,
+      -3.698532220903062
+    ]
+  },
+  {
+    "action_id": 21,
+    "name": "A021_Walk_Fight_Forward",
+    "display_name": "Walk Fight Forward",
+    "catalog_key": "Walk_Fight_Forward",
+    "duration": 1.7333333333333334,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Basic traversal",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -5.245208622994824e-07,
+      -9.499490247699689e-08,
+      -8.749961657450456e-07
+    ]
+  },
+  {
+    "action_id": 470,
+    "name": "A470_Jumping_Down",
+    "display_name": "Jumping Down",
+    "catalog_key": "Jumping_Down",
+    "duration": 3.2666666666666666,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Basic traversal",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      0.02165829967726096,
+      -1.246487704072422,
+      1.9597121325199565
+    ]
+  },
+  {
+    "action_id": 31,
+    "name": "A031_Catching_Breath",
+    "display_name": "Catching Breath",
+    "catalog_key": "Catching_Breath",
+    "duration": 7,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Fatigue, pain and expression",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      0.0010295760401433096,
+      -0.044663084939202236,
+      8.455785258357553
+    ]
+  },
+  {
+    "action_id": 391,
+    "name": "A391_Head_Hold_in_Pain",
+    "display_name": "Head Hold in Pain",
+    "catalog_key": "Head_Hold_in_Pain",
+    "duration": 3.7333333333333334,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Fatigue, pain and expression",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      0.004678145542484247,
+      -0.0012037628626160978,
+      -0.006273393490760171
+    ]
+  },
+  {
+    "action_id": 59,
+    "name": "A059_Victory_Cheer",
+    "display_name": "Victory Cheer",
+    "catalog_key": "Victory_Cheer",
+    "duration": 9.333333333333334,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Fatigue, pain and expression",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      0.0004076671509221086,
+      0.008155364807947763,
+      0.002167484711837364
+    ]
+  },
+  {
+    "action_id": 51,
+    "name": "A051_Shouting_Angrily",
+    "display_name": "Shouting Angrily",
+    "catalog_key": "Shouting_Angrily",
+    "duration": 7.166666666666667,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Fatigue, pain and expression",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -0.0014294415392851478,
+      -0.00015079270062306568,
+      0.0015959739328330613
+    ]
+  },
+  {
+    "action_id": 191,
+    "name": "A191_Left_Jab_from_Guard",
+    "display_name": "Left Jab from Guard",
+    "catalog_key": "Left_Jab_from_Guard",
+    "duration": 1.7666666666666666,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Heavy unarmed strikes and force candidates",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -0.00010437369113325268,
+      -0.0025462669038061616,
+      0.0010828634854511132
+    ]
+  },
+  {
+    "action_id": 214,
+    "name": "A214_Punch_Forward_with_Both_Fists",
+    "display_name": "Punch Forward with Both Fists",
+    "catalog_key": "Punch_Forward_with_Both_Fists",
+    "duration": 3.466666666666667,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Heavy unarmed strikes and force candidates",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -0.000499239850806299,
+      0.002620696962907232,
+      -0.00033664464198102095
+    ]
+  },
+  {
+    "action_id": 212,
+    "name": "A212_Elbow_Strike",
+    "display_name": "Elbow Strike",
+    "catalog_key": "Elbow_Strike",
+    "duration": 2.466666666666667,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Heavy unarmed strikes and force candidates",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -0.00046784370091906835,
+      0.0014129350890926449,
+      -0.00034512042227863304
+    ]
+  },
+  {
+    "action_id": 194,
+    "name": "A194_Right_Uppercut_from_Guard",
+    "display_name": "Right Uppercut from Guard",
+    "catalog_key": "Right_Uppercut_from_Guard",
+    "duration": 1.0333333333333334,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Heavy unarmed strikes and force candidates",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      0.004597282306910699,
+      0.016314687186423035,
+      0.007132606346921477
+    ]
+  },
+  {
+    "action_id": 196,
+    "name": "A196_Left_Uppercut_from_Guard",
+    "display_name": "Left Uppercut from Guard",
+    "catalog_key": "Left_Uppercut_from_Guard",
+    "duration": 1.3666666666666667,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Heavy unarmed strikes and force candidates",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -0.0007956814588081507,
+      0.0017620834163097124,
+      0.002074758364079332
+    ]
+  },
+  {
+    "action_id": 193,
+    "name": "A193_Left_Hook_from_Guard",
+    "display_name": "Left Hook from Guard",
+    "catalog_key": "Left_Hook_from_Guard",
+    "duration": 1,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Unarmed fists and guard",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -0.0010184049378691995,
+      -0.0003104774287692353,
+      0.0026762151119958943
+    ]
+  },
+  {
+    "action_id": 195,
+    "name": "A195_Right_Upper_Hook_from_Guard",
+    "display_name": "Right Upper Hook from Guard",
+    "catalog_key": "Right_Upper_Hook_from_Guard",
+    "duration": 1.7666666666666666,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Unarmed fists and guard",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      5.5799483005714023e-05,
+      -0.007217120375542989,
+      0.00023991584241578323
+    ]
+  },
+  {
+    "action_id": 197,
+    "name": "A197_Left_Short_Hook_from_Guard",
+    "display_name": "Left Short Hook from Guard",
+    "catalog_key": "Left_Short_Hook_from_Guard",
+    "duration": 1.3,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Unarmed fists and guard",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -0.0005920171605344748,
+      0.002522116541314199,
+      0.002368168777938884
+    ]
+  },
+  {
+    "action_id": 198,
+    "name": "A198_Punch_Combo",
+    "display_name": "Punch Combo",
+    "catalog_key": "Punch_Combo",
+    "duration": 2.466666666666667,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Unarmed fists and guard",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -0.0011971038312367233,
+      0.013495988835671888,
+      -0.0004892413208803237
+    ]
+  },
+  {
+    "action_id": 200,
+    "name": "A200_Punch_Combo_1",
+    "display_name": "Punch Combo 1",
+    "catalog_key": "Punch_Combo_1",
+    "duration": 2.2333333333333334,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Unarmed fists and guard",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -0.0013145458404448807,
+      -8.272230016344038e-05,
+      0.0015681779034097953
+    ]
+  },
+  {
+    "action_id": 669,
+    "name": "A669_Slow_Orc_Walk",
+    "display_name": "Slow Orc Walk",
+    "catalog_key": "Slow_Orc_Walk_inplace",
+    "duration": 5.5,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Weighty advance and pushing",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      0.000295500748705102,
+      -0.017641320251755018,
+      0.0009915828483197942
+    ]
+  },
+  {
+    "action_id": 673,
+    "name": "A673_Standard_Forward_Charge",
+    "display_name": "Standard Forward Charge",
+    "catalog_key": "Standard_Forward_Charge_inplace",
+    "duration": 0.6333333333333333,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Weighty advance and pushing",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      7.867812934492235e-08,
+      -3.0517577442878974e-07,
+      -4.839897047581587e-07
+    ]
+  },
+  {
+    "action_id": 637,
+    "name": "A637_Injured_Walk",
+    "display_name": "Injured Walk",
+    "catalog_key": "Injured_Walk_inplace",
+    "duration": 8.7,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Weighty advance and pushing",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      1.6206204528967927e-05,
+      -0.0026504340787878895,
+      0.0001416408983996309
+    ]
+  },
+  {
+    "action_id": 638,
+    "name": "A638_Injured_Walk_Backward",
+    "display_name": "Injured Walk Backward",
+    "catalog_key": "Injured_Walk_Backward_inplace",
+    "duration": 1.6666666666666667,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Weighty advance and pushing",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -4.4882296512671616e-06,
+      -0.0026770506533892063,
+      0.0012292384826562142
+    ]
+  },
+  {
+    "action_id": 645,
+    "name": "A645_Limping_Walk",
+    "display_name": "Limping Walk",
+    "catalog_key": "Limping_Walk_inplace",
+    "duration": 3.566666666666667,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Weighty advance and pushing",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      0.0029680823616367036,
+      0.02141931136407032,
+      0.0028879433224809903
+    ]
+  },
+  {
+    "action_id": 562,
+    "name": "A562_Stumble_Walk",
+    "display_name": "Stumble Walk",
+    "catalog_key": "Stumble_Walk",
+    "duration": 2.6,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Weighty advance and pushing",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -0.003574525037977283,
+      0.0053857211513274154,
+      5.316955917247622
+    ]
+  },
+  {
+    "action_id": 678,
+    "name": "A678_Unsteady_Walk",
+    "display_name": "Unsteady Walk",
+    "catalog_key": "Unsteady_Walk_inplace",
+    "duration": 3,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Weighty advance and pushing",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      0.0002158498715791879,
+      0.00035539567861051917,
+      0.0009444618013993988
+    ]
+  },
+  {
+    "action_id": 201,
+    "name": "A201_Punch_Combo_2",
+    "display_name": "Punch Combo 2",
+    "catalog_key": "Punch_Combo_2",
+    "duration": 5,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Unarmed fists and guard",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      0.0004075264839635828,
+      -0.01827547969546139,
+      2.602292117127206
+    ]
+  },
+  {
+    "action_id": 203,
+    "name": "A203_Punch_Combo_3",
+    "display_name": "Punch Combo 3",
+    "catalog_key": "Punch_Combo_3",
+    "duration": 3.2666666666666666,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Unarmed fists and guard",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -0.001160925600806051,
+      -0.0067981964330098964,
+      0.0015801286344201415
+    ]
+  },
+  {
+    "action_id": 553,
+    "name": "A553_Elderly_Shaky_Walk",
+    "display_name": "Elderly Shaky Walk",
+    "catalog_key": "Elderly_Shaky_Walk",
+    "duration": 2.8666666666666667,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Weighty advance and pushing",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      0.115947050840846,
+      -0.0037426686575658306,
+      0.9315811646376285
+    ]
+  },
+  {
+    "action_id": 172,
+    "name": "A172_Electrocution_Reaction",
+    "display_name": "Electrocution Reaction",
+    "catalog_key": "Electrocution_Reaction",
+    "duration": 4.666666666666667,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Heavy impacts and shutdown candidates",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      0.026904963845648666,
+      -0.009452296445289263,
+      -0.12072298972182738
+    ]
+  },
+  {
+    "action_id": 176,
+    "name": "A176_Face_Punch_Reaction_2",
+    "display_name": "Face Punch Reaction 2",
+    "catalog_key": "Face_Punch_Reaction_2",
+    "duration": 5.6,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Heavy impacts and shutdown candidates",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -0.002985472612407669,
+      -0.006202442106797461,
+      -0.0005142378692126748
+    ]
+  },
+  {
+    "action_id": 140,
+    "name": "A140_Block3",
+    "display_name": "Block3",
+    "catalog_key": "Block3",
+    "duration": 1.5,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Heavy impacts and shutdown candidates",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      5.8281420358685665e-06,
+      1.660585383094215e-06,
+      5.471706268078691e-07
+    ]
+  },
+  {
+    "action_id": 182,
+    "name": "A182_Shot_and_Blown_Back",
+    "display_name": "Shot and Blown Back",
+    "catalog_key": "Shot_and_Blown_Back",
+    "duration": 2.6666666666666665,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Heavy impacts and shutdown candidates",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      0.025463325408175752,
+      -1.1120432309517945,
+      -7.608322276287025
+    ]
+  },
+  {
+    "action_id": 526,
+    "name": "A526_Cautious_Crouch_Walk_Right",
+    "display_name": "Cautious Crouch Walk Right",
+    "catalog_key": "Cautious_Crouch_Walk_Right",
+    "duration": 1.2666666666666666,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Heavy impacts and shutdown candidates",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -2.322949535780782,
+      -0.0017678476810373803,
+      5.420684693291378e-05
+    ]
+  },
+  {
+    "action_id": 141,
+    "name": "A141_Block4",
+    "display_name": "Block4",
+    "catalog_key": "Block4",
+    "duration": 1.5333333333333334,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Heavy impacts and shutdown candidates",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      0.006513361785262184,
+      0.014745501515932503,
+      0.01502993728898605
+    ]
+  },
+  {
+    "action_id": 209,
+    "name": "A209_Boxing_Guard_Right_Straight_Kick",
+    "display_name": "Boxing Guard, Right Straight Kick",
+    "catalog_key": "Boxing_Guard_Right_Straight_Kick",
+    "duration": 1.4,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Heavy impacts and shutdown candidates",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      0.0033840154845115045,
+      -0.007845288839689706,
+      0.0021481298920185132
+    ]
+  },
+  {
+    "action_id": 162,
+    "name": "A162_Stand_Dodge_2",
+    "display_name": "Stand Dodge 2",
+    "catalog_key": "Stand_Dodge_2",
+    "duration": 2.2666666666666666,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Heavy impacts and shutdown candidates",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      0.0019220685529246495,
+      -0.00104941145625046,
+      -0.7609862348216865
+    ]
+  },
+  {
+    "action_id": 20,
+    "name": "A020_Walk_Fight_Back",
+    "display_name": "Walk Fight Back",
+    "catalog_key": "Walk_Fight_Back",
+    "duration": 1.7333333333333334,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Heavy impacts and shutdown candidates",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      7.629394360719743e-08,
+      7.916241883504367e-07,
+      7.629394360719743e-08
+    ]
+  },
+  {
+    "action_id": 145,
+    "name": "A145_Block9",
+    "display_name": "Block9",
+    "catalog_key": "Block9",
+    "duration": 2.8,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Heavy impacts and shutdown candidates",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -2.3415088130196438e-05,
+      0.0001396641843031038,
+      -0.0002945423060385366
+    ]
+  },
+  {
+    "action_id": 143,
+    "name": "A143_Block6",
+    "display_name": "Block6",
+    "catalog_key": "Block6",
+    "duration": 1.7,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Recovery and intimidation",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -0.0013952248976701886,
+      0.005580042394484394,
+      -0.0007097375234275116
+    ]
+  },
+  {
+    "action_id": 115,
+    "name": "A115_Quick_Walk",
+    "display_name": "Quick Walk",
+    "catalog_key": "Quick_Walk",
+    "duration": 3,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Recovery and intimidation",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  {
+    "action_id": 523,
+    "name": "A523_Cautious_Crouch_Walk_Backward",
+    "display_name": "Cautious Crouch Walk Backward",
+    "catalog_key": "Cautious_Crouch_Walk_Backward",
+    "duration": 1.2666666666666666,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Recovery and intimidation",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -0.00017390608398826224,
+      -0.0012547711949650237,
+      -2.377688252232485
+    ]
+  },
+  {
+    "action_id": 164,
+    "name": "A164_Stand_Dodge_3",
+    "display_name": "Stand Dodge 3",
+    "catalog_key": "Stand_Dodge_3",
+    "duration": 4.333333333333333,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Recovery and intimidation",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      1.5835932020039878,
+      -0.0015496200859388169,
+      0.24939498582344521
+    ]
+  },
+  {
+    "action_id": 211,
+    "name": "A211_Boxing_Guard_Step_Knee_Strike",
+    "display_name": "Boxing Guard, Step Knee Strike",
+    "catalog_key": "Boxing_Guard_Step_Knee_Strike",
+    "duration": 2.5,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Recovery and intimidation",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      0.00010751724002844298,
+      0.00011629491052650448,
+      0.000350399009501956
+    ]
+  },
+  {
+    "action_id": 144,
+    "name": "A144_Block8",
+    "display_name": "Block8",
+    "catalog_key": "Block8",
+    "duration": 1.6333333333333333,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Recovery and intimidation",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      0.0015717875606167109,
+      -0.0129158618232453,
+      -0.0006684136241283944
+    ]
+  },
+  {
+    "action_id": 255,
+    "name": "A255_Angry_Ground_Stomp",
+    "display_name": "Angry Ground Stomp",
+    "catalog_key": "Angry_Ground_Stomp",
+    "duration": 1.4,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Recovery and intimidation",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -3.8823335495069555e-05,
+      -0.00014179288370995484,
+      -0.0030243491450470117
+    ]
+  },
+  {
+    "action_id": 256,
+    "name": "A256_Angry_Ground_Stomp_1",
+    "display_name": "Angry Ground Stomp 1",
+    "catalog_key": "Angry_Ground_Stomp_1",
+    "duration": 1.4,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Recovery and intimidation",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      0.00165424969075062,
+      -0.0003380288027586666,
+      -0.004526116746825348
+    ]
+  },
+  {
+    "action_id": 257,
+    "name": "A257_Angry_Ground_Stomp_2",
+    "display_name": "Angry Ground Stomp 2",
+    "catalog_key": "Angry_Ground_Stomp_2",
+    "duration": 1.8,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Recovery and intimidation",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -0.0009058195150087878,
+      -0.002784714893465464,
+      -0.0013104104702827968
+    ]
+  },
+  {
+    "action_id": 204,
+    "name": "A204_Punch_Combo_4",
+    "display_name": "Punch Combo 4",
+    "catalog_key": "Punch_Combo_4",
+    "duration": 3.8,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Unarmed fists and guard",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      0.13537078554844584,
+      -0.03843620401016774,
+      -1.1214935063981966
+    ]
+  },
+  {
+    "action_id": 243,
+    "name": "A243_Idle_3",
+    "display_name": "Idle 3",
+    "catalog_key": "Idle_3",
+    "duration": 9.966666666666667,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Stillness variants, weighty behavior, ground recovery and damage",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      0.00040947913208277953,
+      4.607945675137557e-05,
+      -2.9388665496066224e-05
+    ]
+  },
+  {
+    "action_id": 244,
+    "name": "A244_Idle_4",
+    "display_name": "Idle 4",
+    "catalog_key": "Idle_4",
+    "duration": 13.966666666666667,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Stillness variants, weighty behavior, ground recovery and damage",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      1.0228156814839906e-06,
+      4.968643082534641e-06,
+      2.4914740959225412e-05
+    ]
+  },
+  {
+    "action_id": 245,
+    "name": "A245_Idle_5",
+    "display_name": "Idle 5",
+    "catalog_key": "Idle_5",
+    "duration": 1.8666666666666667,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Stillness variants, weighty behavior, ground recovery and damage",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      2.4828314226232884e-06,
+      2.6070697884880715e-06,
+      -1.667272262261682e-06
+    ]
+  },
+  {
+    "action_id": 246,
+    "name": "A246_Idle_6",
+    "display_name": "Idle 6",
+    "catalog_key": "Idle_6",
+    "duration": 7.4,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Stillness variants, weighty behavior, ground recovery and damage",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -5.108117943075641e-06,
+      -1.387111825582987e-05,
+      -2.8610228852699038e-06
+    ]
+  },
+  {
+    "action_id": 247,
+    "name": "A247_Idle_7",
+    "display_name": "Idle 7",
+    "catalog_key": "Idle_7",
+    "duration": 8.766666666666667,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Stillness variants, weighty behavior, ground recovery and damage",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      1.1144578207777922e-05,
+      -2.5748312111792955e-05,
+      -0.00013678311995901637
+    ]
+  },
+  {
+    "action_id": 248,
+    "name": "A248_Idle_8",
+    "display_name": "Idle 8",
+    "catalog_key": "Idle_8",
+    "duration": 8,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Stillness variants, weighty behavior, ground recovery and damage",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      3.5417079133903684e-05,
+      -5.863613236234267e-08,
+      1.1692046857803007e-05
+    ]
+  },
+  {
+    "action_id": 26,
+    "name": "A026_Angry_Stomp",
+    "display_name": "Angry Stomp",
+    "catalog_key": "Angry_Stomp",
+    "duration": 8,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Stillness variants, weighty behavior, ground recovery and damage",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      0.00023485838841963425,
+      -0.002173762388224351,
+      0.10707567333260903
+    ]
+  },
+  {
+    "action_id": 388,
+    "name": "A388_Show_Both_Arm_Muscles",
+    "display_name": "Show Both Arm Muscles",
+    "catalog_key": "Show_Both_Arm_Muscles",
+    "duration": 1.9,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Stillness variants, weighty behavior, ground recovery and damage",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -0.0013825237441988936,
+      0.004802081128644877,
+      -0.0028829716991713994
+    ]
+  },
+  {
+    "action_id": 403,
+    "name": "A403_Victory_Fist_Pump",
+    "display_name": "Victory Fist Pump",
+    "catalog_key": "Victory_Fist_Pump",
+    "duration": 1.5333333333333334,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Stillness variants, weighty behavior, ground recovery and damage",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -0.0001372361152491841,
+      -0.008587970500542639,
+      -0.001110291456201118
+    ]
+  },
+  {
+    "action_id": 412,
+    "name": "A412_Victory",
+    "display_name": "Victory",
+    "catalog_key": "victory",
+    "duration": 8.566666666666666,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Stillness variants, weighty behavior, ground recovery and damage",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      3.1614302882232437e-06,
+      1.0485276675468716e-05,
+      5.522489424292232e-05
+    ]
+  },
+  {
+    "action_id": 524,
+    "name": "A524_Cautious_Crouch_Walk_Forward",
+    "display_name": "Cautious Crouch Walk Forward",
+    "catalog_key": "Cautious_Crouch_Walk_Forward",
+    "duration": 1.1333333333333333,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Stillness variants, weighty behavior, ground recovery and damage",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      0.0005055224782484213,
+      0.0012338016975946813,
+      2.9882243823656935
+    ]
+  },
+  {
+    "action_id": 525,
+    "name": "A525_Cautious_Crouch_Walk_Left",
+    "display_name": "Cautious Crouch Walk Left",
+    "catalog_key": "Cautious_Crouch_Walk_Left",
+    "duration": 1.1666666666666667,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Stillness variants, weighty behavior, ground recovery and damage",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      2.492800272119038,
+      -0.0027804043996156043,
+      0.0007284009293824223
+    ]
+  },
+  {
+    "action_id": 205,
+    "name": "A205_Punch_Combo_5",
+    "display_name": "Punch Combo 5",
+    "catalog_key": "Punch_Combo_5",
+    "duration": 3.8333333333333335,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Unarmed fists and guard",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -0.0008255266958729912,
+      0.025507525205711246,
+      0.0018716066657392672
+    ]
+  },
+  {
+    "action_id": 210,
+    "name": "A210_Boxing_Guard_Prep_Straight_Punch",
+    "display_name": "Boxing Guard, Prep Straight Punch",
+    "catalog_key": "Boxing_Guard_Prep_Straight_Punch",
+    "duration": 3.966666666666667,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Unarmed fists and guard",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -0.0005617403858511061,
+      -0.01401720232811949,
+      0.0019160103369650905
+    ]
+  },
+  {
+    "action_id": 173,
+    "name": "A173_Slap_Reaction",
+    "display_name": "Slap Reaction",
+    "catalog_key": "Slap_Reaction",
+    "duration": 4.866666666666666,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Stillness variants, weighty behavior, ground recovery and damage",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      0.0004925274738849517,
+      -0.013269351602644891,
+      -0.0003100347449622731
+    ]
+  },
+  {
+    "action_id": 177,
+    "name": "A177_Gunshot_Reaction",
+    "display_name": "Gunshot Reaction",
+    "catalog_key": "Gunshot_Reaction",
+    "duration": 3,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Stillness variants, weighty behavior, ground recovery and damage",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      0.035123047639659455,
+      -0.008782916905772792,
+      -0.15404058350531935
+    ]
+  },
+  {
+    "action_id": 146,
+    "name": "A146_Block10",
+    "display_name": "Block10",
+    "catalog_key": "Block10",
+    "duration": 0.5666666666666667,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Stillness variants, weighty behavior, ground recovery and damage",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -0.14205285112441657,
+      -0.26424394148372693,
+      0.01739226779209968
+    ]
+  },
+  {
+    "action_id": 416,
+    "name": "A416_Hit_in_Back_While_Running",
+    "display_name": "Hit in Back While Running",
+    "catalog_key": "Hit_in_Back_While_Running",
+    "duration": 2.5,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Stillness variants, weighty behavior, ground recovery and damage",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      -0.2666066890968376,
+      0.15078551909061844,
+      6.681428110269571
+    ]
+  },
+  {
+    "action_id": 555,
+    "name": "A555_Limping_Walk_1",
+    "display_name": "Limping Walk 1",
+    "catalog_key": "Limping_Walk_1",
+    "duration": 1.5333333333333334,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Stillness variants, weighty behavior, ground recovery and damage",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      0.37866868841643564,
+      1.3850795483201948e-05,
+      1.9582008234068558
+    ]
+  },
+  {
+    "action_id": 556,
+    "name": "A556_Limping_Walk_2",
+    "display_name": "Limping Walk 2",
+    "catalog_key": "Limping_Walk_2",
+    "duration": 2.466666666666667,
+    "hand_state": "Integrated static closed stone fists; no finger animation.",
+    "set": "Stillness variants, weighty behavior, ground recovery and damage",
+    "loadout": "Unarmed",
+    "loop": false,
+    "root_motion": "Provider horizontal Hips motion retained; reviewed vertical anatomical support folded into Hips.",
+    "hips_end_delta_m": [
+      0.3049664739154321,
+      -3.5818517034191795e-05,
+      3.2118527934286103
+    ]
+  }
+]

@@ -1,0 +1,180 @@
+VFXKIT: BOSS ARSENAL - FREE SAMPLE - LICENSE
+License version 1.1 (for pack version 1.0.1)
+
+"We" and "us" mean Guardian Hatch, the creator of VFXKit: Boss Arsenal -
+Free Sample and the seller of the pack on its itch.io page.
+"The pack" means everything in the VFXKit: Boss Arsenal - Free Sample
+package: the scripts, the shaders, the scenes, the 3D model, the
+textures, the demo and the documents, including any changed version you
+make.
+"You" means the person who downloaded the pack, or the one team or
+company (a single legal entity) that person belongs to. The free
+sample is free of charge.
+
+IN SHORT
+
+  You can:
+    - use the pack in your own games, apps and videos,
+      commercial ones included, in as many projects as you like
+    - change it
+    - ship it inside your game to your players
+
+  You can't:
+    - resell it, share it or publish it as files, an asset, a template
+      or source code
+    - put it in another asset pack, kit, template or tool
+    - use it to train AI models
+
+  One license covers one person, or one team or company. The free
+  sample costs nothing, but don't re-upload or share it: people download
+  it from its itch.io page.
+  Credit is welcome but not required.
+
+This summary is only a guide. The terms below are the license.
+
+
+1. WHO IS LICENSED
+
+   a. Downloading the pack from its itch.io page gives one license to
+      you, free of charge.
+
+   b. If you are a person working alone, the license is for you. If you
+      work in a team, the members of that one team may use the pack
+      inside the team's projects. They may not give its files to anyone
+      outside the team.
+
+   c. If you are a company, everyone who works for that company on its
+      products may use the pack: employees, and contractors for as long
+      as they work for you. They may not keep or use it for anyone else.
+
+   d. Other companies are not covered, even related ones. If you make a
+      product for a client, the client needs its own license.
+
+   e. You may not hand, sell or sublicense this license to someone else.
+
+
+2. WHAT YOU MAY DO
+
+   a. Use the pack in any number of your own products: games, apps and
+      videos, such as trailers and gameplay videos of your game.
+      Commercial products are included. There is no royalty and no
+      limit on sales or players.
+
+   b. Change the pack. This includes the scripts, the shaders and the
+      textures.
+
+   c. Use parts of the pack on their own inside your products, for
+      example one texture or one shader.
+
+   d. Deliver the pack to your players as a working part of your
+      product. Section 4 says how.
+
+   e. Keep the pack in private storage and private code repositories
+      that only you and your team can reach.
+
+   f. Let AI coding assistants read and change the pack's files inside
+      your own projects.
+
+
+3. WHAT YOU MAY NOT DO
+
+   a. Resell, rent, give away, share or publish the pack or any part of
+      it, changed or not, as files, an asset, a template or source
+      code. This includes public code repositories, file-sharing sites
+      and other stores.
+
+   b. Include the pack or any part of it in another asset pack, kit,
+      template, plugin, generator or similar product for other
+      creators.
+
+   c. Offer the pack's files as a separate download from your product,
+      or make a product whose main purpose is to hand the pack or its
+      parts to others. Selling recordings of the effects on their own
+      as stock footage or as sprite sheets is one example of this.
+
+   d. Use the pack, or any part of it, to train, tune or test machine
+      learning or AI models, or add it to a dataset made for that
+      purpose. Do not distribute or provide the pack as training data
+      for AI models.
+
+
+4. RELEASED GAMES AND OPEN PROJECTS
+
+   a. When you export your game, the pack goes into your game's files.
+      That is allowed when the pack is a working part of your game.
+
+   b. Do not ship the addons/vfxkit_boss folder as loose files that
+      players can download separately from your game.
+
+   c. If your project is open source, keep the pack out of the public
+      repository.
+
+
+5. OWNERSHIP
+
+   The pack is licensed to you, not sold. We keep all the rights we have
+   in it. Your own product stays yours, and so do the changes you make,
+   but your changed version of the pack stays under this license.
+
+
+6. MADE WITH AI
+
+   The code and documents of the pack were written with the help of an
+   AI model. AI-DISCLOSURE.txt explains how. The pack is provided as it
+   is. We do not promise that every part of it is protected by
+   copyright, or that you receive exclusive rights in any part of it.
+   Other people receive the same pack.
+
+
+7. YOUR RESPONSIBILITIES
+
+   You are responsible for your own product. This includes:
+
+   a. any disclosure of AI-assisted content that a store or platform
+      asks for;
+
+   b. warnings about flashing light, if your game or platform needs
+      them. Some effects in the pack have bright, fast flashes.
+
+
+8. NO WARRANTY
+
+   The pack is provided "as is", without warranty of any kind, express
+   or implied, including warranties of merchantability, fitness for a
+   particular purpose and non-infringement. We do not promise that it
+   will work on every device, renderer or Godot version, that it is
+   free of errors, or that it will be updated.
+
+
+9. LIMIT OF LIABILITY
+
+   To the fullest extent the law allows, we are not liable for any
+   indirect or consequential damages, or for lost profit, revenue or
+   data, that come from using or not being able to use the pack. In any
+   case our total liability to you is limited to the amount you paid
+   for the pack, which for the free sample is zero.
+
+
+10. WHEN THE LICENSE ENDS
+
+    This license lasts as long as you follow it. If you break it, it
+    ends automatically. You must then stop using the pack in new
+    releases, stop distributing it and delete your copies. Products you
+    already released to the public before that may stay as they are,
+    unless the release itself breaks section 3.
+
+
+11. UPDATES
+
+    A new version may come with a new license version. The license that
+    came with the copy you use applies to that copy.
+
+
+12. MORE THAN ONE COMPANY
+
+    Each company needs its own license. Ask us on the itch.io page if
+    you are not sure.
+
+
+Questions: use the comments on the VFXKit: Boss Arsenal - Free Sample
+page on itch.io.

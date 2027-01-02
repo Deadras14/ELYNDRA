@@ -241,6 +241,8 @@ func _default_world_progress() -> Dictionary:
 		"dungeon_keys": [],
 		"unlocked_doors": [],
 		"quest_state": {"active": {}, "completed": [], "failed": [], "choices": {}},
+		"npc_relationships": {},
+		"npc_memory": {},
 		"unlocked_waystones": ["arrival_waystone"],
 		"shrine_activated": false,
 		"relic_collected": false,
@@ -271,6 +273,10 @@ func ensure_world_progress(profile: Dictionary) -> Dictionary:
 		wp["tracked_destination"] = {}
 	if not wp.has("quest_state") or not (wp["quest_state"] is Dictionary):
 		wp["quest_state"] = {"active": {}, "completed": [], "failed": [], "choices": {}}
+	if not wp.has("npc_relationships") or not (wp["npc_relationships"] is Dictionary):
+		wp["npc_relationships"] = {}
+	if not wp.has("npc_memory") or not (wp["npc_memory"] is Dictionary):
+		wp["npc_memory"] = {}
 	return wp
 
 
@@ -909,6 +915,59 @@ func mark_door_unlocked(door_id: String) -> bool:
 	save_store()
 	world_progress_changed.emit(p)
 	return true
+
+
+func get_npc_relationship_score(npc_id: String) -> int:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return 0
+	var wp: Dictionary = ensure_world_progress(p)
+	var rels: Dictionary = wp.get("npc_relationships", {}) as Dictionary
+	return int(rels.get(npc_id, 0))
+
+
+func get_npc_relationship_tier(npc_id: String) -> String:
+	var s: int = get_npc_relationship_score(npc_id)
+	if s >= 80:
+		return "SPECIAL_RELATIONSHIP"
+	if s >= 50:
+		return "TRUSTED"
+	if s >= 25:
+		return "FRIENDLY"
+	if s >= 10:
+		return "ACQUAINTANCE"
+	return "STRANGER"
+
+
+func record_npc_memory(npc_id: String, event_key: String, delta_affinity: int = 10) -> bool:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty() or npc_id.is_empty() or event_key.is_empty():
+		return false
+	var wp: Dictionary = ensure_world_progress(p)
+	var mem: Dictionary = wp.get("npc_memory", {}) as Dictionary
+	var npc_events: Array = mem.get(npc_id, []) as Array
+	# Prevent infinite relationship farming from repeating the same event
+	if npc_events.has(event_key):
+		return false
+	npc_events.append(event_key)
+	mem[npc_id] = npc_events
+	wp["npc_memory"] = mem
+	var rels: Dictionary = wp.get("npc_relationships", {}) as Dictionary
+	rels[npc_id] = clampi(int(rels.get(npc_id, 0)) + delta_affinity, 0, 100)
+	wp["npc_relationships"] = rels
+	save_store()
+	world_progress_changed.emit(p)
+	return true
+
+
+func has_npc_memory(npc_id: String, event_key: String) -> bool:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return false
+	var wp: Dictionary = ensure_world_progress(p)
+	var mem: Dictionary = wp.get("npc_memory", {}) as Dictionary
+	var npc_events: Array = mem.get(npc_id, []) as Array
+	return npc_events.has(event_key)
 
 
 func add_exploration_exp(amount: int) -> int:

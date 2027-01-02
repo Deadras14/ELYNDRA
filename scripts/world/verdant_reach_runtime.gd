@@ -60,10 +60,12 @@ var _combat_feedback: CombatFeedback
 var _sfx_bank: CombatSFXBank
 var _exploration: ExplorationManager
 var _wildlife: AmbientWildlifeController
+var _time_manager: WorldTimeManager
 var _quest_manager: QuestManager
 var _dialogue_manager: DialogueManager
 var _elder_rowan: QuestNPC
 var _scout_mara: QuestNPC
+var _living_npcs: Array[QuestNPC] = []
 var _treasure_chests: Array[TreasureChestInteractable] = []
 
 var _lore_tablet: LoreTabletInteractable
@@ -1676,6 +1678,11 @@ func _setup_exploration_and_wildlife() -> void:
 
 
 func _setup_quests_and_npcs() -> void:
+	_time_manager = WorldTimeManager.new()
+	_time_manager.name = "WorldTimeManager"
+	add_child(_time_manager)
+	_time_manager.bind_sun(_sun)
+
 	_quest_manager = QuestManager.new()
 	_quest_manager.name = "QuestManager"
 	add_child(_quest_manager)
@@ -1683,7 +1690,7 @@ func _setup_quests_and_npcs() -> void:
 	_dialogue_manager = DialogueManager.new()
 	_dialogue_manager.name = "DialogueManager"
 	add_child(_dialogue_manager)
-	_dialogue_manager.setup(_quest_manager)
+	_dialogue_manager.setup(_quest_manager, _time_manager)
 
 	_quest_manager.quest_discovered.connect(func(_qid: String, def: QuestDefinition) -> void:
 		if _combat_hud != null:
@@ -1733,6 +1740,74 @@ func _setup_quests_and_npcs() -> void:
 			_quest_manager.notify_event("escort_npc", nid, 1)
 	)
 	npc_root.add_child(_scout_mara)
+
+	# Phase 9 Living Sunfall Hamlet Villagers (Blacksmith, Merchant, Farmer, Patrolling Guard, Traveler)
+	var living_profiles: Array[NPCProfileData] = [
+		NPCProfileData.make_profile(
+			"bram_blacksmith", "Bram the Blacksmith", "Blacksmith", "GRUMPY", Color("#5c3a2e"),
+			Vector2(-7.8, 17.8), Vector2(-6.2, 15.2), Vector2(-4.8, 16.0),
+			[
+				{"start": 7, "end": 17, "state": "NPC_WORKING", "target": "work"},
+				{"start": 17, "end": 20, "state": "NPC_SOCIALIZING", "target": "social"},
+				{"start": 20, "end": 7, "state": "NPC_SLEEPING", "target": "home"},
+			]
+		),
+		NPCProfileData.make_profile(
+			"talia_merchant", "Talia the Merchant", "Merchant", "MERCHANT", Color("#7d4e6d"),
+			Vector2(-7.2, 19.2), Vector2(-3.8, 14.8), Vector2(-4.2, 16.2),
+			[
+				{"start": 8, "end": 18, "state": "NPC_TRADING", "target": "work"},
+				{"start": 18, "end": 21, "state": "NPC_SOCIALIZING", "target": "social"},
+				{"start": 21, "end": 8, "state": "NPC_SLEEPING", "target": "home"},
+			],
+			[], 8, 18
+		),
+		NPCProfileData.make_profile(
+			"corin_farmer", "Corin the Farmer", "Farmer", "FRIENDLY", Color("#4e6e3a"),
+			Vector2(-8.2, 15.5), Vector2(-9.5, 11.5), Vector2(-4.6, 16.8),
+			[
+				{"start": 6, "end": 17, "state": "NPC_WORKING", "target": "work"},
+				{"start": 17, "end": 20, "state": "NPC_SOCIALIZING", "target": "social"},
+				{"start": 20, "end": 6, "state": "NPC_SLEEPING", "target": "home"},
+			]
+		),
+		NPCProfileData.make_profile(
+			"warden_hal", "Warden Hal", "Guard", "BRAVE", Color("#3b4c6b"),
+			Vector2(-2.2, 15.0), Vector2(-2.2, 15.0), Vector2(-3.0, 16.0),
+			[
+				{"start": 0, "end": 24, "state": "NPC_PATROLLING", "target": "work"},
+			],
+			[Vector2(-2.2, 15.0), Vector2(2.0, 18.0), Vector2(-1.5, 22.0), Vector2(-6.5, 19.5)]
+		),
+		NPCProfileData.make_profile(
+			"vesper_traveler", "Vesper the Traveler", "Traveler", "CURIOUS", Color("#4b6e78"),
+			Vector2(-1.0, 20.5), Vector2(-1.0, 20.5), Vector2(-4.0, 17.2),
+			[
+				{"start": 6, "end": 19, "state": "NPC_TRAVELING", "target": "work"},
+				{"start": 19, "end": 6, "state": "NPC_RESTING", "target": "social"},
+			],
+			[Vector2(-1.0, 20.5), Vector2(-5.5, 14.5), Vector2(-10.5, 4.0), Vector2(-4.5, 16.5)]
+		),
+	]
+
+	for p in living_profiles:
+		var v := QuestNPC.new()
+		v.name = p.npc_id
+		v.profile = p
+		var spawn_xz: Vector2 = p.work_pos if p.occupation != "Traveler" else p.home_pos
+		v.position = Vector3(spawn_xz.x, _sample_height(spawn_xz.x, spawn_xz.y), spawn_xz.y)
+		v.npc_talked.connect(_on_npc_talked)
+		npc_root.add_child(v)
+		v.bind_living_world(_time_manager, _player, Callable(self, "_sample_height"))
+		_living_npcs.append(v)
+
+
+func get_world_time_manager() -> WorldTimeManager:
+	return _time_manager
+
+
+func get_living_npcs() -> Array[QuestNPC]:
+	return _living_npcs
 
 
 func get_quest_manager() -> QuestManager:

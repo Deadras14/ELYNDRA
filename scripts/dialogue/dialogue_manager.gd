@@ -8,12 +8,14 @@ signal dialogue_started(npc_id: String, speaker: String, text: String, choices: 
 signal dialogue_ended(npc_id: String)
 
 var _quest_manager: QuestManager
+var _time_manager: WorldTimeManager
 var _active_npc_id: String = ""
 var _active_choices: Array = []
 
 
-func setup(qm: QuestManager) -> void:
+func setup(qm: QuestManager, tm: WorldTimeManager = null) -> void:
 	_quest_manager = qm
+	_time_manager = tm
 
 
 func start_npc_dialogue(npc_id: String, speaker_name: String) -> Dictionary:
@@ -101,6 +103,33 @@ func _build_dialogue_for_npc(npc_id: String, speaker_name: String) -> Dictionary
 				{"id": "close", "label": "Maybe later."},
 			],
 		}
+
+	var period: String = _time_manager.get_time_period() if _time_manager != null else "MORNING"
+	var hour: int = _time_manager.current_hour if _time_manager != null else 9
+	var store: CharacterProfileStore = get_node_or_null("/root/CharacterStore") as CharacterProfileStore
+	var tier: String = store.get_npc_relationship_tier(npc_id) if store != null else "STRANGER"
+
+	if npc_id == "bram_blacksmith":
+		if period == "NIGHT":
+			return {"speaker": "Bram the Blacksmith", "text": "The forge coals are banked for the night. Come back after 7:00 AM if you want steel.", "choices": [{"id": "close", "label": "Rest well, Bram."}]}
+		return {"speaker": "Bram the Blacksmith", "text": "Hmph. Keep that Dragon Sword sharp—the eastern ruins eat dull blades alive. (%s)" % tier.capitalize(), "choices": [{"id": "close", "label": "Will do, Bram."}]}
+
+	if npc_id == "talia_merchant":
+		var open_now: bool = hour >= 8 and hour < 18 and (_time_manager == null or (not _time_manager.emergency_active and _time_manager.weather_state == "clear"))
+		if not open_now:
+			return {"speaker": "Talia the Merchant", "text": "Sunfall Market Stall is closed right now (open 08:00–18:00 in clear weather). Check back during business hours!", "choices": [{"id": "close", "label": "I'll return later."}]}
+		return {"speaker": "Talia the Merchant", "text": "Welcome to Sunfall Market! Fine provisions and trail supplies—especially for a %s of the hamlet!" % tier.capitalize(), "choices": [{"id": "close", "label": "Thanks, Talia."}]}
+
+	if npc_id == "corin_farmer":
+		if period == "NIGHT":
+			return {"speaker": "Corin the Farmer", "text": "Long day by Whispering Brook. Even the crops need quiet under the stars.", "choices": [{"id": "close", "label": "Goodnight, Corin."}]}
+		return {"speaker": "Corin the Farmer", "text": "The brook waters keep our fields green! If you explore west, watch for the Crystal Pool.", "choices": [{"id": "close", "label": "Safe harvest, Corin."}]}
+
+	if npc_id == "warden_hal":
+		return {"speaker": "Warden Hal", "text": "All quiet along the Sunfall perimeter (%s shift). Report any Forest Scouts near the eastern ridge." % period.replace("_", " ").to_lower(), "choices": [{"id": "close", "label": "Stay vigilant, Hal."}]}
+
+	if npc_id == "vesper_traveler":
+		return {"speaker": "Vesper the Traveler", "text": "I've charted ruins from Frostfall Highlands to the Whispering Grotto. Have you tried Echo Pulse near ancient stones?", "choices": [{"id": "close", "label": "Safe roads, Vesper."}]}
 
 	return {
 		"speaker": speaker_name,

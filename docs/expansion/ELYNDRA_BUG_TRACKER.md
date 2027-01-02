@@ -1,0 +1,12 @@
+# ELYNDRA — Bug Tracker
+
+## Open Bugs
+- None (0 script errors across all 4 core scenes at commit `4f0ba12`).
+
+## Known Non-Blocking Environment Logs
+- macOS sandboxed headless Godot prints `user://logs/godot.log`, `get_system_ca_certificates`, and 1 dummy-renderer `DummyShaderE` RID leak at headless exit (environment-only; not present in windowed Metal 4.0 GPU runs).
+
+## Recently Resolved Bugs
+- **Camera snapping behind hero hair on attack/skill** (`d364b1e`): Fixed `CombatFeedback` to shake via `Camera3D.h_offset`/`v_offset` instead of overwriting `SpringArm3D` child `position.z`.
+- **`HealthComponent.reset_full()` nonexistent function** (`53d15a4`): Implemented `reset_full()` cleanly in `HealthComponent`.
+- **LoadingScreen transitioning before reaching 100%** (`66111e5`): Added smooth 100% completion + fade-out hold before `change_scene_to_packed()`.

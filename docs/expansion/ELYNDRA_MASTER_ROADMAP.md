@@ -1,0 +1,29 @@
+# ELYNDRA — 24-Phase Master Expansion Roadmap
+
+| Phase | Title | Current Status | Notes / Next Concrete Step |
+|---:|---|---|---|
+| 0 | Project Audit and Architecture | **COMPLETE** | Audited at `4f0ba12`; `EXISTING_SYSTEMS_REPORT.md` & trackers created |
+| 1 | Advanced Character Movement | **PARTIAL** | Locomotion/jump/dodge complete; wire crouch/stealth (`Ctrl`/toggle) & slope polish |
+| 2 | Climbing, Swimming and Gliding | **PARTIAL** | Climbing, mantle & 3D Glider complete; add gameplay Swimming in water volumes |
+| 3 | Open-World Exploration | **COMPLETE (v1)** | Verdant Reach (`96m×96m`), Sunfall Hamlet, Ruins, Overlook, Boss Sanctum |
+| 4 | Map and Navigation | **COMPLETE (v1)** | Handcrafted parchment World Map, Fog of War, Waystone fast travel, live Minimap |
+| 5 | Physics-Based Interaction | **NOT STARTED** | Push/pull blocks, pickup/carry/throw props, weight pressure plates |
+| 6 | Ancient Powers and Abilities | **COMPLETE (v1)** | Ember Bolt, Frost Pulse, Aegis Ward + KromaFX3D/Arcflux/Glyphlux VFX |
+| 7 | Shrines and Puzzle Systems | **COMPLETE (v1)** | Resonance Array & Seal Alignment puzzles + Shrine Seal mechanism |
+| 8 | Complete Questing System | **PARTIAL** | Basic tracker exists; add multi-stage QuestManager + NPC turn-in + rewards |
+| 9 | NPC Intelligence and World Simulation | **NOT STARTED** | Friendly Sunfall Hamlet NPCs, dialogue UI, idle routines, quest givers |
+| 10 | Advanced Combat | **COMPLETE (v1)** | Light 3-hit combo, heavy, block, dodge i-frames, hit-stop, Vulnalux/Cinelux |
+| 11 | Enemy AI | **COMPLETE (v1)** | 9-state AI, CombatSlotManager, territory leash, 3-tier distance throttling |
+| 12 | Boss Battles | **COMPLETE (v1)** | 4.32m Infernal Demon Lord, 2-phase AI, `guillotine_crown`, Boss HUD bar |
+| 13 | Dungeons and Ancient Temples | **COMPLETE (v1)** | 8-room Hollowlight Sanctum connected to overworld |
+| 14 | Weapons and Equipment | **PARTIAL** | Dragon Sword (`LOD0–LOD3`) & equip slots exist; add multi-weapon/loot drops |
+| 15 | Cooking and Food | **NOT STARTED** | Campfire cooking station, recipes, consumable food buffs/healing |
+| 16 | Gathering and Crafting | **NOT STARTED** | Gatherable plants/ore nodes, monster drops, crafting bench |
+| 17 | Weather and Environmental Systems | **NOT STARTED** | Dynamic sky/time-of-day, rain/wind states, environmental impact |
+| 18 | Mounts and Transportation | **NOT STARTED** | Rideable mount controller, mount/dismount, trail riding |
+| 19 | Character Progression | **PARTIAL** | Level/EXP bars exist; wire EXP gain, level-up stat growth & skill unlocks |
+| 20 | Economy and Merchants | **NOT STARTED** | Gold wallet in CharacterStore, Sunfall Hamlet Merchant shop UI |
+| 21 | Modern UI/UX | **COMPLETE (v1)** | Title screen, 3D CharSelect, 3D Loading Screen, Pause Menu, Mobile HUD |
+| 22 | Audio and Cinematics | **PARTIAL** | Procedural CombatSFXBank + Slime WAVs; add ambient music & biome audio |
+| 23 | Saving and World Persistence | **COMPLETE (v1)** | `CharacterStore` JSON persistence for slots, equipment, flags, discovery, dungeon |
+| 24 | Optimization and Final QA | **ONGOING** | 3-tier `QualitySettings`, LODs, headless & Metal 4.0 GPU QA per phase |

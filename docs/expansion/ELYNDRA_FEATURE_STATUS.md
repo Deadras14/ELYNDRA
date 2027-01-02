@@ -1,0 +1,13 @@
+# ELYNDRA — Feature Status Matrix
+
+| Category | Feature | Status | Verified Scene / Test |
+|---|---|---|---|
+| Core | Main Menu, 3D CharSelect, 3D Loading Screen (100% finish) | Working | `main_menu.tscn`, `loading_screen.tscn` |
+| Movement | Walk / Run / Sprint / Jump / Roll-Land / Dodge | Working | `verdant_reach.tscn` |
+| Movement | Crouch & Stealth movement | Pending (Phase 1) | Clips ready in `ELYNDRA_MIXAMO_LIB.glb` |
+| Traversal | Climbing, Ledge Mantle & 3D Aetherwing Mantle Glider | Working | `test_phase7_traversal.gd` (33/33) |
+| Traversal | Gameplay Water Swimming | Pending (Phase 2) | Clips ready (`mixamo/swimming_to_edge`) |
+| Combat | Dragon Sword, Combos, Block, 3 Elemental Skills, 7 VFX Addons | Working | `test_phase4_combat.gd`, `test_phase6_vfx_and_monsters.gd` |
+| Enemies & Boss | Slime, Goblin, Scout, Stone Sentinel, 4.32m Demon Lord Boss | Working | `test_phase7_world_boss_perf.gd` (21/21) |
+| Dungeon | 8-Room Hollowlight Sanctum (2 Puzzles, Hazards, Guardian, Reward) | Working | `test_phase8_hollowlight_sanctum.gd` (21/21) |
+| World RPG | Physics Interaction, NPCs, Cooking, Gathering, Weather, Mounts, Shop | Pending (Phases 5–20) | Scheduled sequentially |

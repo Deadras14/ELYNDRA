@@ -1,45 +1,80 @@
 class_name QualitySettings
 extends RefCounted
 
-## Runtime visual quality profiles for Android/iOS vs Desktop.
-## Controls actual rendering & density parameters (grass MultiMesh count,
-## directional shadow distance, glow intensity, and water shader tier).
+## 3-Tier Mobile & Desktop Graphics Presets:
+## - PERFORMANCE: 30 FPS fallback / low-end mobile (reduced shadows, vegetation, particles, VFX cap)
+## - BALANCED (alias MOBILE_BALANCED): standard mobile 30-60 FPS target
+## - HIGH (alias HIGH_QUALITY): flagship mobile / desktop visual fidelity
 
-enum Profile { MOBILE_BALANCED, HIGH_QUALITY }
+enum Profile {
+	PERFORMANCE = 0,
+	BALANCED = 1,
+	HIGH = 2,
+	MOBILE_BALANCED = 1,
+	HIGH_QUALITY = 2,
+}
 
-static var active_profile: Profile = Profile.HIGH_QUALITY
+static var active_profile: Profile = Profile.HIGH
 
 
 static func detect_default_profile() -> Profile:
 	if OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios"):
-		active_profile = Profile.MOBILE_BALANCED
+		active_profile = Profile.BALANCED
 	else:
-		active_profile = Profile.HIGH_QUALITY
+		active_profile = Profile.HIGH
 	return active_profile
 
 
 static func set_profile(profile: Profile) -> void:
 	active_profile = profile
+	if active_profile == Profile.PERFORMANCE:
+		Engine.max_fps = 30
+	else:
+		Engine.max_fps = 0
 
 
 static func get_profile_name() -> String:
-	return "Mobile Balanced" if active_profile == Profile.MOBILE_BALANCED else "High Quality"
+	match active_profile:
+		Profile.PERFORMANCE:
+			return "Performance (30 FPS)"
+		Profile.BALANCED:
+			return "Balanced"
+		_:
+			return "High"
 
 
 static func get_grass_density_scale() -> float:
-	return 0.45 if active_profile == Profile.MOBILE_BALANCED else 1.0
+	match active_profile:
+		Profile.PERFORMANCE:
+			return 0.28
+		Profile.BALANCED:
+			return 0.55
+		_:
+			return 1.0
 
 
 static func get_shadow_max_distance() -> float:
-	return 45.0 if active_profile == Profile.MOBILE_BALANCED else 85.0
+	match active_profile:
+		Profile.PERFORMANCE:
+			return 32.0
+		Profile.BALANCED:
+			return 48.0
+		_:
+			return 85.0
 
 
 static func get_glow_intensity() -> float:
-	return 0.16 if active_profile == Profile.MOBILE_BALANCED else 0.25
+	match active_profile:
+		Profile.PERFORMANCE:
+			return 0.10
+		Profile.BALANCED:
+			return 0.16
+		_:
+			return 0.24
 
 
 static func use_depth_water_shader() -> bool:
-	return active_profile == Profile.HIGH_QUALITY
+	return active_profile == Profile.HIGH
 
 
 static func use_ssao() -> bool:
@@ -47,8 +82,30 @@ static func use_ssao() -> bool:
 
 
 static func get_ambient_particle_count() -> int:
-	return 10 if active_profile == Profile.MOBILE_BALANCED else 20
+	match active_profile:
+		Profile.PERFORMANCE:
+			return 6
+		Profile.BALANCED:
+			return 12
+		_:
+			return 24
 
 
 static func get_undergrowth_visibility_end() -> float:
-	return 28.0 if active_profile == Profile.MOBILE_BALANCED else 46.0
+	match active_profile:
+		Profile.PERFORMANCE:
+			return 20.0
+		Profile.BALANCED:
+			return 30.0
+		_:
+			return 48.0
+
+
+static func get_max_concurrent_vfx() -> int:
+	match active_profile:
+		Profile.PERFORMANCE:
+			return 4
+		Profile.BALANCED:
+			return 6
+		_:
+			return 8

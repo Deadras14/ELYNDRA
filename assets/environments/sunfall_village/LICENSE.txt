@@ -1,0 +1,31 @@
+Sunfall Mill - Free Game Asset License v1
+Stylized 3D Village Asset Pack | Release 1.1
+
+The creator distributing this pack grants you a non-exclusive license to
+use the 31 GLB models, embedded textures, terrain atlas and associated
+data under the terms below. The same terms apply whether you download for free or choose to pay.
+No royalties or credit are required.
+
+You may
+- Use these graphics in personal and commercial games.
+- Edit, recolor, resize and combine them for your games.
+- Distribute the original or modified graphics as part of a finished
+  game, including a game you sell.
+- Show the graphics publicly, including in screenshots, trailers and
+  posts about your game.
+
+You may not
+- Share, sell or redistribute these files as standalone assets, whether
+  unchanged or modified.
+- Repackage them in another asset pack, downloadable art library,
+  template or other resource intended for reuse by others.
+- Claim authorship of the original art.
+
+For example, you may sell a game that uses the watermill. You may not
+give away a modified wheel model as a separate download.
+
+The preview images, recordings and HTML catalog are for demonstration.
+Ownership of the original assets stays with the rights holder.
+
+Optional credit
+Sunfall Mill - Stylized 3D Village Asset Pack (itch.io)

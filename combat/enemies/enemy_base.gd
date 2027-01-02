@@ -34,6 +34,8 @@ signal defeated(enemy: EnemyBase)
 @export var body_height: float = 1.85
 @export var model_scale: float = 1.0
 @export var hitbox_size: Vector3 = Vector3(1.5, 1.4, 2.2)
+@export var territory_radius: float = 18.0
+@export var region_name: String = "Forest of Clearing"
 
 const NON_LOOPING_ANIMS: Array[String] = ["ANIM_ALERT", "ANIM_TELEGRAPH", "ANIM_ATTACK", "ANIM_HURT", "ANIM_DEFEATED"]
 const INTERRUPTIBLE_STATES: Array[String] = ["idle", "patrol", "detect", "chase", "telegraph", "recovery"]
@@ -62,9 +64,13 @@ var _hit_flash_timer: float = 0.0
 var _mesh_instances: Array[MeshInstance3D] = []
 var _flash_material: StandardMaterial3D
 var _gravity: float = 24.0
+var home_position: Vector3 = Vector3.ZERO
+var _ai_tier_accum: float = 0.0
+var _returning_home: bool = false
 
 
 func _ready() -> void:
+	home_position = global_position
 	collision_layer = 1
 	collision_mask = 1
 	add_to_group("enemies")
@@ -254,6 +260,37 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= _gravity * delta
 
 	if state_machine != null:
+		# Distance-tiered AI update for mobile CPU optimization (full rate near player, throttled far away)
+		var dist_to_player: float = distance_to_target()
+		if dist_to_player > 42.0 and not _engaged:
+			_ai_tier_accum += delta
+			if _ai_tier_accum < 0.25:
+				return
+			delta = _ai_tier_accum
+			_ai_tier_accum = 0.0
+		elif dist_to_player > 24.0 and not _engaged:
+			_ai_tier_accum += delta
+			if _ai_tier_accum < 0.10:
+				return
+			delta = _ai_tier_accum
+			_ai_tier_accum = 0.0
+		else:
+			_ai_tier_accum = 0.0
+
+		# Territory leash: return home cleanly if chased outside assigned region boundary
+		if _engaged and not _is_defeated and global_position.distance_to(home_position) > territory_radius:
+			_returning_home = true
+			set_engaged(false)
+			CombatSlotManager.release_slot(get_instance_id())
+			state_machine.transition_to("patrol")
+		elif _returning_home:
+			if global_position.distance_to(home_position) <= 2.5:
+				_returning_home = false
+			else:
+				steer_toward(home_position, patrol_speed * 1.15, delta)
+				play_anim("ANIM_PATROL", 0.12)
+				return
+
 		state_machine.physics_step(delta)
 
 	move_and_slide()
@@ -328,14 +365,20 @@ func face_position(world_pos: Vector3, delta: float) -> void:
 
 
 func steer_toward(world_pos: Vector3, speed: float, delta: float) -> void:
+	var goal_pos: Vector3 = world_pos
+	# Use radial combat slot positioning when pursuing the active player target so enemies never stack
+	var t: Node3D = get_target()
+	if _engaged and t != null and world_pos.distance_squared_to(t.global_position) < 0.5:
+		goal_pos = CombatSlotManager.get_combat_position(self, t, preferred_attack_distance)
+
 	var desired_dir: Vector3 = Vector3.ZERO
 	var use_nav: bool = false
 	if nav_agent != null:
 		var map_rid: RID = nav_agent.get_navigation_map()
 		if map_rid.is_valid() and NavigationServer3D.map_get_iteration_id(map_rid) > 0:
-			if _last_nav_target.distance_squared_to(world_pos) > 0.1225:
-				_last_nav_target = world_pos
-				nav_agent.target_position = world_pos
+			if _last_nav_target.distance_squared_to(goal_pos) > 0.25:
+				_last_nav_target = goal_pos
+				nav_agent.target_position = goal_pos
 			if not nav_agent.is_navigation_finished():
 				var next_pt: Vector3 = nav_agent.get_next_path_position()
 				desired_dir = next_pt - global_position
@@ -343,7 +386,7 @@ func steer_toward(world_pos: Vector3, speed: float, delta: float) -> void:
 				use_nav = desired_dir.length_squared() > 0.01
 
 	if not use_nav:
-		desired_dir = world_pos - global_position
+		desired_dir = goal_pos - global_position
 		desired_dir.y = 0.0
 
 	if desired_dir.length_squared() > 0.01:
@@ -500,10 +543,12 @@ func disable_for_defeat() -> void:
 	if _body_col != null:
 		_body_col.set_deferred("disabled", true)
 	set_engaged(false)
+	CombatSlotManager.release_slot(get_instance_id())
 	defeated.emit(self)
 
 
 func _exit_tree() -> void:
+	CombatSlotManager.release_slot(get_instance_id())
 	_slow_timer = 0.0
 	_move_speed_mult = 1.0
 	_set_flash_active(false)

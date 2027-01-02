@@ -10,6 +10,8 @@ const NATURE_DIR := "res://assets/environments/stylized_nature/"
 const FOREST_DIR := "res://assets/environments/forgotten_forest/"
 const RUINS_DIR := "res://assets/models/ruins/mossback_ruins/"
 const VERDANT_DIR := "res://assets/environments/verdant_reach/"
+const SUNFALL_DIR := "res://assets/environments/sunfall_village/"
+const HAND_PAINTED_DIR := "res://assets/environments/hand_painted_ruins/"
 const STYLIZED_GRASS_MESH_PATH := "res://assets/models/vegetation/stylized_grass/grass.glb"
 const STYLIZED_GRASS_SHADER_PATH := "res://shaders/stylized/elyndra_grass.gdshader"
 const GROUND_SHADER_PATH := "res://assets/shaders/forest_ground.gdshader"
@@ -72,6 +74,7 @@ func _ready() -> void:
 	_setup_environment()
 	_build_terrain_and_brook()
 	_build_landmarks_and_foliage()
+	_build_sunfall_hamlet_and_boss_sanctum()
 	_build_traversal_course()
 	_build_interactables()
 	_build_navigation_and_encounter()
@@ -252,8 +255,9 @@ func _sample_height(x: float, z: float) -> float:
 	var shrine_flat: float = 1.0 - smoothstep(6.0, 14.0, Vector2(x, z + 24.0).length())
 	var hollow_flat: float = 1.0 - smoothstep(4.5, 9.5, Vector2(x + 24.0, z + 4.0).length())
 	var watchpost_flat: float = 1.0 - smoothstep(5.5, 11.0, Vector2(x - 16.0, z + 2.0).length())
+	var boss_arena_flat: float = 1.0 - smoothstep(9.0, 14.5, Vector2(x - 24.0, z + 23.0).length())
 	var trail_flat: float = (1.0 - smoothstep(2.2, 5.2, absf(x - _trail_center_x(z)))) if (z > -26.0 and z < 24.0) else 0.0
-	var flatten: float = clampf(maxf(maxf(arrival_flat, shrine_flat), maxf(maxf(hollow_flat, watchpost_flat), trail_flat)), 0.0, 1.0)
+	var flatten: float = clampf(maxf(maxf(arrival_flat, shrine_flat), maxf(maxf(hollow_flat, watchpost_flat), maxf(boss_arena_flat, trail_flat))), 0.0, 1.0)
 
 	# Elevated northern shrine terrace (+1.2m gentle ramp from z = -12 to z = -19)
 	var shrine_terrace: float = smoothstep(-10.0, -18.5, z) * (1.0 - smoothstep(11.0, 19.0, absf(x))) * 1.15
@@ -606,6 +610,55 @@ func _make_interact_sphere(radius: float = 2.0, y_center: float = 1.0) -> Collis
 	return cs
 
 
+func _build_sunfall_hamlet_and_boss_sanctum() -> void:
+	## Phase 7 Integrated Field Assets:
+	## 1. Sunfall Outpost Hamlet (Forest of Clearing — Sunfall Mill Stylized 3D Village GLBs)
+	## 2. Ancient Ruins Archways (Hand-Painted Ruins GLBs)
+	## 3. Dedicated Corrupted Boss Sanctum Arena (North-East at 24.0, -23.0 — Hand-Painted Crystal Spires & Cliffs)
+	var region_root := Node3D.new()
+	region_root.name = "IntegratedWorldRegions"
+	add_child(region_root)
+
+	# 1. Sunfall Hamlet (Forest of Clearing — riverside cottages, watermill, well, market stall, hay cart)
+	_place_prop(SUNFALL_DIR + "watermill.glb", "SunfallWatermill", Vector2(-11.4, 17.8), 78.0, 1.15, "convex")
+	_place_prop(SUNFALL_DIR + "amber-cottage.glb", "SunfallAmberCottage", Vector2(-6.8, 16.2), 24.0, 1.05, "convex")
+	_place_prop(SUNFALL_DIR + "village-well.glb", "SunfallVillageWell", Vector2(-3.2, 16.5), 10.0, 1.0, "convex")
+	_place_prop(SUNFALL_DIR + "market-stall.glb", "SunfallMarketStall", Vector2(5.8, 17.5), -32.0, 1.05, "convex")
+	_place_prop(SUNFALL_DIR + "hay-cart.glb", "SunfallHayCart", Vector2(7.6, 20.8), 18.0, 1.0, "convex")
+	_place_prop(SUNFALL_DIR + "teal-cottage.glb", "SunfallTealCottage", Vector2(9.2, 15.2), -55.0, 1.05, "convex")
+
+	# 2. Ancient Ruins Gateway Arches framing Northern Shrine approach
+	_place_prop(HAND_PAINTED_DIR + "Ruin_Arch_Intact.glb", "AncientRuinsArchNorth", Vector2(-4.8, -12.5), 15.0, 1.35, "convex")
+	_place_prop(HAND_PAINTED_DIR + "Ruin_Arch_Broken.glb", "AncientRuinsArchWest", Vector2(-9.5, -16.8), -40.0, 1.25, "convex")
+	_place_prop(HAND_PAINTED_DIR + "Ruin_Altar.glb", "AncientRuinsAltar", Vector2(-7.8, -18.5), 20.0, 1.10, "convex")
+
+	# 3. Dedicated Corrupted Boss Sanctum Arena (Center: 24.0, -23.0, clear 11m combat ring)
+	var arena_center := Vector2(24.0, -23.0)
+	_place_prop(HAND_PAINTED_DIR + "Crystal_Outcrop_Arch.glb", "BossArenaEntranceArch", Vector2(14.5, -19.5), -58.0, 1.65, "convex")
+	var ring_spires: Array = [
+		[Vector2(24.0, -33.5), 0.0, 1.85],
+		[Vector2(33.5, -26.5), -65.0, 1.75],
+		[Vector2(32.5, -15.5), -120.0, 1.65],
+		[Vector2(15.5, -29.5), 55.0, 1.70],
+	]
+	for idx in range(ring_spires.size()):
+		var sp: Array = ring_spires[idx]
+		_place_prop(HAND_PAINTED_DIR + "Crystal_Spire_Large.glb", "BossArenaCrystalSpire_%d" % idx, sp[0] as Vector2, float(sp[1]), float(sp[2]), "convex")
+	_place_prop(HAND_PAINTED_DIR + "Crystal_Cluster_Medium_B.glb", "BossArenaClusterA", Vector2(18.0, -14.2), 25.0, 1.35, "convex")
+	_place_prop(HAND_PAINTED_DIR + "Crystal_Cluster_Medium_A.glb", "BossArenaClusterB", Vector2(29.5, -31.0), -30.0, 1.40, "convex")
+	_place_prop(HAND_PAINTED_DIR + "Rock_Boulder_Angular.glb", "BossArenaBoulderA", Vector2(34.5, -21.0), 40.0, 1.80, "convex")
+	_place_prop(HAND_PAINTED_DIR + "Rock_Arch_Natural.glb", "OverlookNaturalArch", Vector2(-18.5, 4.5), 18.0, 1.35, "convex")
+
+	# Atmospheric crimson boss sanctum beacon light (mobile-safe single OmniLight3D)
+	var sanctum_light := OmniLight3D.new()
+	sanctum_light.name = "BossSanctumGlow"
+	sanctum_light.light_color = Color("#ff5a36")
+	sanctum_light.light_energy = 1.6
+	sanctum_light.omni_range = 16.0
+	sanctum_light.position = Vector3(arena_center.x, _sample_height(arena_center.x, arena_center.y) + 2.8, arena_center.y)
+	region_root.add_child(sanctum_light)
+
+
 func _build_traversal_course() -> void:
 	## Phase 7 Authored Traversal Route: Warden's Overlook (Climb -> Ledge Mantle -> Aetherwing Glide)
 	## Positioned on the western ridge overlooking Whispering Brook (x = -19.5, z = 11.5).
@@ -914,16 +967,16 @@ func _build_interactables() -> void:
 
 
 func _build_navigation_and_encounter() -> void:
-	# Lightweight baked NavigationMesh covering the Sunken Watchpost encounter pocket
+	# Region-wide NavigationMesh covering Forest of Clearing, Watchpost, Ancient Ruins & Corrupted Boss Sanctum
 	var nav_region := NavigationRegion3D.new()
 	nav_region.name = "WatchpostNavRegion"
 	var nav_mesh := NavigationMesh.new()
-	var y_wp: float = _sample_height(16.0, -2.0)
+	var y_wp: float = _sample_height(8.0, -6.0)
 	nav_mesh.vertices = PackedVector3Array([
-		Vector3(7.0, y_wp, -11.0),
-		Vector3(24.0, y_wp, -11.0),
-		Vector3(24.0, y_wp, 8.0),
-		Vector3(7.0, y_wp, 8.0),
+		Vector3(-28.0, y_wp, -35.0),
+		Vector3(36.0, y_wp, -35.0),
+		Vector3(36.0, y_wp, 24.0),
+		Vector3(-28.0, y_wp, 24.0),
 	])
 	nav_mesh.add_polygon(PackedInt32Array([0, 1, 2]))
 	nav_mesh.add_polygon(PackedInt32Array([0, 2, 3]))
@@ -955,8 +1008,9 @@ func _build_navigation_and_encounter() -> void:
 	_spawn_world_enemy(SENTINEL_SCENE_PATH, "ShrineStoneSentinel", Vector2(-6.5, -15.0), [
 		Vector2(-8.0, -14.0), Vector2(-5.0, -16.5)
 	])
-	var boss_inst: EnemyBase = _spawn_world_enemy(BOSS_SCENE_PATH, "SanctumInfernalDemonLord", Vector2(18.0, -18.5), [
-		Vector2(16.0, -17.0), Vector2(20.5, -20.0)
+	# Dedicated Corrupted Boss Sanctum (North-East Arena at 24.0, -23.0 — separated from forest paths)
+	var boss_inst: EnemyBase = _spawn_world_enemy(BOSS_SCENE_PATH, "SanctumInfernalDemonLord", Vector2(24.0, -23.0), [
+		Vector2(22.0, -21.5), Vector2(26.0, -24.5)
 	])
 	if boss_inst is InfernalDemonLordBoss:
 		_boss = boss_inst as InfernalDemonLordBoss

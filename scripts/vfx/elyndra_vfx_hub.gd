@@ -74,7 +74,7 @@ func _get_scene(path: String) -> PackedScene:
 
 
 func spawn_kroma(effect_path: String, parent: Node, world_pos: Vector3, vfx_scale: float = 1.0, tint: Color = Color.WHITE, yaw_rad: float = 0.0) -> Node3D:
-	if parent == null or _active_one_shots >= MAX_CONCURRENT_ONE_SHOTS:
+	if parent == null or _active_one_shots >= QualitySettings.get_max_concurrent_vfx():
 		return null
 	var ps: PackedScene = _get_scene(effect_path)
 	if ps == null:

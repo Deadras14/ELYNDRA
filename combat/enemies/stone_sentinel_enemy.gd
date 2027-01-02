@@ -7,11 +7,13 @@ extends EnemyBase
 func _init() -> void:
 	enemy_name = "Stone Sentinel"
 	model_path = "res://assets/enemies/stone_sentinel/StoneSentinel.scn"
-	max_health = 145.0
+	max_health = 165.0
 	detection_range = 10.5
-	lose_aggro_range = 16.0
-	attack_range = 2.8
-	preferred_attack_distance = 2.2
+	lose_aggro_range = 15.0
+	territory_radius = 14.0
+	region_name = "Ancient Ruins"
+	attack_range = 3.0
+	preferred_attack_distance = 2.4
 	patrol_speed = 1.65
 	chase_speed = 3.25
 	attack_damage = 22.0
@@ -19,9 +21,10 @@ func _init() -> void:
 	telegraph_duration = 0.80
 	attack_cooldown = 1.55
 	hurt_cooldown = 1.15
-	body_radius = 0.62
-	body_height = 2.25
-	hitbox_size = Vector3(2.0, 1.7, 2.5)
+	model_scale = 1.15
+	body_radius = 0.72
+	body_height = 2.65
+	hitbox_size = Vector3(2.3, 1.9, 2.8)
 	strip_hips_root_motion = true
 	anim_map = {
 		"ANIM_IDLE": "A000_Idle",

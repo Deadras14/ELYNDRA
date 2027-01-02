@@ -27,6 +27,15 @@ var _player_mp_bar: ProgressBar
 var _player_exp_bar: ProgressBar
 
 var _minimap_panel: PanelContainer
+var _minimap_canvas: Control
+var _minimap_atlas_tex: Texture2D
+var _minimap_player_tex: Texture2D
+var _minimap_waystone_tex: Texture2D
+var _minimap_quest_tex: Texture2D
+var _minimap_boss_tex: Texture2D
+var _minimap_zoom: float = 1.65
+var _minimap_rotate_with_camera: bool = false
+var _minimap_mode_btn: Button
 var _minimap_player_dot: ColorRect
 var _minimap_enemy_dot: ColorRect
 var _minimap_dummy_dot: ColorRect
@@ -565,43 +574,67 @@ func _build_minimap_and_quest() -> void:
 	_minimap_panel.add_theme_stylebox_override("panel", _make_fantasy_panel_style(GOLD_BORDER, 14, 2))
 	add_child(_minimap_panel)
 
+	_minimap_atlas_tex = load("res://assets/ui/world_map/verdant_reach_atlas.png") as Texture2D
+	_minimap_player_tex = load("res://assets/ui/world_map/markers/player.png") as Texture2D
+	_minimap_waystone_tex = load("res://assets/ui/world_map/markers/waypoint.png") as Texture2D
+	_minimap_quest_tex = load("res://assets/ui/world_map/markers/quest-available.png") as Texture2D
+	_minimap_boss_tex = load("res://assets/ui/world_map/markers/boss.png") as Texture2D
+
 	var canvas := Control.new()
-	canvas.custom_minimum_size = Vector2(68.0, 68.0)
+	canvas.name = "LiveMinimapCanvas"
+	canvas.clip_contents = true
+	canvas.custom_minimum_size = Vector2(72.0, 72.0)
+	canvas.draw.connect(_draw_live_minimap)
 	_minimap_panel.add_child(canvas)
+	_minimap_canvas = canvas
 
-	var compass_tex: Texture2D = load(HUD_ART_DIR + "compass_minimap_frame.png") as Texture2D
-	if compass_tex != null:
-		var compass_rect := TextureRect.new()
-		compass_rect.name = "CompassFrameArt"
-		compass_rect.texture = compass_tex
-		compass_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		compass_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		compass_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-		compass_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		canvas.add_child(compass_rect)
+	# Compact Minimap Controls: Mode (N / R), Zoom, Expand World Map
+	_minimap_mode_btn = Button.new()
+	_minimap_mode_btn.name = "MinimapModeBtn"
+	_minimap_mode_btn.text = "N"
+	_minimap_mode_btn.focus_mode = Control.FOCUS_NONE
+	_minimap_mode_btn.position = Vector2(2.0, 2.0)
+	_minimap_mode_btn.size = Vector2(20.0, 18.0)
+	_minimap_mode_btn.add_theme_font_size_override("font_size", 9)
+	_minimap_mode_btn.add_theme_stylebox_override("normal", _make_fantasy_panel_style(GOLD_BORDER, 4, 1))
+	_minimap_mode_btn.pressed.connect(func() -> void:
+		_minimap_rotate_with_camera = not _minimap_rotate_with_camera
+		_minimap_mode_btn.text = "R" if _minimap_rotate_with_camera else "N"
+	)
+	canvas.add_child(_minimap_mode_btn)
 
-	var north_lbl := Label.new()
-	north_lbl.text = "N"
-	north_lbl.position = Vector2(29.0, -2.0)
-	north_lbl.add_theme_font_size_override("font_size", 10)
-	north_lbl.add_theme_color_override("font_color", GOLD_BORDER)
-	canvas.add_child(north_lbl)
+	var zoom_btn := Button.new()
+	zoom_btn.name = "MinimapZoomBtn"
+	zoom_btn.text = "+"
+	zoom_btn.focus_mode = Control.FOCUS_NONE
+	zoom_btn.position = Vector2(2.0, 52.0)
+	zoom_btn.size = Vector2(18.0, 18.0)
+	zoom_btn.add_theme_font_size_override("font_size", 9)
+	zoom_btn.add_theme_stylebox_override("normal", _make_fantasy_panel_style(GOLD_BORDER, 4, 1))
+	zoom_btn.pressed.connect(func() -> void:
+		_minimap_zoom = 2.4 if _minimap_zoom < 2.0 else 1.35
+		zoom_btn.text = "−" if _minimap_zoom > 2.0 else "+"
+	)
+	canvas.add_child(zoom_btn)
+
+	var expand_btn := Button.new()
+	expand_btn.name = "MinimapExpandBtn"
+	expand_btn.text = "M"
+	expand_btn.focus_mode = Control.FOCUS_NONE
+	expand_btn.position = Vector2(50.0, 52.0)
+	expand_btn.size = Vector2(20.0, 18.0)
+	expand_btn.add_theme_font_size_override("font_size", 9)
+	expand_btn.add_theme_stylebox_override("normal", _make_fantasy_panel_style(GOLD_BORDER, 4, 1))
+	expand_btn.pressed.connect(func() -> void: open_adventure_menu("Map"))
+	canvas.add_child(expand_btn)
 
 	_minimap_player_dot = ColorRect.new()
-	_minimap_player_dot.color = Color("#2ecc71")
-	_minimap_player_dot.size = Vector2(7.0, 7.0)
-	_minimap_player_dot.position = Vector2(30.5, 30.5)
+	_minimap_player_dot.visible = false
 	canvas.add_child(_minimap_player_dot)
-
 	_minimap_enemy_dot = ColorRect.new()
-	_minimap_enemy_dot.color = Color("#e74c3c")
-	_minimap_enemy_dot.size = Vector2(7.0, 7.0)
 	_minimap_enemy_dot.visible = false
 	canvas.add_child(_minimap_enemy_dot)
-
 	_minimap_dummy_dot = ColorRect.new()
-	_minimap_dummy_dot.color = Color("#f1c40f")
-	_minimap_dummy_dot.size = Vector2(6.0, 6.0)
 	_minimap_dummy_dot.visible = false
 	canvas.add_child(_minimap_dummy_dot)
 
@@ -970,26 +1003,62 @@ func show_notification(msg: String, duration: float = 2.2) -> void:
 
 
 func _update_minimap() -> void:
-	if _player == null or not is_instance_valid(_player) or _minimap_player_dot == null:
+	if _minimap_canvas != null and _player != null and is_instance_valid(_player):
+		_minimap_canvas.queue_redraw()
+
+
+func _draw_live_minimap() -> void:
+	if _minimap_canvas == null or _player == null or not is_instance_valid(_player):
 		return
-	var center := Vector2(41.0, 41.0)
-	var map_scale: float = 2.1
-	if _minimap_enemy_dot != null:
-		if _enemy != null and is_instance_valid(_enemy) and not _enemy.is_defeated():
-			var d: Vector3 = _enemy.global_position - _player.global_position
-			var p: Vector2 = center + Vector2(d.x, d.z) * map_scale
-			_minimap_enemy_dot.position = Vector2(clampf(p.x - 3.5, 4.0, 74.0), clampf(p.y - 3.5, 4.0, 74.0))
-			_minimap_enemy_dot.visible = true
-		else:
-			_minimap_enemy_dot.visible = false
-	if _minimap_dummy_dot != null:
-		if _dummy != null and is_instance_valid(_dummy):
-			var dd: Vector3 = _dummy.global_position - _player.global_position
-			var dp: Vector2 = center + Vector2(dd.x, dd.z) * map_scale
-			_minimap_dummy_dot.position = Vector2(clampf(dp.x - 3.0, 4.0, 74.0), clampf(dp.y - 3.0, 4.0, 74.0))
-			_minimap_dummy_dot.visible = true
-		else:
-			_minimap_dummy_dot.visible = false
+	var sz: Vector2 = _minimap_canvas.size
+	var center: Vector2 = sz * 0.5
+	var px: float = _player.global_position.x
+	var pz: float = _player.global_position.z
+	var atlas_side: float = 160.0 * _minimap_zoom
+	var px_per_m: float = atlas_side / 96.0
+	var rot_ang: float = 0.0
+	if _minimap_rotate_with_camera:
+		var cam_pivot: Node3D = _player.get_node_or_null("CameraPivot") as Node3D
+		if cam_pivot != null:
+			rot_ang = -cam_pivot.rotation.y
+
+	_minimap_canvas.draw_set_transform(center, rot_ang, Vector2.ONE)
+	if _minimap_atlas_tex != null:
+		var offset: Vector2 = Vector2(-(px + 48.0) * px_per_m, -(pz + 48.0) * px_per_m)
+		_minimap_canvas.draw_texture_rect(_minimap_atlas_tex, Rect2(offset, Vector2(atlas_side, atlas_side)), false)
+
+	# Nearby Waystones & Quest markers in exact world coordinates
+	var store: CharacterProfileStore = get_node_or_null("/root/CharacterStore") as CharacterProfileStore
+	if store != null:
+		var wp: Dictionary = store.ensure_world_progress(store.get_active_profile())
+		var unlocked_ws: Array = wp.get("unlocked_waystones", ["arrival_waystone"]) as Array
+		for loc_id in CharacterProfileStore.VERDANT_LOCATIONS.keys():
+			var info: Dictionary = CharacterProfileStore.VERDANT_LOCATIONS[loc_id] as Dictionary
+			if info.has("waystone_id") and unlocked_ws.has(str(info.get("waystone_id", ""))):
+				var lpos: Vector2 = info.get("pos", Vector2.ZERO) as Vector2
+				var rel: Vector2 = (lpos - Vector2(px, pz)) * px_per_m
+				if rel.length() < sz.x * 0.65 and _minimap_waystone_tex != null:
+					_minimap_canvas.draw_texture_rect(_minimap_waystone_tex, Rect2(rel - Vector2(6.0, 6.0), Vector2(12.0, 12.0)), false)
+		if not bool(wp.get("shrine_activated", false)) and _minimap_quest_tex != null:
+			var qrel: Vector2 = (Vector2(0.0, -21.5) - Vector2(px, pz)) * px_per_m
+			var qclamped: Vector2 = qrel.limit_length(sz.x * 0.42)
+			_minimap_canvas.draw_texture_rect(_minimap_quest_tex, Rect2(qclamped - Vector2(6.0, 6.0), Vector2(12.0, 12.0)), false)
+
+	# Live Enemy marker
+	if _enemy != null and is_instance_valid(_enemy) and not _enemy.is_defeated():
+		var erel: Vector2 = Vector2(_enemy.global_position.x - px, _enemy.global_position.z - pz) * px_per_m
+		if erel.length() < sz.x * 0.55:
+			if _minimap_boss_tex != null:
+				_minimap_canvas.draw_texture_rect(_minimap_boss_tex, Rect2(erel - Vector2(6.0, 6.0), Vector2(12.0, 12.0)), false)
+			else:
+				_minimap_canvas.draw_circle(erel, 3.5, HP_CRIMSON)
+
+	# Center Player direction marker
+	_minimap_canvas.draw_set_transform(center, 0.0, Vector2.ONE)
+	if _minimap_player_tex != null:
+		_minimap_canvas.draw_texture_rect(_minimap_player_tex, Rect2(Vector2(-7.0, -7.0), Vector2(14.0, 14.0)), false)
+	else:
+		_minimap_canvas.draw_circle(Vector2.ZERO, 4.0, HP_GREEN)
 
 
 func _on_ability_cast_started(ability: AbilityDefinition) -> void:

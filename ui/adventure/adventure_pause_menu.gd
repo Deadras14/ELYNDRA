@@ -12,6 +12,12 @@ signal menu_closed()
 const SLATE_BG := Color(0.05, 0.08, 0.11, 0.94)
 const GOLD_BORDER := Color("#c8a86b")
 const EMERALD_ACCENT := Color("#2ecc71")
+const ATLAS_TEX_PATH := "res://assets/ui/world_map/verdant_reach_atlas.png"
+const MARKER_DIR := "res://assets/ui/world_map/markers/"
+
+var _atlas_tex: Texture2D = null
+var _marker_textures: Dictionary = {}
+var _map_discovered_list: VBoxContainer = null
 
 var _player: PlayerController = null
 var _tab_buttons: Dictionary = {}
@@ -179,6 +185,12 @@ func _switch_tab(tab_id: String) -> void:
 
 # === TAB 1: INTERACTIVE WORLD MAP ===
 func _build_map_page(host: Control) -> void:
+	_atlas_tex = load(ATLAS_TEX_PATH) as Texture2D
+	for key in ["player", "waypoint", "quest-available", "quest-complete", "boss", "treasure-spot", "map-pin"]:
+		var t: Texture2D = load(MARKER_DIR + key + ".png") as Texture2D
+		if t != null:
+			_marker_textures[key] = t
+
 	var hbox := HBoxContainer.new()
 	hbox.name = "MapPage"
 	hbox.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -259,10 +271,20 @@ func _build_map_page(host: Control) -> void:
 
 	_map_detail_lbl = Label.new()
 	_map_detail_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_map_detail_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_map_detail_lbl.add_theme_font_size_override("font_size", 11)
+	_map_detail_lbl.add_theme_font_size_override("font_size", 10)
 	_map_detail_lbl.add_theme_color_override("font_color", Color(0.90, 0.92, 0.88))
 	dvbox.add_child(_map_detail_lbl)
+
+	var disc_hdr := Label.new()
+	disc_hdr.text = "DISCOVERED LOCATIONS"
+	disc_hdr.add_theme_font_size_override("font_size", 10)
+	disc_hdr.add_theme_color_override("font_color", GOLD_BORDER)
+	dvbox.add_child(disc_hdr)
+
+	_map_discovered_list = VBoxContainer.new()
+	_map_discovered_list.add_theme_constant_override("separation", 4)
+	_map_discovered_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	dvbox.add_child(_map_discovered_list)
 
 	_fast_travel_btn = _make_btn("MapFastTravelBtn", "Fast Travel to Waystone", true)
 	_fast_travel_btn.pressed.connect(_on_fast_travel_pressed)
@@ -271,7 +293,7 @@ func _build_map_page(host: Control) -> void:
 
 func _world_to_map(world_xz: Vector2) -> Vector2:
 	var c: Vector2 = _map_canvas.size * 0.5 + _map_pan
-	var scale_px: float = minf(_map_canvas.size.x, _map_canvas.size.y) / 86.0 * _map_zoom
+	var scale_px: float = minf(_map_canvas.size.x, _map_canvas.size.y) / 96.0 * _map_zoom
 	return c + world_xz * scale_px
 
 
@@ -279,37 +301,33 @@ func _draw_world_map() -> void:
 	if _map_canvas == null:
 		return
 	var sz: Vector2 = _map_canvas.size
-	var scale_px: float = minf(sz.x, sz.y) / 86.0 * _map_zoom
+	var map_side: float = minf(sz.x, sz.y) * _map_zoom
+	var tl: Vector2 = _world_to_map(Vector2(-48.0, -48.0))
+	var map_rect := Rect2(tl, Vector2(map_side, map_side))
 
-	# Subtle cartography grid
-	for g in range(-36, 40, 12):
-		var p1: Vector2 = _world_to_map(Vector2(float(g), -42.0))
-		var p2: Vector2 = _world_to_map(Vector2(float(g), 42.0))
-		_map_canvas.draw_line(p1, p2, Color(0.22, 0.34, 0.28, 0.28), 1.0)
-		var q1: Vector2 = _world_to_map(Vector2(-42.0, float(g)))
-		var q2: Vector2 = _world_to_map(Vector2(42.0, float(g)))
-		_map_canvas.draw_line(q1, q2, Color(0.22, 0.34, 0.28, 0.28), 1.0)
+	# 1. Handcrafted aged-parchment Verdant Reach Atlas (exact [-48..+48] bounds)
+	if _atlas_tex != null:
+		_map_canvas.draw_texture_rect(_atlas_tex, map_rect, false)
+	else:
+		_map_canvas.draw_rect(map_rect, Color(0.76, 0.68, 0.52))
 
-	# Whispering Brook river polyline
-	var brook_pts := PackedVector2Array()
-	for z in range(-36, 36, 4):
-		var bx: float = -14.0 + sin(float(z) * 0.10) * 2.2
-		brook_pts.append(_world_to_map(Vector2(bx, float(z))))
-	_map_canvas.draw_polyline(brook_pts, Color(0.26, 0.72, 0.76, 0.72), maxf(4.0 * _map_zoom, 2.0))
-
-	# Ancient Stone Trail polyline
-	var trail_pts := PackedVector2Array()
-	for z in range(-26, 24, 3):
-		var tx: float = sin(float(z) * 0.12) * 1.6
-		trail_pts.append(_world_to_map(Vector2(tx, float(z))))
-	_map_canvas.draw_polyline(trail_pts, Color(0.68, 0.56, 0.38, 0.78), maxf(3.0 * _map_zoom, 1.5))
-
-	# Draw ONLY discovered locations from CharacterStore
 	var store: CharacterProfileStore = _get_store()
 	var wp: Dictionary = store.ensure_world_progress(store.get_active_profile()) if store != null else {}
 	var disc: Array = wp.get("discovered_locations", ["arrival_clearing"]) as Array
 	var unlocked_ws: Array = wp.get("unlocked_waystones", ["arrival_waystone"]) as Array
 
+	# 2. Fog of War over undiscovered regions (soft aged-parchment cloud veil over unvisited landmarks)
+	for loc_key in CharacterProfileStore.VERDANT_LOCATIONS.keys():
+		var lid_u: String = String(loc_key)
+		if disc.has(lid_u):
+			continue
+		var uinfo: Dictionary = CharacterProfileStore.VERDANT_LOCATIONS[lid_u] as Dictionary
+		var ump: Vector2 = _world_to_map(uinfo.get("pos", Vector2.ZERO) as Vector2)
+		var fog_r: float = 52.0 * _map_zoom
+		_map_canvas.draw_circle(ump, fog_r, Color(0.14, 0.16, 0.15, 0.72))
+		_map_canvas.draw_circle(ump, fog_r * 0.68, Color(0.10, 0.12, 0.11, 0.84))
+
+	# 3. Draw discovered location markers using real licensed cartography icons
 	for loc_id in disc:
 		var lid: String = String(loc_id)
 		if not CharacterProfileStore.VERDANT_LOCATIONS.has(lid):
@@ -318,26 +336,39 @@ func _draw_world_map() -> void:
 		var mp: Vector2 = _world_to_map(info.get("pos", Vector2.ZERO) as Vector2)
 		var ltype: String = str(info.get("type", "landmark"))
 		var is_sel: bool = lid == _selected_loc_id
-		var col: Color = Color("#f4dc96")
-		if ltype == "waystone" or info.has("waystone_id"):
-			var ws_id: String = str(info.get("waystone_id", ""))
-			col = Color("#46ece0") if unlocked_ws.has(ws_id) else Color("#95a5a6")
-		elif ltype == "encounter":
-			col = Color("#e76f51")
 		if is_sel:
-			_map_canvas.draw_arc(mp, 12.0, 0.0, TAU, 24, Color("#ffe899"), 2.0)
-		_map_canvas.draw_circle(mp, 6.5, col)
+			_map_canvas.draw_arc(mp, 18.0, 0.0, TAU, 24, Color("#ffe899"), 2.5)
+			_map_canvas.draw_circle(mp, 16.0, Color(0.98, 0.88, 0.50, 0.22))
 
-	# Active Quest Marker (Forgotten Shrine if not yet completed)
-	if not bool(wp.get("shrine_activated", false)):
-		var qp: Vector2 = _world_to_map(Vector2(0.0, -21.5))
-		_map_canvas.draw_arc(qp, 9.0, 0.0, TAU, 16, Color("#ffd166"), 2.0)
+		var icon_key: String = "map-pin"
+		if info.has("waystone_id"):
+			var ws_id: String = str(info.get("waystone_id", ""))
+			icon_key = "waypoint" if unlocked_ws.has(ws_id) else "map-pin"
+		elif lid == "mossy_hollow":
+			icon_key = "treasure-spot"
+		elif ltype == "encounter":
+			icon_key = "boss"
+		var icon_tex: Texture2D = _marker_textures.get(icon_key) as Texture2D
+		if icon_tex != null:
+			_map_canvas.draw_texture_rect(icon_tex, Rect2(mp - Vector2(13.0, 13.0), Vector2(26.0, 26.0)), false)
+		else:
+			_map_canvas.draw_circle(mp, 6.5, Color("#f4dc96"))
 
-	# Live Player Marker
+	# 4. Active Quest Marker at Forgotten Shrine (if not yet awakened)
+	var quest_key: String = "quest-complete" if bool(wp.get("shrine_activated", false)) else "quest-available"
+	var q_tex: Texture2D = _marker_textures.get(quest_key) as Texture2D
+	var qp: Vector2 = _world_to_map(Vector2(0.0, -21.5)) + Vector2(14.0, -14.0)
+	if q_tex != null:
+		_map_canvas.draw_texture_rect(q_tex, Rect2(qp - Vector2(11.0, 11.0), Vector2(22.0, 22.0)), false)
+
+	# 5. Live Player Position Marker
 	if _player != null and is_instance_valid(_player):
 		var pp: Vector2 = _world_to_map(Vector2(_player.global_position.x, _player.global_position.z))
-		_map_canvas.draw_circle(pp, 5.5, EMERALD_ACCENT)
-		_map_canvas.draw_arc(pp, 8.0, 0.0, TAU, 16, Color.WHITE, 1.5)
+		var p_tex: Texture2D = _marker_textures.get("player") as Texture2D
+		if p_tex != null:
+			_map_canvas.draw_texture_rect(p_tex, Rect2(pp - Vector2(13.0, 13.0), Vector2(26.0, 26.0)), false)
+		else:
+			_map_canvas.draw_circle(pp, 6.0, EMERALD_ACCENT)
 
 
 func _on_map_gui_input(event: InputEvent) -> void:
@@ -354,6 +385,18 @@ func _on_map_gui_input(event: InputEvent) -> void:
 		var mm: InputEventMouseMotion = event as InputEventMouseMotion
 		_map_pan += mm.position - _map_last_drag
 		_map_last_drag = mm.position
+		_map_canvas.queue_redraw()
+	elif event is InputEventScreenTouch:
+		var st: InputEventScreenTouch = event as InputEventScreenTouch
+		if st.pressed:
+			_map_dragging = true
+			_map_last_drag = st.position
+			_try_select_map_location(st.position)
+		else:
+			_map_dragging = false
+	elif event is InputEventScreenDrag and _map_dragging:
+		var sd: InputEventScreenDrag = event as InputEventScreenDrag
+		_map_pan += sd.relative
 		_map_canvas.queue_redraw()
 
 
@@ -397,6 +440,25 @@ func _refresh_map() -> void:
 	]
 	_fast_travel_btn.disabled = not can_travel
 	_fast_travel_btn.text = "Fast Travel Here" if can_travel else "No Unlocked Waystone"
+
+	# Populate clickable Discovered Locations list
+	if _map_discovered_list != null:
+		for c in _map_discovered_list.get_children():
+			c.queue_free()
+		for lid_v in disc:
+			var lid_s: String = String(lid_v)
+			if not CharacterProfileStore.VERDANT_LOCATIONS.has(lid_s):
+				continue
+			var linfo: Dictionary = CharacterProfileStore.VERDANT_LOCATIONS[lid_s] as Dictionary
+			var lbtn: Button = _make_btn("MapLocBtn_" + lid_s, str(linfo.get("name", lid_s)), lid_s == _selected_loc_id)
+			lbtn.custom_minimum_size = Vector2(0.0, 24.0)
+			lbtn.add_theme_font_size_override("font_size", 10)
+			var pick_id: String = lid_s
+			lbtn.pressed.connect(func() -> void:
+				_selected_loc_id = pick_id
+				_refresh_map()
+			)
+			_map_discovered_list.add_child(lbtn)
 
 
 func _on_fast_travel_pressed() -> void:

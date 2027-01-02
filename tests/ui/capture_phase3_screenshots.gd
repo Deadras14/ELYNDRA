@@ -19,39 +19,26 @@ func _run() -> void:
 		store.discover_location("forgotten_shrine")
 		store.unlock_waystone("shrine_waystone")
 
-	# 1. Title Screen with Continue Adventure / New Adventure
-	var mm: Node = (load("res://scenes/ui/main_menu.tscn") as PackedScene).instantiate()
-	root.add_child(mm)
-	for _i in range(26):
-		await process_frame
-	var img_mm: Image = root.get_texture().get_image()
-	if img_mm != null:
-		img_mm.save_png("/Users/emerson/development/ELYNDRA/docs/ui_overhaul/screenshots/phase3_title_screen_1280x720.png")
-		print("SAVED: phase3_title_screen_1280x720.png")
-	mm.queue_free()
-	await process_frame
-
-	# 2. Full-Screen Adventure Pause Menu — World Map & Journal
 	var vr: VerdantReachRuntime = (load("res://scenes/world/verdant_reach.tscn") as PackedScene).instantiate() as VerdantReachRuntime
 	root.add_child(vr)
-	for _i in range(18):
+	for _i in range(24):
 		await process_frame
+
+	# 1. Gameplay HUD with new Live Parchment Minimap
+	var img_hud: Image = root.get_texture().get_image()
+	if img_hud != null:
+		img_hud.save_png("/Users/emerson/development/ELYNDRA/docs/ui_overhaul/screenshots/phase4_live_minimap_hud_1280x720.png")
+		print("SAVED: phase4_live_minimap_hud_1280x720.png")
+
+	# 2. Handcrafted Parchment World Map with Fog of War & Licensed Icons
 	var hud: CombatHUD = vr.get_node_or_null("CombatHUD") as CombatHUD
 	hud.open_adventure_menu("Map")
 	for _i in range(14):
 		await process_frame
 	var img_map: Image = root.get_texture().get_image()
 	if img_map != null:
-		img_map.save_png("/Users/emerson/development/ELYNDRA/docs/ui_overhaul/screenshots/phase3_world_map_1280x720.png")
-		print("SAVED: phase3_world_map_1280x720.png")
-
-	hud.open_adventure_menu("Journal")
-	for _i in range(12):
-		await process_frame
-	var img_j: Image = root.get_texture().get_image()
-	if img_j != null:
-		img_j.save_png("/Users/emerson/development/ELYNDRA/docs/ui_overhaul/screenshots/phase3_journal_1280x720.png")
-		print("SAVED: phase3_journal_1280x720.png")
+		img_map.save_png("/Users/emerson/development/ELYNDRA/docs/ui_overhaul/screenshots/phase4_parchment_world_map_1280x720.png")
+		print("SAVED: phase4_parchment_world_map_1280x720.png")
 
 	vr.queue_free()
 	await process_frame

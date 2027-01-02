@@ -236,6 +236,10 @@ func _default_world_progress() -> Dictionary:
 			"levels": {"ether_grip": 1, "echo_pulse": 1, "chrono_seal": 1, "rift_step": 1, "aether_sight": 1},
 			"selected": "ether_grip",
 		},
+		"completed_shrines": [],
+		"solved_puzzles": [],
+		"dungeon_keys": [],
+		"unlocked_doors": [],
 		"unlocked_waystones": ["arrival_waystone"],
 		"shrine_activated": false,
 		"relic_collected": false,
@@ -249,7 +253,7 @@ func ensure_world_progress(profile: Dictionary) -> Dictionary:
 	if not profile.has("world_progress") or not (profile["world_progress"] is Dictionary):
 		profile["world_progress"] = _default_world_progress()
 	var wp: Dictionary = profile["world_progress"] as Dictionary
-	for k in ["discovered_locations", "discovered_regions", "discovered_lore", "opened_chests", "exploration_milestones", "explored_cells", "custom_markers", "destroyed_props", "unlocked_waystones"]:
+	for k in ["discovered_locations", "discovered_regions", "discovered_lore", "opened_chests", "exploration_milestones", "explored_cells", "custom_markers", "destroyed_props", "completed_shrines", "solved_puzzles", "dungeon_keys", "unlocked_doors", "unlocked_waystones"]:
 		if not wp.has(k) or not (wp[k] is Array):
 			wp[k] = []
 	if not wp.has("mechanism_states") or not (wp["mechanism_states"] is Dictionary):
@@ -763,6 +767,121 @@ func set_selected_ancient_power(power_id: String) -> void:
 	ap["selected"] = power_id
 	wp["ancient_powers"] = ap
 	save_store()
+
+
+func is_shrine_completed(shrine_id: String) -> bool:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return false
+	var wp: Dictionary = ensure_world_progress(p)
+	return (wp.get("completed_shrines", []) as Array).has(shrine_id)
+
+
+func mark_shrine_completed(shrine_id: String) -> bool:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty() or shrine_id.is_empty():
+		return false
+	var wp: Dictionary = ensure_world_progress(p)
+	var arr: Array = wp.get("completed_shrines", []) as Array
+	if arr.has(shrine_id):
+		return false
+	arr.append(shrine_id)
+	wp["completed_shrines"] = arr
+	save_store()
+	world_progress_changed.emit(p)
+	return true
+
+
+func is_puzzle_solved(puzzle_id: String) -> bool:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return false
+	var wp: Dictionary = ensure_world_progress(p)
+	return (wp.get("solved_puzzles", []) as Array).has(puzzle_id)
+
+
+func mark_puzzle_solved(puzzle_id: String) -> bool:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty() or puzzle_id.is_empty():
+		return false
+	var wp: Dictionary = ensure_world_progress(p)
+	var arr: Array = wp.get("solved_puzzles", []) as Array
+	if arr.has(puzzle_id):
+		return false
+	arr.append(puzzle_id)
+	wp["solved_puzzles"] = arr
+	save_store()
+	world_progress_changed.emit(p)
+	return true
+
+
+func has_dungeon_key(key_id: String) -> bool:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return false
+	var wp: Dictionary = ensure_world_progress(p)
+	return (wp.get("dungeon_keys", []) as Array).has(key_id)
+
+
+func add_dungeon_key(key_id: String, key_name: String) -> bool:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty() or key_id.is_empty():
+		return false
+	var wp: Dictionary = ensure_world_progress(p)
+	var arr: Array = wp.get("dungeon_keys", []) as Array
+	if arr.has(key_id):
+		return false
+	arr.append(key_id)
+	wp["dungeon_keys"] = arr
+	add_item_to_active_inventory({
+		"id": key_id,
+		"name": key_name,
+		"slot": "key",
+		"rarity": "Uncommon",
+		"atk": 0, "def": 0, "hp": 0, "crit": 0,
+		"desc": "An ancient dungeon key that unlocks sealed sanctum doors.",
+	})
+	save_store()
+	world_progress_changed.emit(p)
+	return true
+
+
+func consume_dungeon_key(key_id: String) -> bool:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return false
+	var wp: Dictionary = ensure_world_progress(p)
+	var arr: Array = wp.get("dungeon_keys", []) as Array
+	if not arr.has(key_id):
+		return false
+	arr.erase(key_id)
+	wp["dungeon_keys"] = arr
+	save_store()
+	world_progress_changed.emit(p)
+	return true
+
+
+func is_door_unlocked(door_id: String) -> bool:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return false
+	var wp: Dictionary = ensure_world_progress(p)
+	return (wp.get("unlocked_doors", []) as Array).has(door_id)
+
+
+func mark_door_unlocked(door_id: String) -> bool:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty() or door_id.is_empty():
+		return false
+	var wp: Dictionary = ensure_world_progress(p)
+	var arr: Array = wp.get("unlocked_doors", []) as Array
+	if arr.has(door_id):
+		return false
+	arr.append(door_id)
+	wp["unlocked_doors"] = arr
+	save_store()
+	world_progress_changed.emit(p)
+	return true
 
 
 func add_exploration_exp(amount: int) -> int:

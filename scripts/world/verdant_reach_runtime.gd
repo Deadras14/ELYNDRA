@@ -82,6 +82,7 @@ func _ready() -> void:
 	_build_traversal_course()
 	_build_frostfall_and_hidden_locations()
 	_build_physics_puzzle_courtyard()
+	_build_phase7_shrines()
 	_build_interactables()
 	_build_navigation_and_encounter()
 	_spawn_player_and_hud()
@@ -1212,6 +1213,97 @@ func _build_physics_puzzle_courtyard() -> void:
 		r_node.position = Vector3(rune_trail[ridx].x, _sample_height(rune_trail[ridx].x, rune_trail[ridx].y) + 0.14, rune_trail[ridx].y)
 		r_node.visible = false
 		puz_root.add_child(r_node)
+
+
+func _build_phase7_shrines() -> void:
+	## Phase 7 — Two Standalone Ancient Shrines in Verdant Reach:
+	## 1. Sunbeam Mirror Sanctum (MirrorBeamPuzzle + 3-level PuzzleHintStone + ShrineTrialController)
+	## 2. Brook Sluice Trial (WaterRoutingPuzzle + 3-level PuzzleHintStone + ShrineTrialController)
+	var shrine_root := Node3D.new()
+	shrine_root.name = "Phase7AncientShrines"
+	add_child(shrine_root)
+
+	# --- SHRINE 1: THE SUNBEAM MIRROR SANCTUM (East Ridge x=14..20, z=-14..-8) ---
+	var mirror_puz := MirrorBeamPuzzle.new()
+	mirror_puz.name = "SunbeamMirrorPuzzle"
+	mirror_puz.puzzle_id = "puzzle_sunbeam_mirror"
+	mirror_puz.position = Vector3(14.0, _sample_height(14.0, -9.0), -9.0)
+	shrine_root.add_child(mirror_puz)
+
+	var mirror_shrine := ShrineTrialController.new()
+	mirror_shrine.name = "SunbeamMirrorShrine"
+	mirror_shrine.definition = ShrineDefinition.make_shrine(
+		"shrine_sunbeam_mirror", "Sunbeam Mirror Sanctum", "Clockwork Sanctum", "ashen_wastelands",
+		"Align the ancient mirror pedestal to focus the golden beam into the crystal receiver.",
+		"sunbeam_prism_crest", "Sunbeam Prism Crest", 50
+	)
+	mirror_shrine.position = Vector3(19.0, _sample_height(19.0, -16.5), -16.5)
+	shrine_root.add_child(mirror_shrine)
+	if mirror_puz.is_solved:
+		mirror_shrine.notify_trial_solved()
+	mirror_puz.puzzle_solved.connect(func(_pid: String) -> void:
+		mirror_shrine.notify_trial_solved()
+		if _combat_hud != null:
+			_combat_hud.show_discovery_banner("SUNBEAM SANCTUM AWAKENED", "Claim your blessing at the Shrine Altar!", Color("#ffe58f"), 3.4)
+	)
+	mirror_shrine.shrine_completed.connect(func(_sid: String, rew: Dictionary) -> void:
+		if _combat_hud != null:
+			_combat_hud.show_discovery_banner("SHRINE COMPLETED!", "Claimed %s (+%d EXP)" % [str(rew.get("name", "")), int(rew.get("exp", 50))], Color("#46ece0"), 3.6)
+	)
+
+	var mirror_hint := PuzzleHintStone.new()
+	mirror_hint.name = "SunbeamHintStone"
+	mirror_hint.puzzle_title = "Sunbeam Mirror Sanctum"
+	mirror_hint.hint_level_1 = "Sunlight strikes the central mirror but misses the northern crystal."
+	mirror_hint.hint_level_2 = "Interact with the Sunbeam Mirror pedestal to turn its reflective face."
+	mirror_hint.hint_level_3 = "Rotate the mirror twice (90 degrees total) to bounce the golden beam north into the crystal receiver."
+	mirror_hint.position = Vector3(13.2, _sample_height(13.2, -11.5), -11.5)
+	mirror_hint.hint_revealed.connect(func(_lvl: int, htxt: String) -> void:
+		if _combat_hud != null:
+			_combat_hud.show_notification(htxt, 4.0)
+	)
+	shrine_root.add_child(mirror_hint)
+
+	# --- SHRINE 2: THE BROOK SLUICE TRIAL (Whispering Brook Bank x=-10.5, z=-10.5) ---
+	var water_puz := WaterRoutingPuzzle.new()
+	water_puz.name = "BrookSluicePuzzle"
+	water_puz.puzzle_id = "puzzle_brook_sluice"
+	water_puz.position = Vector3(-10.5, _sample_height(-10.5, -10.5), -10.5)
+	shrine_root.add_child(water_puz)
+
+	var sluice_shrine := ShrineTrialController.new()
+	sluice_shrine.name = "BrookSluiceShrine"
+	sluice_shrine.definition = ShrineDefinition.make_shrine(
+		"shrine_brook_sluice", "Brook Sluice Trial", "Resonance Sanctum", "whispering_marshes",
+		"Open the ancient hydraulic sluice valve to refill the stone reservoir.",
+		"tidekeeper_seal", "Tidekeeper's Seal", 50
+	)
+	sluice_shrine.position = Vector3(-6.2, _sample_height(-6.2, -12.0), -12.0)
+	shrine_root.add_child(sluice_shrine)
+	if water_puz.is_solved:
+		sluice_shrine.notify_trial_solved()
+	water_puz.reservoir_filled.connect(func(_pid: String) -> void:
+		sluice_shrine.notify_trial_solved()
+		if _combat_hud != null:
+			_combat_hud.show_discovery_banner("RESERVOIR RESTORED", "Claim your blessing at the Brook Sluice Altar!", Color("#46ece0"), 3.4)
+	)
+	sluice_shrine.shrine_completed.connect(func(_sid: String, rew: Dictionary) -> void:
+		if _combat_hud != null:
+			_combat_hud.show_discovery_banner("SHRINE COMPLETED!", "Claimed %s (+%d EXP)" % [str(rew.get("name", "")), int(rew.get("exp", 50))], Color("#46ece0"), 3.6)
+	)
+
+	var sluice_hint := PuzzleHintStone.new()
+	sluice_hint.name = "BrookSluiceHintStone"
+	sluice_hint.puzzle_title = "Brook Sluice Trial"
+	sluice_hint.hint_level_1 = "The stone reservoir stands dry beside Whispering Brook."
+	sluice_hint.hint_level_2 = "A bronze wheel controls the western aqueduct sluice gate."
+	sluice_hint.hint_level_3 = "Interact with the Sluice Valve [E] to channel brook water into the basin."
+	sluice_hint.position = Vector3(-12.5, _sample_height(-12.5, -12.5), -12.5)
+	sluice_hint.hint_revealed.connect(func(_lvl: int, htxt: String) -> void:
+		if _combat_hud != null:
+			_combat_hud.show_notification(htxt, 4.0)
+	)
+	shrine_root.add_child(sluice_hint)
 
 
 func _build_interactables() -> void:

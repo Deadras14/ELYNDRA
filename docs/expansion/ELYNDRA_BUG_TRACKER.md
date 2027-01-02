@@ -15,3 +15,4 @@
 - **`CompassHUD.get_heading_degrees()` stale before first `_process` frame** (Phase 4): Extracted `_update_heading()` and called it on both `_process()` and `get_heading_degrees()` so heading queries are always live.
 - **`InteractableProp` shadowing `Area3D.priority` & `HurtboxComponent` wiring in `DestructibleProp3D`** (Phase 5): Renamed to `interact_priority` and assigned `HurtboxComponent.team/owner_node/health_component` directly with `DamageInfo.create()`.
 - **VFX `global_position` set before `add_child()` in Echo Pulse / Rift Step** (Phase 6): Reordered `add_child()` before setting `global_position` to eliminate `!is_inside_tree()` warnings.
+- **`MirrorBeamPuzzle` initial 45° angle already reflecting toward receiver** (Phase 7): Changed initial misaligned angle to `135°` (reflects South) so exactly 2 × 45° rotations (`225°`) focus the beam North into the crystal receiver.

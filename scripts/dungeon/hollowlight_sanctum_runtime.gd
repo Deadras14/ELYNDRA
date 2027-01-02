@@ -464,6 +464,62 @@ func _build_portals_and_lore() -> void:
 	clue.lore_requested.connect(_on_lore_requested)
 	add_child(clue)
 
+	# 4. Phase 7 Gradual 3-Level Hint Stone + Sanctum Bronze Key + Locked Side Vault Door + Bonus Chest
+	var res_hint := PuzzleHintStone.new()
+	res_hint.name = "ResonanceHintStone"
+	res_hint.puzzle_title = "Resonance Array"
+	res_hint.hint_level_1 = "Each pylon in this western hall bears carved stone bands."
+	res_hint.hint_level_2 = "Count the glowing bands on each pylon—one, two, and three."
+	res_hint.hint_level_3 = "Activate the Resonance Pylons in ascending order: I -> II -> III."
+	res_hint.position = Vector3(-7.0, 0.0, 14.5)
+	res_hint.hint_revealed.connect(func(_lvl: int, htxt: String) -> void:
+		if _combat_hud != null:
+			_combat_hud.show_notification(htxt, 4.0)
+	)
+	add_child(res_hint)
+
+	var bronze_key := DungeonKeyInteractable.new()
+	bronze_key.name = "SanctumBronzeKey"
+	bronze_key.key_id = "hollowlight_bronze_key"
+	bronze_key.key_name = "Sanctum Bronze Key"
+	bronze_key.position = Vector3(-13.5, 0.0, 18.0)
+	bronze_key.key_collected.connect(func(_kid: String, kname: String) -> void:
+		if _combat_hud != null:
+			_combat_hud.show_notification("OBTAINED: %s" % kname.to_upper(), 2.8)
+	)
+	add_child(bronze_key)
+
+	var vault_door := LockedDungeonDoor.new()
+	vault_door.name = "HollowlightSideVaultDoor"
+	vault_door.door_id = "hollowlight_vault_door"
+	vault_door.required_key_id = "hollowlight_bronze_key"
+	vault_door.required_key_name = "Sanctum Bronze Key"
+	vault_door.position = Vector3(7.2, 0.0, 22.0)
+	vault_door.rotation_degrees.y = 90.0
+	vault_door.door_unlocked.connect(func(_did: String) -> void:
+		if _combat_hud != null:
+			_combat_hud.show_notification("SIDE VAULT UNLOCKED!", 2.8)
+	)
+	add_child(vault_door)
+
+	var vault_chest := TreasureChestInteractable.new()
+	vault_chest.name = "HollowlightVaultChest"
+	vault_chest.chest_id = "chest_hollowlight_vault"
+	vault_chest.reward_item_id = "hollowlight_warden_band"
+	vault_chest.reward_name = "Hollowlight Warden's Band"
+	vault_chest.reward_slot = "accessory"
+	vault_chest.reward_rarity = "Relic"
+	vault_chest.reward_atk = 5
+	vault_chest.reward_def = 6
+	vault_chest.reward_hp = 30
+	vault_chest.reward_crit = 6
+	vault_chest.reward_exp = 45
+	vault_chest.reward_desc = "An ancient relic band hidden inside the locked side vault of Hollowlight Sanctum."
+	vault_chest.position = Vector3(9.4, 0.0, 22.0)
+	vault_chest.rotation_degrees.y = -90.0
+	vault_chest.add_child(_make_interact_sphere(2.3, 0.6))
+	add_child(vault_chest)
+
 
 func _spawn_player_and_hud() -> void:
 	var ps: PackedScene = load(PLAYER_SCENE_PATH) as PackedScene

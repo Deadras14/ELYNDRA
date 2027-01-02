@@ -46,3 +46,10 @@
 - Implemented all 5 original ELYNDRA Ancient Powers (`[V]` switch, `[T]` cast, `[Z]` cancel, `[R]` rotate gripped): **Ether Grip** (remote Phase 5 `PhysicsPropBody` manipulation with wall collision check), **Echo Pulse** (expanding scan ring for `"echo_detectable"` mechanisms), **Chrono Seal** (localized per-object freeze preserving velocity without touching `Engine.time_scale`), **Rift Step** (wall/ground/headroom/bounds-validated spatial dash), and **Aether Sight** (mystical vision revealing `"aether_hidden"` runes).
 - Added unlock/upgrade/selection persistence in `CharacterProfileStore`, compact Ancient Power HUD pill in `CombatHUD`, and `"echo_detectable"` / `"aether_hidden"` integration in `VerdantReachRuntime`.
 - Verified via `test_phase6_ancient_powers.gd` (20/20 PASS), `test_phase5_physics_interaction.gd` (33/33 PASS), and `test_phase4_map_and_navigation.gd` (18/18 PASS).
+
+## 2027-01-02 — Phase 7: Ancient Shrines, Dungeons & Advanced Puzzle System
+- Audited existing 8-room `HollowlightSanctum`, `ResonanceArrayPuzzle`, `SealAlignmentPuzzle`, and Phase 5/6 hooks in `docs/expansion/ELYNDRA_DUNGEON_AUDIT.md`.
+- Created reusable `ShrineDefinition` (`Resource`) + `ShrineTrialController` (trial completion, reward altar, duplicate-proof persistence), `PuzzleHintStone` (3-level gradual hints without auto-solving), real geometric `MirrorBeamPuzzle` (emitter -> rotatable mirror reflection -> receiver), `WaterRoutingPuzzle` (sluice valve -> aqueduct channel -> reservoir fill), and `DungeonKeyInteractable` + `LockedDungeonDoor` (inventory/key validation, optional key consumption, persistent unlock).
+- Integrated **Sunbeam Mirror Sanctum** and **Brook Sluice Trial** into `VerdantReachRuntime`, plus **Sanctum Bronze Key**, **Locked Side Vault Door**, **Hollowlight Vault Chest**, and **Resonance Hint Stone** into `HollowlightSanctumRuntime`.
+- Added persistent `completed_shrines`, `solved_puzzles`, `dungeon_keys`, and `unlocked_doors` in `CharacterProfileStore`.
+- Verified via `test_phase7_shrines_and_puzzles.gd` (19/19 PASS) and `test_phase8_hollowlight_sanctum.gd` (21/21 PASS, avg `16.79 ms/frame`).

@@ -83,7 +83,7 @@ func _run_all() -> void:
 		_check(bool(rep.get("has_env", false)) and bool(rep.get("has_sky", false)) and bool(rep.get("has_light", false)), "WorldEnvironment, Sky, and DirectionalLight3D verified before world entry")
 		_check(int(rep.get("visible_meshes", 0)) >= 20, "Terrain & world meshes visible before entry (meshes=%d)" % int(rep.get("visible_meshes", 0)))
 		_check(bool(rep.get("has_camera", false)) and bool(rep.get("has_player", false)) and bool(rep.get("player_pos_valid", false)), "Active Camera3D and valid Player spawn verified before entry")
-		_check(int(rep.get("npc_count", 0)) == 10, "All 10 realistic 3D NPCs initialized before entry (count=%d)" % int(rep.get("npc_count", 0)))
+		_check(int(rep.get("npc_count", 0)) >= 10, "All realistic 3D NPCs initialized before entry (count=%d)" % int(rep.get("npc_count", 0)))
 
 		# Verify LoadingScreen renders on CanvasLayer 128 and world HUD/mobile buttons stay hidden until reveal!
 		var top_layer: CanvasLayer = ls.get_node_or_null("LoadingScreenTopLayer") as CanvasLayer

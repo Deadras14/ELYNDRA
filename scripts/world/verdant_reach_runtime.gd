@@ -67,6 +67,9 @@ var _dialogue_manager: DialogueManager
 var _elder_rowan: QuestNPC
 var _scout_mara: QuestNPC
 var _living_npcs: Array[QuestNPC] = []
+var _royal_castle: RoyalCastleBuilder
+var _queen_residence: QueenResidenceController
+var _royal_guards: Array[RoyalGuardController] = []
 var _treasure_chests: Array[TreasureChestInteractable] = []
 
 var _lore_tablet: LoreTabletInteractable
@@ -653,6 +656,19 @@ func _build_sunfall_hamlet_and_boss_sanctum() -> void:
 	_place_prop(SUNFALL_DIR + "market-stall.glb", "SunfallMarketStall", Vector2(5.8, 17.5), -32.0, 1.05, "convex")
 	_place_prop(SUNFALL_DIR + "hay-cart.glb", "SunfallHayCart", Vector2(7.6, 20.8), 18.0, 1.0, "convex")
 	_place_prop(SUNFALL_DIR + "teal-cottage.glb", "SunfallTealCottage", Vector2(9.2, 15.2), -55.0, 1.05, "convex")
+
+	# Downloaded Blacksmith Workshop, Quest Board & Healer Cauldron Props
+	var vprops_dir: String = "res://assets/models/village_props/"
+	_place_prop(vprops_dir + "medieval-blacksmith-shop.glb", "SunfallBlacksmithShop", Vector2(-10.5, 13.0), 22.0, 1.85, "convex")
+	_place_prop(vprops_dir + "medieval-blacksmith-forge.glb", "SunfallBlacksmithForge", Vector2(-9.2, 13.2), 20.0, 0.95, "convex")
+	_place_prop(vprops_dir + "blacksmith-iron-anvil.glb", "SunfallBlacksmithAnvil", Vector2(-8.6, 14.3), 15.0, 0.72, "convex")
+	_place_prop(vprops_dir + "wooden-quest-board.glb", "SunfallQuestBoard", Vector2(-0.8, 17.2), -15.0, 0.92, "convex")
+	_place_prop(vprops_dir + "cast-iron-hanging-cauldron.glb", "SunfallHealerCauldron", Vector2(-5.8, 21.0), 10.0, 0.85, "convex")
+
+	# Dedicated Royal Castle of Elyndra (overlooking Sunfall Hamlet from the Citadel plateau)
+	_royal_castle = RoyalCastleBuilder.new()
+	add_child(_royal_castle)
+	_royal_castle.build_castle(Callable(self, "_sample_height"))
 
 	# 2. Ancient Ruins Gateway Arches framing Northern Shrine approach
 	_place_prop(HAND_PAINTED_DIR + "Ruin_Arch_Intact.glb", "AncientRuinsArchNorth", Vector2(-4.8, -12.5), 15.0, 1.35, "convex")
@@ -1752,7 +1768,8 @@ func _setup_quests_and_npcs() -> void:
 		_exploration.hidden_location_found.connect(func(lid: String, _d: Dictionary) -> void: _quest_manager.notify_event("discover_landmark", lid, 1))
 		_exploration.lore_discovered.connect(func(lid: String, _t: String, _b: String) -> void: _quest_manager.notify_event("lore_discovered", lid, 1))
 
-	# Friendly NPCs in Sunfall Hamlet
+	# Friendly NPCs in Sunfall Hamlet (properly spaced away from buildings/stalls/well)
+	NPCDestinationReservationManager.clear_all()
 	var npc_root := Node3D.new()
 	npc_root.name = "SunfallHamletNPCs"
 	add_child(npc_root)
@@ -1763,9 +1780,10 @@ func _setup_quests_and_npcs() -> void:
 	_elder_rowan.npc_name = "Elder Rowan"
 	_elder_rowan.cloak_color = Color("#2f5a4f")
 	_elder_rowan.model_path = "res://assets/npcs/rigged/old-wizard-with-staff.glb"
-	_elder_rowan.position = Vector3(-4.5, _sample_height(-4.5, 16.5), 16.5)
+	_elder_rowan.position = Vector3(-1.8, _sample_height(-1.8, 17.6), 17.6)
 	_elder_rowan.npc_talked.connect(_on_npc_talked)
 	npc_root.add_child(_elder_rowan)
+	NPCDestinationReservationManager.reserve_position("elder_rowan", Vector2(-1.8, 17.6))
 
 	_scout_mara = QuestNPC.new()
 	_scout_mara.name = "ScoutMaraNPC"
@@ -1776,35 +1794,36 @@ func _setup_quests_and_npcs() -> void:
 	_scout_mara.can_escort = true
 	_scout_mara.escort_destination = Vector3(0.0, _sample_height(0.0, -6.0), -6.0)
 	_scout_mara.setup_escort_terrain(Callable(self, "_sample_height"))
-	_scout_mara.position = Vector3(-2.8, _sample_height(-2.8, 18.2), 18.2)
+	_scout_mara.position = Vector3(1.4, _sample_height(1.4, 15.8), 15.8)
 	_scout_mara.npc_talked.connect(_on_npc_talked)
 	_scout_mara.escort_reached_destination.connect(func(nid: String) -> void:
 		if _quest_manager != null:
 			_quest_manager.notify_event("escort_npc", nid, 1)
 	)
 	npc_root.add_child(_scout_mara)
+	NPCDestinationReservationManager.reserve_position("scout_mara", Vector2(1.4, 15.8))
 
-	# Realistic 3D Living Sunfall Hamlet Population (Blacksmith, Merchant, Farmer, Guard, Traveler, Villager, Healer, Royal)
+	# Spaced Sunfall Hamlet Village Population (Blacksmith at Workshop, Merchant at Market Stall, Farmer in Fields, Guard on Perimeter, Traveler, Villager, Healer at Cauldron)
 	var living_profiles: Array[NPCProfileData] = [
 		NPCProfileData.make_profile(
 			"bram_blacksmith", "Bram the Blacksmith", "Blacksmith", "GRUMPY", Color("#5c3a2e"),
-			Vector2(-7.8, 17.8), Vector2(-6.2, 15.2), Vector2(-4.8, 16.0),
+			Vector2(-7.8, 16.0), Vector2(-7.8, 14.4), Vector2(-4.8, 18.0),
 			[
 				{"start": 7, "end": 17, "state": "NPC_WORKING", "target": "work"},
 				{"start": 17, "end": 20, "state": "NPC_SOCIALIZING", "target": "social"},
 				{"start": 20, "end": 7, "state": "NPC_SLEEPING", "target": "home"},
 			],
-			[], 8, 18, "res://assets/npcs/rigged/dark-elf-warrior.glb", "Blacksmith"
+			[], 8, 18, "res://assets/npcs/rigged/medieval-blacksmith-character.glb", "BLACKSMITH"
 		),
 		NPCProfileData.make_profile(
 			"talia_merchant", "Talia the Merchant", "Merchant", "MERCHANT", Color("#7d4e6d"),
-			Vector2(-7.2, 19.2), Vector2(-3.8, 14.8), Vector2(-4.2, 16.2),
+			Vector2(5.2, 19.6), Vector2(4.5, 17.6), Vector2(3.6, 18.2),
 			[
 				{"start": 8, "end": 18, "state": "NPC_TRADING", "target": "work"},
 				{"start": 18, "end": 21, "state": "NPC_SOCIALIZING", "target": "social"},
 				{"start": 21, "end": 8, "state": "NPC_SLEEPING", "target": "home"},
 			],
-			[], 8, 18, "res://assets/npcs/rigged/medieval-merchant-character.glb", "Merchant",
+			[], 8, 18, "res://assets/npcs/rigged/medieval-merchant-character.glb", "MERCHANT",
 			[
 				{"id": "sunleaf_tonic", "name": "Sunleaf Tonic", "price": 15, "description": "Restores 45 HP on the trail."},
 				{"id": "aether_draught", "name": "Aether Draught", "price": 25, "description": "Restores 40 Aether Energy."},
@@ -1813,60 +1832,51 @@ func _setup_quests_and_npcs() -> void:
 		),
 		NPCProfileData.make_profile(
 			"corin_farmer", "Corin the Farmer", "Farmer", "FRIENDLY", Color("#4e6e3a"),
-			Vector2(-8.2, 15.5), Vector2(-9.5, 11.5), Vector2(-4.6, 16.8),
+			Vector2(-9.8, 15.8), Vector2(-10.5, 10.2), Vector2(-4.2, 19.0),
 			[
 				{"start": 6, "end": 17, "state": "NPC_WORKING", "target": "work"},
 				{"start": 17, "end": 20, "state": "NPC_SOCIALIZING", "target": "social"},
 				{"start": 20, "end": 6, "state": "NPC_SLEEPING", "target": "home"},
 			],
-			[], 6, 18, "res://assets/npcs/rigged/medieval-peasant-farmer.glb", "Farmer"
+			[], 6, 18, "res://assets/npcs/rigged/medieval-peasant-farmer.glb", "FARMER"
 		),
 		NPCProfileData.make_profile(
 			"warden_hal", "Warden Hal", "Guard", "BRAVE", Color("#3b4c6b"),
-			Vector2(-2.2, 15.0), Vector2(-2.2, 15.0), Vector2(-3.0, 16.0),
+			Vector2(-1.8, 13.0), Vector2(-1.8, 13.0), Vector2(-1.0, 14.5),
 			[
 				{"start": 0, "end": 24, "state": "NPC_PATROLLING", "target": "work"},
 			],
-			[Vector2(-2.2, 15.0), Vector2(2.0, 18.0), Vector2(-1.5, 22.0), Vector2(-6.5, 19.5)],
-			0, 24, "res://assets/npcs/rigged/medieval-town-guard.glb", "Guard"
+			[Vector2(-1.8, 13.0), Vector2(3.5, 14.5), Vector2(3.5, 22.0), Vector2(-4.5, 22.0)],
+			0, 24, "res://assets/npcs/rigged/medieval-town-guard.glb", "GUARD"
 		),
 		NPCProfileData.make_profile(
 			"vesper_traveler", "Vesper the Traveler", "Traveler", "CURIOUS", Color("#4b6e78"),
-			Vector2(-1.0, 20.5), Vector2(-1.0, 20.5), Vector2(-4.0, 17.2),
+			Vector2(1.2, 21.2), Vector2(1.2, 21.2), Vector2(0.0, 19.5),
 			[
 				{"start": 6, "end": 19, "state": "NPC_TRAVELING", "target": "work"},
 				{"start": 19, "end": 6, "state": "NPC_RESTING", "target": "social"},
 			],
-			[Vector2(-1.0, 20.5), Vector2(-5.5, 14.5), Vector2(-10.5, 4.0), Vector2(-4.5, 16.5)],
-			6, 19, "res://assets/npcs/rigged/jungle-explorer.glb", "Traveler"
+			[Vector2(1.2, 21.2), Vector2(-5.5, 14.5), Vector2(-10.5, 4.0), Vector2(0.5, 19.0)],
+			6, 19, "res://assets/npcs/rigged/jungle-explorer.glb", "TRAVELER"
 		),
 		NPCProfileData.make_profile(
 			"maren_villager", "Maren the Villager", "Villager", "FRIENDLY", Color("#6b5c4d"),
-			Vector2(-6.8, 20.2), Vector2(-5.4, 17.4), Vector2(-4.4, 16.6),
+			Vector2(2.6, 20.4), Vector2(2.2, 18.6), Vector2(1.0, 18.2),
 			[
 				{"start": 7, "end": 18, "state": "NPC_IDLE", "target": "work"},
 				{"start": 18, "end": 21, "state": "NPC_SOCIALIZING", "target": "social"},
 				{"start": 21, "end": 7, "state": "NPC_SLEEPING", "target": "home"},
 			],
-			[], 7, 21, "res://assets/npcs/rigged/medieval-peasant-woman.glb", "Villager"
+			[], 7, 21, "res://assets/npcs/rigged/medieval-peasant-woman.glb", "VILLAGER"
 		),
 		NPCProfileData.make_profile(
 			"lyris_healer", "Lyris the Healer", "Healer", "FRIENDLY", Color("#4a7c6f"),
-			Vector2(-6.5, 13.8), Vector2(-6.5, 13.8), Vector2(-4.5, 16.2),
+			Vector2(-4.8, 20.6), Vector2(-4.8, 20.6), Vector2(-3.2, 19.6),
 			[
 				{"start": 6, "end": 20, "state": "NPC_IDLE", "target": "work"},
 				{"start": 20, "end": 6, "state": "NPC_RESTING", "target": "home"},
 			],
-			[], 6, 20, "res://assets/npcs/rigged/elf-mage-character.glb", "Healer"
-		),
-		NPCProfileData.make_profile(
-			"lady_seraphina", "Lady Seraphina", "Royal", "CURIOUS", Color("#6f3b5b"),
-			Vector2(-1.8, 16.2), Vector2(-1.8, 16.2), Vector2(-3.2, 16.5),
-			[
-				{"start": 7, "end": 21, "state": "NPC_IDLE", "target": "work"},
-				{"start": 21, "end": 7, "state": "NPC_RESTING", "target": "home"},
-			],
-			[], 7, 21, "res://assets/npcs/rigged/fantasy-queen-character.glb", "Royal"
+			[], 6, 20, "res://assets/npcs/rigged/anime-healer-girl.glb", "HEALER"
 		),
 	]
 
@@ -1874,12 +1884,115 @@ func _setup_quests_and_npcs() -> void:
 		var v := QuestNPC.new()
 		v.name = p.npc_id
 		v.profile = p
-		var spawn_xz: Vector2 = p.work_pos if p.occupation != "Traveler" else p.home_pos
+		var raw_xz: Vector2 = p.work_pos if p.occupation != "Traveler" else p.home_pos
+		var spawn_xz: Vector2 = NPCDestinationReservationManager.reserve_position(p.npc_id, raw_xz)
 		v.position = Vector3(spawn_xz.x, _sample_height(spawn_xz.x, spawn_xz.y), spawn_xz.y)
 		v.npc_talked.connect(_on_npc_talked)
 		npc_root.add_child(v)
 		v.bind_living_world(_time_manager, _player, Callable(self, "_sample_height"))
 		_living_npcs.append(v)
+
+	# === ROYAL CASTLE RESIDENTS (Queen Seraphina, King Aldric, Royal Guards) ===
+	var castle_zones: Dictionary = _royal_castle.get_royal_zones() if _royal_castle != null else {}
+	var castle_center: Vector2 = _royal_castle.get_castle_center_xz() if _royal_castle != null else Vector2(2.0, 32.5)
+	var throne_xz: Vector2 = castle_zones.get(QueenResidenceController.ZONE_THRONE_ROOM, Vector2(2.0, 34.7)) as Vector2
+
+	var queen_profile: NPCProfileData = NPCProfileData.make_profile(
+		"lady_seraphina", "Queen Seraphina", "Queen", "CURIOUS", Color("#6f3b5b"),
+		castle_zones.get(QueenResidenceController.ZONE_PRIVATE_CHAMBER, Vector2(-4.0, 34.9)) as Vector2,
+		throne_xz,
+		castle_zones.get(QueenResidenceController.ZONE_AUDIENCE_CHAMBER, Vector2(2.0, 30.9)) as Vector2,
+		[{"start": 0, "end": 24, "state": "NPC_IDLE", "target": "work"}],
+		[], 6, 22, "res://assets/npcs/rigged/fantasy-queen-character.glb", "QUEEN"
+	)
+	var queen_npc := QuestNPC.new()
+	queen_npc.name = "lady_seraphina"
+	queen_npc.profile = queen_profile
+	queen_npc.residence_locked = true
+	queen_npc.wander_radius = 0.0
+	queen_npc.position = Vector3(throne_xz.x, _sample_height(throne_xz.x, throne_xz.y), throne_xz.y)
+	queen_npc.npc_talked.connect(_on_npc_talked)
+	npc_root.add_child(queen_npc)
+	queen_npc.bind_living_world(_time_manager, _player, Callable(self, "_sample_height"))
+	_living_npcs.append(queen_npc)
+
+	_queen_residence = QueenResidenceController.new()
+	_queen_residence.name = "QueenResidenceController"
+	add_child(_queen_residence)
+	_queen_residence.setup(queen_npc, _time_manager, castle_center, castle_zones, RoyalCastleBuilder.CASTLE_RADIUS)
+
+	# King Aldric in the Royal Throne Room beside Queen Seraphina
+	var king_xz: Vector2 = throne_xz + Vector2(1.9, 0.0)
+	var king_profile: NPCProfileData = NPCProfileData.make_profile(
+		"king_aldric", "King Aldric", "King", "BRAVE", Color("#7c2f3e"),
+		king_xz, king_xz, throne_xz,
+		[{"start": 0, "end": 24, "state": "NPC_IDLE", "target": "work"}],
+		[], 6, 22, "res://assets/npcs/rigged/king-in-royal-robes.glb", "KING"
+	)
+	var king_npc := QuestNPC.new()
+	king_npc.name = "king_aldric"
+	king_npc.profile = king_profile
+	king_npc.residence_locked = true
+	king_npc.wander_radius = 0.0
+	king_npc.position = Vector3(king_xz.x, _sample_height(king_xz.x, king_xz.y), king_xz.y)
+	king_npc.npc_talked.connect(_on_npc_talked)
+	npc_root.add_child(king_npc)
+	king_npc.bind_living_world(_time_manager, _player, Callable(self, "_sample_height"))
+	_living_npcs.append(king_npc)
+
+	# Two Royal Guards stationed at the Royal Castle Entrance & Throne Hall
+	_royal_guards.clear()
+	var rg_specs: Array[Dictionary] = [
+		{
+			"id": "royal_guard_west", "name": "Royal Guard Thorne",
+			"model": "res://assets/npcs/rigged/dark-elf-warrior.glb",
+			"pos": castle_center + Vector2(-2.2, -5.0),
+			"patrol": [castle_center + Vector2(-2.2, -5.0), castle_center + Vector2(-2.2, -0.5)],
+		},
+		{
+			"id": "royal_guard_east", "name": "Royal Guard Kael",
+			"model": "res://assets/npcs/rigged/medieval-town-guard.glb",
+			"pos": castle_center + Vector2(2.2, -5.0),
+			"patrol": [castle_center + Vector2(2.2, -5.0), castle_center + Vector2(2.2, -0.5)],
+		},
+	]
+	for spec in rg_specs:
+		var rpos: Vector2 = spec["pos"] as Vector2
+		var rpat: Array[Vector2] = []
+		for pt in (spec["patrol"] as Array):
+			rpat.append(pt as Vector2)
+		var rg_prof: NPCProfileData = NPCProfileData.make_profile(
+			String(spec["id"]), String(spec["name"]), "ROYAL_GUARD", "BRAVE", Color("#2a4a5e"),
+			rpos, rpos, rpos,
+			[{"start": 0, "end": 24, "state": "NPC_PATROLLING", "target": "work"}],
+			rpat, 0, 24, String(spec["model"]), "ROYAL_GUARD"
+		)
+		var rg_npc := QuestNPC.new()
+		rg_npc.name = rg_prof.npc_id
+		rg_npc.profile = rg_prof
+		rg_npc.position = Vector3(rpos.x, _sample_height(rpos.x, rpos.y), rpos.y)
+		rg_npc.npc_talked.connect(_on_npc_talked)
+		npc_root.add_child(rg_npc)
+		rg_npc.bind_living_world(_time_manager, _player, Callable(self, "_sample_height"))
+		_living_npcs.append(rg_npc)
+
+		var rg_ctrl := RoyalGuardController.new()
+		rg_ctrl.name = rg_prof.npc_id + "_Controller"
+		add_child(rg_ctrl)
+		rg_ctrl.setup(rg_npc, castle_center, RoyalCastleBuilder.CASTLE_RADIUS + 1.5)
+		_royal_guards.append(rg_ctrl)
+
+
+func get_royal_castle() -> RoyalCastleBuilder:
+	return _royal_castle
+
+
+func get_queen_residence_controller() -> QueenResidenceController:
+	return _queen_residence
+
+
+func get_royal_guard_controllers() -> Array[RoyalGuardController]:
+	return _royal_guards
 
 
 func get_world_time_manager() -> WorldTimeManager:

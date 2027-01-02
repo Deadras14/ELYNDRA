@@ -155,10 +155,28 @@ func _build_dialogue_for_npc(npc_id: String, speaker_name: String) -> Dictionary
 		}
 
 	if npc_id == "lady_seraphina":
+		var zone_hint: String = "the Royal Throne Room" if period == "MORNING" else ("the Royal Audience Chamber" if period == "MIDDAY" else ("the Royal Council & Gardens" if period == "AFTERNOON" else "the Private Royal Chambers"))
 		return {
-			"speaker": "Lady Seraphina",
-			"text": "You carry the bearing of one sworn to the Forgotten Realm. Uncover the shrines of Verdant Reach and report to Elder Rowan when the seal awakens.",
-			"choices": [{"id": "close", "label": "By your grace, Lady Seraphina."}],
+			"speaker": "Queen Seraphina",
+			"text": "Welcome to the Royal Castle of Elyndra, %s. Here in %s, the Crown watches over the Forgotten Realm. Awaken the ancient shrines of Verdant Reach and report our realm's defense to Elder Rowan." % [tier.capitalize(), zone_hint],
+			"choices": [
+				{"id": "royal_blessing", "label": "Pledge Loyalty to the Crown (Royal Quest Progress)"},
+				{"id": "close", "label": "By your grace, Your Majesty."},
+			],
+		}
+
+	if npc_id == "king_aldric":
+		return {
+			"speaker": "King Aldric",
+			"text": "Stand proud inside the Citadel, %s. The Royal Guard holds these walls while champions like you push back the corruption beyond Sunfall Hamlet." % tier.capitalize(),
+			"choices": [{"id": "close", "label": "For Elyndra, Your Majesty."}],
+		}
+
+	if npc_id == "royal_guard_west" or npc_id == "royal_guard_east":
+		return {
+			"speaker": speaker_name,
+			"text": "Halt—you stand before the Royal Castle of Elyndra. Queen Seraphina and King Aldric are safely within the Citadel. Behave with honor inside these walls.",
+			"choices": [{"id": "close", "label": "Understood, Guard."}],
 		}
 
 	return {

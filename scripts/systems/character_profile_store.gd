@@ -277,6 +277,8 @@ func ensure_world_progress(profile: Dictionary) -> Dictionary:
 		wp["npc_relationships"] = {}
 	if not wp.has("npc_memory") or not (wp["npc_memory"] is Dictionary):
 		wp["npc_memory"] = {}
+	if not wp.has("npc_states") or not (wp["npc_states"] is Dictionary):
+		wp["npc_states"] = {}
 	return wp
 
 
@@ -419,6 +421,29 @@ func is_unique_enemy_defeated(unique_id: String) -> bool:
 	var wp: Dictionary = ensure_world_progress(p)
 	var defeated_list: Array = wp.get("defeated_unique_enemies", []) as Array
 	return defeated_list.has(unique_id)
+
+
+func save_npc_state(npc_id: String, state_data: Dictionary) -> void:
+	if npc_id.is_empty():
+		return
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return
+	var wp: Dictionary = ensure_world_progress(p)
+	var states: Dictionary = wp.get("npc_states", {}) as Dictionary
+	states[npc_id] = state_data.duplicate(true)
+	wp["npc_states"] = states
+	save_store()
+
+
+func get_npc_state(npc_id: String) -> Dictionary:
+	var p: Dictionary = get_active_profile()
+	if p.is_empty():
+		return {}
+	var wp: Dictionary = ensure_world_progress(p)
+	var states: Dictionary = wp.get("npc_states", {}) as Dictionary
+	var entry: Variant = states.get(npc_id, {})
+	return (entry as Dictionary).duplicate(true) if entry is Dictionary else {}
 
 
 func mark_unique_enemy_defeated(unique_id: String) -> bool:

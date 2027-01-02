@@ -26,6 +26,7 @@ signal npc_social_interaction(npc_id: String, partner_id: String)
 @export var lod_visibility_distance: float = 52.0
 @export var social_cooldown: float = 16.0
 @export var wander_radius: float = -1.0 # <0 auto-selects role-appropriate wander radius
+@export var residence_locked: bool = false # True for Queen, King, and Royal Guards (blocks ordinary village wandering)
 
 const WALK_SPEED_THRESHOLD: float = 0.12
 const RUN_SPEED_THRESHOLD: float = 2.85
@@ -176,24 +177,30 @@ func get_horizontal_speed() -> float:
 
 
 func _default_wander_radius_for_role() -> float:
+	if residence_locked:
+		return 0.0
 	var occ: String = profile.occupation if profile != null else "Quest Giver"
 	match occ:
 		"Villager":
-			return 4.5
+			return 4.2
 		"Farmer":
-			return 3.4
+			return 3.2
 		"Healer":
-			return 2.2
-		"Royal":
-			return 2.6
-		"Merchant":
-			return 1.3
-		"Blacksmith":
 			return 1.6
+		"Royal", "Queen", "King", "Royal Guard", "ROYAL_GUARD":
+			return 0.0 # Strictly controlled by QueenResidenceController / RoyalGuardController
+		"Merchant":
+			return 0.9 # Stays right near shop counter, never wanders into forest
+		"Blacksmith":
+			return 1.2 # Stays inside blacksmith workshop near anvil/forge
 		"Guard", "Traveler":
 			return 0.0
 		_:
-			return 1.8
+			return 1.4
+
+
+func _exit_tree() -> void:
+	NPCDestinationReservationManager.release(npc_id)
 
 
 func _pick_wander_destination() -> Vector2:
@@ -203,9 +210,10 @@ func _pick_wander_destination() -> Vector2:
 		var ang: float = _rng.randf_range(0.0, TAU)
 		var r: float = _rng.randf_range(maxf(wander_radius * 0.4, 0.7), maxf(wander_radius, 0.9))
 		var cand: Vector2 = anchor + Vector2(cos(ang) * r, sin(ang) * r)
-		if not _is_segment_blocked_by_solid(cur, cand):
-			return cand
-	return anchor
+		var reserved: Vector2 = NPCDestinationReservationManager.reserve_position(npc_id, cand)
+		if not _is_segment_blocked_by_solid(cur, reserved):
+			return reserved
+	return NPCDestinationReservationManager.reserve_position(npc_id, anchor)
 
 
 func get_shop_items() -> Array[Dictionary]:
@@ -286,7 +294,7 @@ func interact(player: Node) -> String:
 
 
 func evaluate_schedule(hour: int) -> void:
-	if profile == null or is_escorting:
+	if profile == null or is_escorting or residence_locked:
 		return
 	if _emergency_override:
 		_apply_emergency_behavior()
@@ -685,7 +693,7 @@ func _process(delta: float) -> void:
 					_set_state(_scheduled_arrival_state)
 			else:
 				_step_toward_xz(_move_target_xz, spd, delta)
-	elif wander_radius > 0.5 and (behavior_state == "NPC_IDLE" or behavior_state == "NPC_WAITING"):
+	elif not residence_locked and wander_radius > 0.5 and (behavior_state == "NPC_IDLE" or behavior_state == "NPC_WAITING"):
 		_wander_wait_timer = maxf(_wander_wait_timer - delta, 0.0)
 		if _wander_wait_timer <= 0.0:
 			_move_target_xz = _pick_wander_destination()
